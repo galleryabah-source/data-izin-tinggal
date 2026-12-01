@@ -1976,7 +1976,7 @@ const kanwilValidationRejectBranchAt=kanwilPageSource.indexOf("if(row.state==='V
 assert(kanwilCorrectionBranchAt>=0&&kanwilValidationRejectBranchAt>kanwilCorrectionBranchAt,'Kanwil validation-required rows expose correction before optional rejection action');
 assert(kanwilPageSource.includes("Simpan revisi v"),'Kanwil UI labels the next revision number before submission');
 
-assert(kanwilPersistenceSource.includes("if(!['REJECTED','VALIDATION_REQUIRED'].includes(state))throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED')"),'Kanwil corrections are limited to rejected or validation-required submissions');
+assert(kanwilPersistenceSource.includes("if(!['REJECTED','VALIDATION_REQUIRED'].includes(state)&&!correctableIncomplete)throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED')"),'Kanwil corrections allow only rejected, validation-required, or incomplete unreviewed submissions');
 assert(kanwilPersistenceSource.includes("throw new Error('KANWIL_REVISION_CONFLICT')"),'Kanwil revision endpoint rejects stale concurrent edits');
 assert(kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,'',id,'REVISION_SUBMITTED'")&&kanwilPersistenceSource.includes("user.email,'REVISION_SUBMITTED',why"),'Every Kanwil revision records a lifecycle event and audit entry');
 assert(kanwilPersistenceSource.includes("throw new Error('KANWIL_APPROVAL_EVIDENCE_MISSING')")&&kanwilPersistenceSource.includes("latestReview[eventHeader.actor_id]"),'Kanwil finalization requires persisted approval evidence and a distinct reviewer');
@@ -2087,7 +2087,7 @@ assert(kanwilPersistenceSource.includes('KANWIL_FILE_IDENTITY_SCOPE_OR_CHANNEL_C
 assert(kanwilPersistenceSource.includes("sheets.staging.getRange(index+1,h.updated_at+1).setValue(now)")&&kanwilPersistenceSource.includes("setValue(previousUpdatedAt)"),'Kanwil finalization timestamps COMMITTED state and restores timestamp during rollback');
 
 
-assert(kanwilPersistenceSource.includes("review_state:'PENDING',state:'REVIEW_REQUIRED'"),'Manual Kanwil intake persists an explicit review lifecycle state');
+assert(kanwilPersistenceSource.includes("review_state:'PENDING',state:intakeState")&&kanwilPersistenceSource.includes("const intakeState=completenessErrors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED'"),'Manual Kanwil intake persists an explicit review or validation-required lifecycle state');
 assert(kanwilPersistenceSource.includes("review_state:'PENDING',state,payload_sha256:hash"),'File imports persist validation/review state with the staged row');
 assert(kanwilPersistenceSource.includes('normalized=kanwilPayloadV1_({values:normalized})'),'File imports store server-canonicalized fields after validation');
 const kanwilImportNormalizeAt=kanwilPersistenceSource.indexOf('normalized=kanwilPayloadV1_({values:normalized})');
@@ -2232,3 +2232,11 @@ assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kp
 assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
 
 assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1_()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
+
+const kanwilCompleteness=new Function(kanwilPersistence+'\nreturn kanwilOperationalCompletenessErrorsV1_;')();
+const kanwilIncomplete=kanwilCompleteness({nomor_permohonan:'KW-1',nama:'UJI'});
+assert(kanwilIncomplete.includes('REQUIRED_FIELD_MISSING: layanan')&&kanwilIncomplete.includes('REQUIRED_FIELD_MISSING: tanggal_permohonan'),'Kanwil operational completeness contract identifies missing required service and application date');
+assert(kanwilCompleteness({nomor_permohonan:'KW-2',nama:'UJI',layanan:'ITAS',kategori_produk:'IZIN TINGGAL',tanggal_permohonan:'2026-12-01T09:00',kebangsaan:'TEST',jenis_produk:'ITAS',tujuan:'UJI',status_permohonan:'DIPROSES'}).length===0,'Kanwil operational completeness contract accepts a complete application payload');
+assert(kanwilPersistence.includes("state:intakeState")&&kanwilPersistence.includes("validation_errors_json:JSON.stringify(completenessErrors)"),'Incomplete manual Kanwil intake is preserved in validation-required staging instead of silently reviewable');
+assert(kanwilPersistence.includes('KANWIL_REQUIRED_FIELDS_BLOCK_APPROVAL')&&kanwilPersistence.includes('KANWIL_REQUIRED_FIELDS_BLOCK_COMMIT'),'Kanwil approval and commit independently block incomplete operational records');
+assert(kanwilPersistence.includes('correctableIncomplete'),'Original submitter can correct incomplete unreviewed Kanwil intake without deleting or rejecting the real request');
