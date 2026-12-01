@@ -2232,3 +2232,11 @@ assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kp
 assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
 
 assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1_()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
+
+const kanwilCompleteness=new Function(kanwilPersistence+'\\nreturn kanwilOperationalCompletenessErrorsV1_;')();
+const kanwilIncomplete=kanwilCompleteness({nomor_permohonan:'KW-1',nama:'UJI'});
+assert(kanwilIncomplete.includes('REQUIRED_FIELD_MISSING: layanan')&&kanwilIncomplete.includes('REQUIRED_FIELD_MISSING: tanggal_permohonan'),'Kanwil operational completeness contract identifies missing required service and application date');
+assert(kanwilCompleteness({nomor_permohonan:'KW-2',nama:'UJI',layanan:'ITAS',kategori_produk:'IZIN TINGGAL',tanggal_permohonan:'2026-12-01T09:00',kebangsaan:'TEST',jenis_produk:'ITAS',tujuan:'UJI',status_permohonan:'DIPROSES'}).length===0,'Kanwil operational completeness contract accepts a complete application payload');
+assert(kanwilPersistence.includes("state:intakeState")&&kanwilPersistence.includes("validation_errors_json:JSON.stringify(completenessErrors)"),'Incomplete manual Kanwil intake is preserved in validation-required staging instead of silently reviewable');
+assert(kanwilPersistence.includes('KANWIL_REQUIRED_FIELDS_BLOCK_APPROVAL')&&kanwilPersistence.includes('KANWIL_REQUIRED_FIELDS_BLOCK_COMMIT'),'Kanwil approval and commit independently block incomplete operational records');
+assert(kanwilPersistence.includes('correctableIncomplete'),'Original submitter can correct incomplete unreviewed Kanwil intake without deleting or rejecting the real request');
