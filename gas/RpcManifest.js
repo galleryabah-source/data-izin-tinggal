@@ -23,6 +23,7 @@ const RPC_MANIFEST_V1=Object.freeze({
   saveKanwilApplication:{access:'protected',permission:'backoffice.access'},
   saveKanwilImportBatch:{access:'protected',permission:'backoffice.access'},
   reviewKanwilApplication:{access:'protected',permission:'backoffice.access'},
+  resolveKanwilDuplicateV1:{access:'protected',permission:'backoffice.access'},
   reviseKanwilApplication:{access:'protected',permission:'backoffice.access'},
   reconcileKanwilBatch:{access:'protected',permission:'backoffice.access'},
   inspectKanwilRecovery:{access:'protected',permission:'backoffice.access'},
