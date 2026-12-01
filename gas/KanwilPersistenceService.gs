@@ -333,7 +333,7 @@ function listKanwilApplications(filters){
       return {stagingId:String(r[h.staging_id]),batchId:String(r[h.batch_id]),
         sourceRowNumber:Number(r[h.source_row_number]),state:String(r[h.state]),reviewState:String(r[h.review_state]),
         revision:Number(r[h.revision]),values:JSON.parse(String(r[h.normalized_values_json]||'{}')),
-        validationErrors:JSON.parse(String(r[h.validation_errors_json]||'[]')),
+        validationErrors:Array.from(new Set(JSON.parse(String(r[h.validation_errors_json]||'[]')).concat(kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||'{}')))))),
         validationWarnings:JSON.parse(String(r[h.validation_warnings_json]||'[]')),
         fieldEvidence:evidence.cells||evidence,rowGeometry:evidence.rowGeometry||null,
         sourceFileName:String(file.source_filename||''),sourceFileUrl:String(file.drive_file_url||''),
