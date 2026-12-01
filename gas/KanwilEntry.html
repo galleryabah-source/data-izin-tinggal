@@ -383,14 +383,14 @@ function loadKanwilQueue(){
    if(row.state==='REVIEW_REQUIRED'&&row.validationErrors&&row.validationErrors.length){
     const b=document.createElement('button');b.type='button';b.textContent='Lengkapi data';b.addEventListener('click',()=>startKanwilRevision(row));actions.append(b);
    }else if(row.state==='REVIEW_REQUIRED'){
-    [['Setujui','APPROVE'],['Tolak','REJECT']].forEach(([label,decision])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>actKanwil(row.stagingId,decision));actions.append(b);});
+    [['Setujui','APPROVE'],['Tolak','REJECT']].forEach(([label,decision])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>actKanwil(row.stagingId,decision,b,actions));actions.append(b);});
    }else if(row.state==='REJECTED'||row.state==='VALIDATION_REQUIRED'){
     const b=document.createElement('button');b.type='button';b.textContent='Koreksi / revisi';b.addEventListener('click',()=>startKanwilRevision(row));actions.append(b);
     if(row.state==='VALIDATION_REQUIRED'){
-     const reject=document.createElement('button');reject.type='button';reject.textContent='Tolak data tidak valid';reject.addEventListener('click',()=>actKanwil(row.stagingId,'REJECT'));actions.append(reject);
+     const reject=document.createElement('button');reject.type='button';reject.textContent='Tolak data tidak valid';reject.addEventListener('click',()=>actKanwil(row.stagingId,'REJECT',reject,actions));actions.append(reject);
     }
    }else if(row.state==='APPROVED'){
-    const b=document.createElement('button');b.type='button';b.textContent='Finalisasi record lama';b.addEventListener('click',()=>actKanwil(row.stagingId,'COMMIT'));actions.append(b);
+    const b=document.createElement('button');b.type='button';b.textContent='Finalisasi record lama';b.addEventListener('click',()=>actKanwil(row.stagingId,'COMMIT',b,actions));actions.append(b);
    }
    if(row.duplicateTrace){
     const trace=row.duplicateTrace,traceBox=document.createElement('div');traceBox.className='kanwil-duplicate-trace';
@@ -459,13 +459,34 @@ function resolveKanwilDuplicate(stagingId){
   .resolveKanwilDuplicateV1(stagingId,resolution,reason.trim());
 }
 
-function actKanwil(id,action){
- if(action==='APPROVE'&&!window.confirm('Pastikan Anda telah membuka dan memeriksa seluruh 17 kolom serta bukti sumber. Setujui data ini?'))return;
- const reason=window.prompt('Masukkan alasan tindakan '+action+':');if(!reason||!reason.trim())return;
- const runner=google.script.run.withSuccessHandler(result=>{say(action==='APPROVE'?'Permohonan disetujui dan berhasil masuk KANWIL_RECORDS. Record ID: '+(result.recordId||'—'): 'Permohonan ditolak dan dipindahkan ke riwayat penolakan. Data tetap tersimpan untuk audit.');loadKanwilQueue();loadKanwilWorkspace();})
-  .withFailureHandler(error=>say('Tindakan gagal: '+(error&&error.message||String(error))));
- if(action==='COMMIT')runner.commitKanwilApplication(id,reason.trim());
- else runner.reviewKanwilApplication(id,action,reason.trim());
+function actKanwil(id,action,button,actionsCell){
+ const feedback=document.createElement('div');feedback.className='kanwil-action-feedback';feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+ if(actionsCell){const previous=actionsCell.querySelector('.kanwil-action-feedback');if(previous)previous.remove();actionsCell.append(feedback);}
+ const report=message=>{feedback.textContent=message;say(message);};
+ if(action==='APPROVE'&&!window.confirm('Pastikan Anda telah membuka dan memeriksa seluruh 17 kolom serta bukti sumber. Setujui data ini?')){report('Persetujuan dibatalkan. Tidak ada perubahan data.');return;}
+ const reason=window.prompt('Masukkan alasan tindakan '+action+':');
+ if(!reason||!reason.trim()){report('Tindakan dibatalkan: alasan wajib diisi. Tidak ada perubahan data.');return;}
+ if(!window.google||!google.script||!google.script.run){report('GAGAL: koneksi Apps Script RPC tidak tersedia. Muat ulang aplikasi dan coba kembali.');return;}
+ if(button)button.disabled=true;
+ report('Memproses '+(action==='APPROVE'?'persetujuan':action==='REJECT'?'penolakan':'finalisasi')+'…');
+ let completed=false;
+ try{
+  const runner=google.script.run.withSuccessHandler(result=>{
+   completed=true;if(button)button.disabled=false;
+   if(!result||result.ok!==true){report('GAGAL: server tidak mengembalikan konfirmasi keberhasilan. Periksa antrean sebelum mencoba ulang.');return;}
+   report(action==='APPROVE'?'BERHASIL: permohonan disetujui dan masuk KANWIL_RECORDS. Record ID: '+(result.recordId||'—'):
+    action==='REJECT'?'BERHASIL: permohonan ditolak dan dipindahkan ke riwayat penolakan. Data dipertahankan untuk audit.':'BERHASIL: record lama difinalisasi. Record ID: '+(result.recordId||'—'));
+   loadKanwilQueue();loadKanwilWorkspace();
+  }).withFailureHandler(error=>{
+   completed=true;if(button)button.disabled=false;
+   report('GAGAL '+action+': '+(error&&error.message||String(error)||'Kesalahan RPC tidak diketahui')+'. Data belum dinyatakan berubah; periksa status antrean sebelum mengulangi tindakan.');
+  });
+  if(action==='COMMIT')runner.commitKanwilApplication(id,reason.trim());
+  else runner.reviewKanwilApplication(id,action,reason.trim());
+ }catch(error){
+  if(button)button.disabled=false;
+  report('GAGAL '+action+': '+(error&&error.message||String(error)));
+ }
 }
 
 let kanwilWorkspacePage=1,kanwilWorkspaceTotalPages=1;
