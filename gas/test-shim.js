@@ -2223,3 +2223,10 @@ assert(kanwilEntryHtml.includes('word.confidence.toFixed(1)'),'Kanwil review UI 
 assert(kanwilEntryHtml.includes('word.bbox'),'Kanwil review UI displays per-token bounding boxes');
 assert(kanwilEntryHtml.includes('Geometri: Y '),'Kanwil review UI displays vertical row band coordinates');
 assert(kanwilEntryHtml.includes('hasPaymentDateAnchor'),'Kanwil review UI displays payment-date row anchor status');
+
+const kanwilAnalyticsApi=kanwilPersistence.includes('function getKanwilWorkspaceDataV1(filters)')&&kanwilPersistence.includes("source:'KANWIL_RECORDS'")&&kanwilPersistence.includes("record_state:'COMMITTED'");
+assert(kanwilAnalyticsApi,'Kanwil workspace API reads finalized records and labels source/status');
+const kanwilManifest=read('RpcManifest.js');
+assert(kanwilManifest.includes("getKanwilWorkspaceDataV1:{access:'protected',permission:'backoffice.access'}"),'Kanwil workspace analytics RPC is explicitly protected in manifest');
+assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis'),'Kanwil workspace UI renders finalized records and KPI summary');
+assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
