@@ -160,7 +160,7 @@ function provisionKanwilStagingFromConfiguredId(){
  * Read-only schema diagnostics for owner-run Kanwil storage troubleshooting.
  * Reports schema metadata only; never reads applicant data or mutates storage.
  */
-function diagnoseKanwilStorageSchemaV1(){
+function diagnoseKanwilStorageSchemaV1_(){
   requireBackOfficeAccess_();
   requirePermission_('admin.config');
   const props=PropertiesService.getScriptProperties();
