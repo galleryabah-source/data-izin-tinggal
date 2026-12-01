@@ -197,7 +197,8 @@ function render(){
 
 async function processCsv(file,contract){
  const text=await file.text();let delimiter=',';
- const first=text.split(/\r?\n/,1)[0]||'';if((first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length)delimiter=';'; return contract.parseKanwilPermitCsvV1(text,{delimiter});
+ const first=text.split(/\r?\n/,1)[0]||'';if((first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length)delimiter=';';
+ return contract.parseKanwilPermitCsvV1(text,{delimiter});
 }
 async function processXlsx(file,contract,adapter){
  const XLSX=await loadXlsx();return adapter.parseKanwilXlsxV1(await file.arrayBuffer(),XLSX,{},contract.parseKanwilPermitCsvV1,contract.kanwilMapHeadersV1_);
@@ -396,7 +397,8 @@ function loadKanwilQueue(){
     const summary=document.createElement('p');summary.textContent='Duplikat: '+trace.classification+' | Record asal: '+(trace.original.applicationNumber||'')+' | '+(trace.original.name||'')+' | '+(trace.original.createdAt||'')+' | '+(trace.original.sourceFileName||'input manual');actions.append(summary);
     const resolve=document.createElement('button');resolve.type='button';resolve.textContent='Resolusi duplikat';resolve.addEventListener('click',()=>resolveKanwilDuplicate(row.stagingId));actions.append(resolve);
    }
-   const detailCell=document.createElement('td');   const detail=document.createElement('details'),detailSummary=document.createElement('summary');
+   const detailCell=document.createElement('td');
+   const detail=document.createElement('details'),detailSummary=document.createElement('summary');
    detailSummary.textContent='Lihat 17 kolom dan bukti';detail.append(detailSummary);
    const detailTable=document.createElement('table'),detailBody=document.createElement('tbody');
    manualFields.forEach(([key,label])=>{
@@ -548,3 +550,5 @@ function initializeKanwilPersistence(){
 $('kpeRejectedToggle').addEventListener('click',()=>{kanwilShowRejected=!kanwilShowRejected;loadKanwilQueue();});
 initManualForm();
 initializeKanwilPersistence();
+})();
+</script>
