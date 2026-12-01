@@ -474,7 +474,7 @@ function actKanwil(id,action,button,actionsCell){
   const runner=google.script.run.withSuccessHandler(result=>{
    completed=true;if(button)button.disabled=false;
    if(!result||result.ok!==true){report('GAGAL: server tidak mengembalikan konfirmasi keberhasilan. Periksa antrean sebelum mencoba ulang.');return;}
-   report(action==='APPROVE'?'BERHASIL: permohonan disetujui dan masuk KANWIL_RECORDS. Record ID: '+(result.recordId||'—'):
+   report(action==='APPROVE'?'BERHASIL: permohonan disetujui dan berhasil masuk KANWIL_RECORDS. Record ID: '+(result.recordId||'—'):
     action==='REJECT'?'BERHASIL: permohonan ditolak dan dipindahkan ke riwayat penolakan. Data dipertahankan untuk audit.':'BERHASIL: record lama difinalisasi. Record ID: '+(result.recordId||'—'));
    loadKanwilQueue();loadKanwilWorkspace();
   }).withFailureHandler(error=>{
