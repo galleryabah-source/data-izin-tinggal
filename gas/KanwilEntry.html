@@ -390,7 +390,7 @@ function loadKanwilQueue(){
      const reject=document.createElement('button');reject.type='button';reject.textContent='Tolak data tidak valid';reject.addEventListener('click',()=>actKanwil(row.stagingId,'REJECT'));actions.append(reject);
     }
    }else if(row.state==='APPROVED'){
-    const b=document.createElement('button');b.type='button';b.textContent='Finalisasi tertunda';b.disabled=true;actions.append(b);
+    const b=document.createElement('button');b.type='button';b.textContent='Finalisasi record lama';b.addEventListener('click',()=>actKanwil(row.stagingId,'COMMIT'));actions.append(b);
    }
    if(row.duplicateTrace){
     const trace=row.duplicateTrace,traceBox=document.createElement('div');traceBox.className='kanwil-duplicate-trace';
