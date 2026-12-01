@@ -154,3 +154,73 @@ function provisionKanwilStagingFromConfiguredId(){
   if(!id)throw new Error('KANWIL_STAGING_SPREADSHEET_NOT_CONFIGURED');
   return provisionKanwilStagingSchema_(id);
 }
+
+
+/**
+ * Read-only schema diagnostics for owner-run Kanwil storage troubleshooting.
+ * Reports schema metadata only; never reads applicant data or mutates storage.
+ */
+function diagnoseKanwilStorageSchemaV1(){
+  requireBackOfficeAccess_();
+  requirePermission_('admin.config');
+  const props=PropertiesService.getScriptProperties();
+  const canonicalId=String(props.getProperty('SPREADSHEET_ID')||'').trim();
+  const stagingId=String(props.getProperty(KANWIL_STAGING_GUARD_V1.spreadsheetProperty)||'').trim();
+  const enabled=kanwilEntryEnabled_();
+  const result={
+    ok:false,
+    featureEnabled:enabled,
+    canonicalConfigured:!!canonicalId,
+    stagingConfigured:!!stagingId,
+    stagingSeparate:!!(canonicalId&&stagingId&&canonicalId!==stagingId),
+    sheets:[],
+    driveFolderConfigured:!!String(props.getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim(),
+    scopeConfigured:!!String(props.getProperty('KANWIL_SCOPE_ID')||'').trim(),
+    canonicalWrites:false
+  };
+  if(!stagingId){
+    result.reason='KANWIL_STAGING_SPREADSHEET_NOT_CONFIGURED';
+    return result;
+  }
+  if(!canonicalId||stagingId===canonicalId){
+    result.reason='KANWIL_STAGING_MUST_BE_SEPARATE_FROM_CANONICAL';
+    return result;
+  }
+  let ss;
+  try{
+    ss=SpreadsheetApp.openById(stagingId);
+    if(!ss||String(ss.getId())!==stagingId)throw new Error('KANWIL_STAGING_IDENTITY_MISMATCH');
+  }catch(error){
+    result.reason=String(error&&error.message||error);
+    return result;
+  }
+  let allReady=true;
+  Object.entries(KANWIL_STAGING_SHEETS_V1).forEach(([key,expected])=>{
+    const name='KANWIL_'+key.toUpperCase();
+    const sh=ss.getSheetByName(name);
+    if(!sh){
+      allReady=false;
+      result.sheets.push({name,exists:false,ready:false,reason:'SHEET_MISSING',expectedHeaderCount:expected.length});
+      return;
+    }
+    const lastColumn=sh.getLastColumn();
+    const actual=lastColumn>0?sh.getRange(1,1,1,lastColumn).getValues()[0].map(String):[];
+    const headerMatches=actual.length===expected.length&&actual.join('|')===expected.join('|');
+    const frozenRows=sh.getFrozenRows();
+    const ready=sh.getLastRow()>=1&&headerMatches&&frozenRows===1;
+    if(!ready)allReady=false;
+    result.sheets.push({
+      name,exists:true,ready,
+      rowCount:sh.getLastRow(),
+      actualHeaderCount:actual.length,
+      expectedHeaderCount:expected.length,
+      headerMatches,
+      frozenRows,
+      reason:ready?null:(!headerMatches?'HEADER_MISMATCH':(frozenRows!==1?'HEADER_NOT_FROZEN':'HEADER_ROW_MISSING'))
+    });
+  });
+  result.ok=allReady;
+  result.schemaReady=allReady;
+  result.reason=allReady?null:'KANWIL_SCHEMA_MISSING_OR_MISMATCH';
+  return result;
+}
