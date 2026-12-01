@@ -351,12 +351,36 @@ function listKanwilApplications(filters){
   const rows=values.slice(1).filter(r=>r[h.staging_id]&&(!status||String(r[h.state]).toUpperCase()===status))
     .slice(-limit).reverse().map(r=>{
       const evidence=JSON.parse(String(r[h.field_evidence_json]||'{}')),file=fileById.get(String(r[h.file_id]||''))||{};
+      const normalized=JSON.parse(String(r[h.normalized_values_json]||'{}'));
+      let duplicateTrace=evidence.duplicateTrace||null;
+      const storedErrors=JSON.parse(String(r[h.validation_errors_json]||'[]'));
+      if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING')){
+        const original=values.slice(1).find(candidate=>{
+          if(String(candidate[h.staging_id]||'')===String(r[h.staging_id]||'')||String(candidate[h.state]||'')==='REJECTED')return false;
+          try{return String(JSON.parse(String(candidate[h.normalized_values_json]||'{}')).nomor_permohonan||'')===String(normalized.nomor_permohonan||'');}catch(error){return false;}
+        });
+        if(original){
+          const originalPayload=JSON.parse(String(original[h.normalized_values_json]||'{}'));
+          const originalFile=fileById.get(String(original[h.file_id]||''))||{};
+          const sameIdentity=String(originalPayload.nama||'').trim().toLowerCase()===String(normalized.nama||'').trim().toLowerCase()
+            &&String(originalPayload.no_paspor||'').trim().toUpperCase()===String(normalized.no_paspor||'').trim().toUpperCase();
+          const samePayload=kanwilHashV1_(originalPayload)===kanwilHashV1_(normalized);
+          duplicateTrace={classification:samePayload?'IDENTICAL_PAYLOAD':(sameIdentity?'POSSIBLE_DOCUMENT_REVISION':'SAME_NUMBER_DIFFERENT_DATA'),
+            applicationNumber:String(normalized.nomor_permohonan||''),
+            original:{stagingId:String(original[h.staging_id]||''),applicationNumber:String(originalPayload.nomor_permohonan||''),
+              name:String(originalPayload.nama||''),passport:String(originalPayload.no_paspor||''),createdAt:String(original[h.created_at]||''),
+              createdBy:String(original[h.created_by]||''),sourceFileName:String(originalFile.source_filename||''),
+              sourceRowNumber:Number(original[h.source_row_number]||0),state:String(original[h.state]||'')},
+            incoming:{name:String(normalized.nama||''),passport:String(normalized.no_paspor||''),sourceFileName:String(file.source_filename||''),
+              sourceRowNumber:Number(r[h.source_row_number]||0)}};
+        }
+      }
       return {stagingId:String(r[h.staging_id]),batchId:String(r[h.batch_id]),
         sourceRowNumber:Number(r[h.source_row_number]),state:String(r[h.state]),reviewState:String(r[h.review_state]),
         revision:Number(r[h.revision]),values:JSON.parse(String(r[h.normalized_values_json]||'{}')),
         validationErrors:Array.from(new Set(JSON.parse(String(r[h.validation_errors_json]||'[]')).concat(kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||'{}')))))),
         validationWarnings:JSON.parse(String(r[h.validation_warnings_json]||'[]')),
-        fieldEvidence:evidence.cells||evidence,rowGeometry:evidence.rowGeometry||null,duplicateTrace:evidence.duplicateTrace||null,
+        fieldEvidence:evidence.cells||evidence,rowGeometry:evidence.rowGeometry||null,duplicateTrace,
         sourceFileName:String(file.source_filename||''),sourceFileUrl:String(file.drive_file_url||''),
         sourceFileSha256:String(file.server_verified_sha256||file.source_file_sha256||''),
         createdBy:String(r[h.created_by]),createdAt:String(r[h.created_at])};
