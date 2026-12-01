@@ -18,6 +18,7 @@ const RPC_MANIFEST_V1=Object.freeze({
   provisionKanwilStagingFromConfiguredId:{access:'protected',permission:'admin.config'},
   verifyKanwilStorageTargetsV1:{access:'protected',permission:'admin.config'},
   getKanwilEntryStatus:{access:'protected',permission:'backoffice.access'},
+  getKanwilWorkspaceDataV1:{access:'protected',permission:'backoffice.access'},
   listKanwilApplications:{access:'protected',permission:'backoffice.access'},
   saveKanwilApplication:{access:'protected',permission:'backoffice.access'},
   saveKanwilImportBatch:{access:'protected',permission:'backoffice.access'},
