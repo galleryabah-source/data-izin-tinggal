@@ -268,7 +268,7 @@ function saveKanwilImportBatch(payload){
           duplicateTrace={
             classification,
             applicationNumber:appNo,
-            original:{stagingId:String(match.row[sh.staging_id]||''),name:String(match.saved.nama||''),passport:String(match.saved.no_paspor||''),
+            original:{stagingId:String(match.row[sh.staging_id]||''),applicationNumber:String(match.saved.nomor_permohonan||''),name:String(match.saved.nama||''),passport:String(match.saved.no_paspor||''),
               createdAt:String(match.row[sh.created_at]||''),createdBy:String(match.row[sh.created_by]||''),
               sourceFileName:String(originalFile[fh.source_filename]||''),sourceRowNumber:Number(match.row[sh.source_row_number]||0),
               state:String(match.row[sh.state]||'')},
