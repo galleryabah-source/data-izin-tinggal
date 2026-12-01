@@ -348,7 +348,7 @@ function listKanwilApplications(filters){
   const values=sheets.staging.getDataRange().getValues();if(values.length<2)return {ok:true,rows:[]};
   const h=kanwilHeader_(sheets.staging),files=kanwilRowsAsObjectsV1_(sheets.files),fileById=new Map(files.map(file=>[String(file.file_id||''),file]));
   const status=String(f.state||'').trim().toUpperCase(),limit=Math.min(200,Math.max(1,Number(f.limit)||100));
-  const rows=values.slice(1).filter(r=>r[h.staging_id]&&(!status||String(r[h.state]).toUpperCase()===status))
+  const rows=values.slice(1).filter(r=>r[h.staging_id]&&(status?String(r[h.state]).toUpperCase()===status:String(r[h.state]).toUpperCase()!=='REJECTED'))
     .slice(-limit).reverse().map(r=>{
       const evidence=JSON.parse(String(r[h.field_evidence_json]||'{}')),file=fileById.get(String(r[h.file_id]||''))||{};
       const normalized=JSON.parse(String(r[h.normalized_values_json]||'{}'));
@@ -677,40 +677,63 @@ function reviewKanwilApplication(stagingId,decision,reason){
   try{
     const sheets=kanwilSheets_(ss),v=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=v.findIndex((r,i)=>i>0&&String(r[h.staging_id])===id);if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
-    const row=v[index],state=String(row[h.state]),next=action==='APPROVE'?'APPROVED':'REJECTED';
-    if(state===next)return {ok:true,stagingId:id,state:next,idempotent:true};
+    const row=v[index],state=String(row[h.state]),now=nowIso_(),hash=String(row[h.payload_sha256]||'');
+    if(state==='COMMITTED'&&action==='APPROVE')return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true};
+    if(state==='REJECTED'&&action==='REJECT')return {ok:true,stagingId:id,state:'REJECTED',idempotent:true};
     if(state!=='REVIEW_REQUIRED'&&!(state==='VALIDATION_REQUIRED'&&action==='REJECT'))throw new Error('KANWIL_STAGING_NOT_REVIEWABLE');
     if(String(row[h.created_by]||'').toLowerCase()===String(user.email||'').toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES');
+    let payload=null,recordRow=null,recordId='',scope='';
     if(action==='APPROVE'){
       let validationErrors=[];
-      try{validationErrors=JSON.parse(String(row[h.validation_errors_json]||'[]'));}catch(error){throw new Error('KANWIL_VALIDATION_EVIDENCE_INVALID');}
+      try{validationErrors=JSON.parse(String(row[h.validation_errors_json]||'[]'));payload=JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(error){throw new Error('KANWIL_VALIDATION_EVIDENCE_INVALID');}
       if(!Array.isArray(validationErrors)||validationErrors.length)throw new Error('KANWIL_VALIDATION_ERRORS_BLOCK_APPROVAL');
-      let approvalPayload={};try{approvalPayload=JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(error){throw new Error('KANWIL_STAGED_PAYLOAD_INVALID');}
-      const completeness=kanwilOperationalCompletenessErrorsV1_(approvalPayload);
+      const completeness=kanwilOperationalCompletenessErrorsV1_(payload);
       if(completeness.length)throw new Error('KANWIL_REQUIRED_FIELDS_BLOCK_APPROVAL: '+completeness.join(', '));
-      let storedPayload={};
-      try{storedPayload=JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(error){throw new Error('KANWIL_STAGED_PAYLOAD_INVALID');}
       let canonicalPayload;
-      try{canonicalPayload=kanwilPayloadV1_({values:storedPayload});}catch(error){throw new Error('KANWIL_STAGED_PAYLOAD_INVALID: '+String(error&&error.message||error));}
-      const canonicalHash=kanwilHashV1_(canonicalPayload);
-      if(canonicalHash!==String(row[h.payload_sha256]||''))throw new Error('KANWIL_STAGED_PAYLOAD_HASH_MISMATCH');
+      try{canonicalPayload=kanwilPayloadV1_({values:payload});}catch(error){throw new Error('KANWIL_STAGED_PAYLOAD_INVALID: '+String(error&&error.message||error));}
+      if(kanwilHashV1_(canonicalPayload)!==hash)throw new Error('KANWIL_STAGED_PAYLOAD_HASH_MISMATCH');
+      payload=canonicalPayload;
+      const configuredScope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
+      if(!configuredScope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
+      const batchValues=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
+      scope=kanwilResolveBatchScopeV1_(batchValues,batchHeader,String(row[h.batch_id]),configuredScope);
+      const records=sheets.records.getDataRange().getValues(),rh=kanwilHeader_(sheets.records);
+      if(records.slice(1).some(r=>String(r[rh.application_number])===String(payload.nomor_permohonan)))throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
+      recordId=Utilities.getUuid();const correlationId=Utilities.getUuid();
+      recordRow=KANWIL_STAGING_SHEETS_V1.records.map(k=>({
+        record_id:recordId,kanwil_scope_id:scope,application_number:payload.nomor_permohonan,current_revision:Number(row[h.revision]),
+        current_payload_sha256:hash,current_payload_json:JSON.stringify(payload),committed_at:now,committed_by:user.email,
+        source_staging_id:id,correlation_id:correlationId
+      }[k]??''));
     }
-    const now=nowIso_(),oldReview=String(row[h.review_state]||'PENDING'),checkpoint=kanwilCheckpointV1_(sheets,['events','audit']);
-    sheets.staging.getRange(index+1,h.review_state+1).setValue(next);
-    sheets.staging.getRange(index+1,h.state+1).setValue(next);
-    sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
-    const correlationId=Utilities.getUuid(),hash=String(row[h.payload_sha256]);
+    const checkpoint=kanwilCheckpointV1_(sheets,action==='APPROVE'?['records','events','audit']:['events','audit']);
+    const previous={state,review:String(row[h.review_state]||''),updated:String(row[h.updated_at]||'')};
+    const correlationId=Utilities.getUuid();
     try{
-      kanwilAppendEventV1_(sheets,'',id,'REVIEW_'+action,state,next,Number(row[h.revision]),hash,user.email,why,correlationId);
-      kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVIEW_'+action,why,correlationId);
+      if(action==='APPROVE'){
+        sheets.records.appendRow(recordRow);
+        sheets.staging.getRange(index+1,h.review_state+1).setValue('COMMITTED');
+        sheets.staging.getRange(index+1,h.state+1).setValue('COMMITTED');
+        sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
+        kanwilAppendEventV1_(sheets,recordId,id,'REVIEW_APPROVE',state,'APPROVED',Number(row[h.revision]),hash,user.email,why,correlationId);
+        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'REVIEW_APPROVE',why,correlationId);
+        kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,'Finalisasi atomik setelah persetujuan: '+why,correlationId);
+        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'COMMIT','Finalisasi atomik setelah persetujuan: '+why,correlationId);
+      }else{
+        sheets.staging.getRange(index+1,h.review_state+1).setValue('REJECTED');
+        sheets.staging.getRange(index+1,h.state+1).setValue('REJECTED');
+        sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
+        kanwilAppendEventV1_(sheets,'',id,'REVIEW_REJECT',state,'REJECTED',Number(row[h.revision]),hash,user.email,why,correlationId);
+        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVIEW_REJECT',why,correlationId);
+      }
     }catch(error){
-      sheets.staging.getRange(index+1,h.review_state+1).setValue(oldReview);
-      sheets.staging.getRange(index+1,h.state+1).setValue(state);
-      sheets.staging.getRange(index+1,h.updated_at+1).setValue(String(row[h.updated_at]||''));
       try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
-      throw new Error('KANWIL_AUDIT_WRITE_FAILED: '+String(error&&error.message||error));
+      sheets.staging.getRange(index+1,h.review_state+1).setValue(previous.review);
+      sheets.staging.getRange(index+1,h.state+1).setValue(previous.state);
+      sheets.staging.getRange(index+1,h.updated_at+1).setValue(previous.updated);
+      throw new Error('KANWIL_REVIEW_TRANSACTION_RECOVERY_REQUIRED: '+String(error&&error.message||error));
     }
-    return {ok:true,stagingId:id,state:next};
+    return {ok:true,stagingId:id,recordId:recordId||null,state:action==='APPROVE'?'COMMITTED':'REJECTED'};
   }finally{lock.releaseLock();}
 }
 function commitKanwilApplication(stagingId,reason){
