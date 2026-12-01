@@ -2249,3 +2249,5 @@ assert(kanwilPersistenceSource.includes('duplicateTrace:evidence.duplicateTrace|
 assert(kanwilPersistenceSource.includes('function resolveKanwilDuplicateV1(stagingId,resolution,reason)')&&kanwilPersistenceSource.includes("'DUPLICATE_RESOLUTION'"),'Kanwil duplicate resolution is audited with actor and reason without changing application state');
 assert(kanwilRpcManifestSource.includes('resolveKanwilDuplicateV1:{access:\'protected\',permission:\'backoffice.access\'}'),'Kanwil duplicate resolution RPC is protected');
 assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&kanwilPageSource.includes('resolveKanwilDuplicateV1(stagingId,resolution,reason.trim())'),'Kanwil UI provides audited duplicate resolution');
+
+assert(kanwilPersistenceSource.includes("if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING'))")&&kanwilPersistenceSource.includes("const original=values.slice(1).find(candidate=>"),'Kanwil queue derives duplicate trace for pre-existing duplicate staging rows without mutating storage');
