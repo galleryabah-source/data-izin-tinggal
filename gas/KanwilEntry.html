@@ -48,7 +48,47 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
 <div class="toolbar"><input id="kpeFiles" type="file" multiple accept=".xlsx,.xls,.csv,.jpg,.jpeg,.png,image/jpeg,image/png"><button id="kpeRun" type="button">Proses file terpilih</button><button id="kpePersistFiles" type="button" disabled>Simpan hasil file ke staging</button><button id="kpeClear" type="button">Bersihkan</button></div>
 <div class="progress"><span id="kpeProgress"></span></div><div class="status" id="kpeStatus" role="status" aria-live="polite">Belum ada file diproses.</div>
 <div class="tablewrap"><table><thead><tr><th>File</th><th>Baris sumber</th><th>Nomor permohonan</th><th>Nama</th><th>Nomor paspor</th><th>Status</th><th>Catatan review</th></tr></thead><tbody id="kpeRows"><tr><td colspan="7">Belum ada hasil.</td></tr></tbody></table></div>
-<h3>Daftar Permohonan Tersimpan</h3><div class="tablewrap"><table><thead><tr><th>Nomor Permohonan</th><th>Nama</th><th>Status</th><th>Aksi</th><th>Detail &amp; bukti review</th></tr></thead><tbody id="kpeQueue"><tr><td colspan="5">Memuat status penyimpanan…</td></tr></tbody></table></div><h3>Raw OCR / error log (lokal)</h3><pre id="kpeLog">—</pre>
+<h3>Daftar Permohonan Tersimpan</h3><div class="tablewrap"><table><thead><tr><th>Nomor Permohonan</th><th>Nama</th><th>Status</th><th>Aksi</th><th>Detail &amp; bukti review</th></tr></thead><tbody id="kpeQueue"><tr><td colspan="5">Memuat status penyimpanan…</td></tr></tbody></table></div>
+<section class="kanwil-workspace" aria-labelledby="kpeWorkspaceTitle">
+ <h3 id="kpeWorkspaceTitle">Data Final &amp; Statistik Layanan Kanwil</h3>
+ <p class="muted">Data hanya dibaca dari KANWIL_RECORDS dengan status COMMITTED. Filter berlaku untuk tabel dan statistik. Data staging yang belum difinalisasi tidak dihitung.</p>
+ <div class="toolbar">
+  <label>Mulai <input id="kpeFromDate" type="date"></label>
+  <label>Sampai <input id="kpeToDate" type="date"></label>
+  <label>Pencarian <input id="kpeRecordSearch" type="search" placeholder="Nomor, nama, paspor, penjamin"></label>
+  <button id="kpeApplyWorkspaceFilters" type="button">Terapkan filter</button>
+  <button id="kpeRefreshWorkspace" type="button" class="secondary">Muat ulang</button>
+ </div>
+ <div id="kpeWorkspaceStatus" class="status" role="status" aria-live="polite">Menunggu storage Kanwil aktif.</div>
+ <div class="kanwil-kpis" id="kpeWorkspaceKpis">
+  <div><span>Total data final</span><strong id="kpeKpiTotal">—</strong></div>
+  <div><span>Layanan</span><strong id="kpeKpiServices">—</strong></div>
+  <div><span>Periode data</span><strong id="kpeKpiPeriods">—</strong></div>
+ </div>
+ <div class="kanwil-stat-grid">
+  <div><h4>Distribusi Layanan</h4><div id="kpeStatServices"></div></div>
+  <div><h4>Status Permohonan</h4><div id="kpeStatStatus"></div></div>
+  <div><h4>Kebangsaan</h4><div id="kpeStatNationality"></div></div>
+  <div><h4>Tren Bulanan</h4><div id="kpeStatMonthly"></div></div>
+ </div>
+ <div class="toolbar"><span class="muted" id="kpeRecordPageInfo">—</span><button id="kpeRecordPrev" type="button" class="secondary">Sebelumnya</button><button id="kpeRecordNext" type="button" class="secondary">Berikutnya</button></div>
+ <div class="tablewrap"><table><thead><tr><th>Tanggal Permohonan</th><th>Nomor Permohonan</th><th>Nama</th><th>Layanan</th><th>Kategori Produk</th><th>Jenis Produk</th><th>Kebangsaan</th><th>Tujuan</th><th>Posisi</th><th>Status</th><th>Tanggal Finalisasi</th></tr></thead><tbody id="kpeFinalRecords"><tr><td colspan="11">Data final belum dimuat.</td></tr></tbody></table></div>
+</section>
+<style>
+.kpe .kanwil-workspace{margin:22px 0;padding:14px;background:#fff;border:1px solid #b9cce4;border-radius:10px}
+.kpe .kanwil-workspace .toolbar{margin:10px 0}.kpe .kanwil-workspace label{display:flex;gap:5px;align-items:center;font-size:12px;font-weight:700}
+.kpe .kanwil-workspace input{padding:8px;border:1px solid #cbd5e1;border-radius:7px;max-width:210px}
+.kpe .kanwil-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.kpe .kanwil-kpis>div,.kpe .kanwil-stat-grid>div{background:#f7faff;border:1px solid #dbe4ef;border-radius:9px;padding:12px;min-width:0}
+.kpe .kanwil-kpis span{display:block;color:#64748b;font-size:12px}.kpe .kanwil-kpis strong{font-size:24px}
+.kpe .kanwil-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpe .kanwil-stat-grid h4{margin:0 0 8px}.kpe .kanwil-stat-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}
+.kpe .kanwil-stat-bar{height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden}.kpe .kanwil-stat-bar span{display:block;height:100%;background:#2874c7}
+.kpe .kanwil-workspace table{min-width:1000px}
+@media(max-width:650px){.kpe .kanwil-kpis,.kpe .kanwil-stat-grid{grid-template-columns:1fr}.kpe .kanwil-workspace .toolbar label{width:100%;justify-content:space-between}.kpe .kanwil-workspace input{flex:1}}
+</style>
+
+<h3>Raw OCR / error log (lokal)</h3><pre id="kpeLog">—</pre>
 </section>
 <script>
 (function(){
@@ -405,12 +445,63 @@ function actKanwil(id,action){
  if(action==='COMMIT')runner.commitKanwilApplication(id,reason.trim());
  else runner.reviewKanwilApplication(id,action,reason.trim());
 }
+
+let kanwilWorkspacePage=1,kanwilWorkspaceTotalPages=1;
+function kanwilWorkspaceFilters(){
+ return {fromDate:$('kpeFromDate').value,toDate:$('kpeToDate').value,
+  search:$('kpeRecordSearch').value.trim(),page:kanwilWorkspacePage,limit:50};
+}
+function renderKanwilDistribution(hostId,items){
+ const host=$(hostId);host.replaceChildren();
+ if(!Array.isArray(items)||!items.length){host.textContent='Belum ada data pada filter ini.';return;}
+ const max=Math.max(1,...items.map(x=>Number(x.count)||0));
+ items.slice(0,10).forEach(item=>{
+  const row=document.createElement('div');row.className='kanwil-stat-row';
+  const label=document.createElement('span');label.textContent=item.label;
+  const bar=document.createElement('div');bar.className='kanwil-stat-bar';
+  const fill=document.createElement('span');fill.style.width=(Number(item.count||0)*100/max)+'%';bar.append(fill);
+  const count=document.createElement('strong');count.textContent=Number(item.count||0).toLocaleString('id-ID');
+  row.append(label,bar,count);host.append(row);
+ });
+}
+function renderKanwilWorkspace(result){
+ const a=result.analytics||{};
+ $('kpeKpiTotal').textContent=Number(a.totalPermohonan||0).toLocaleString('id-ID');
+ $('kpeKpiServices').textContent=(a.jumlahLayanan||[]).length.toLocaleString('id-ID');
+ $('kpeKpiPeriods').textContent=(a.bulanan||[]).length.toLocaleString('id-ID')+' bulan';
+ renderKanwilDistribution('kpeStatServices',a.jumlahLayanan);
+ renderKanwilDistribution('kpeStatStatus',a.statusPermohonan);
+ renderKanwilDistribution('kpeStatNationality',a.kebangsaan);
+ renderKanwilDistribution('kpeStatMonthly',(a.bulanan||[]).map(x=>({label:x.month,count:x.count})));
+ const body=$('kpeFinalRecords');body.replaceChildren();
+ if(!result.rows||!result.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=11;td.textContent='Tidak ada data final yang cocok dengan filter.';tr.append(td);body.append(tr);}
+ (result.rows||[]).forEach(row=>{
+  const tr=document.createElement('tr'),values=[row.tanggal_permohonan,row.nomor_permohonan,row.nama,row.layanan,row.kategori_produk,row.jenis_produk,row.kebangsaan,row.tujuan,row.posisi_permohonan,row.status_permohonan,row.committed_at];
+  values.forEach(value=>{const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);tr.append(td);});body.append(tr);
+ });
+ kanwilWorkspaceTotalPages=result.totalPages||1;
+ $('kpeRecordPageInfo').textContent='Halaman '+result.page+' / '+kanwilWorkspaceTotalPages+' · '+Number(result.totalRows||0).toLocaleString('id-ID')+' data';
+ $('kpeRecordPrev').disabled=result.page<=1;$('kpeRecordNext').disabled=result.page>=kanwilWorkspaceTotalPages;
+ $('kpeWorkspaceStatus').textContent='Sumber: KANWIL_RECORDS · status COMMITTED · '+Number(result.totalRows||0).toLocaleString('id-ID')+' data sesuai filter.';
+}
+function loadKanwilWorkspace(){
+ if(!state.enabled)return;
+ $('kpeWorkspaceStatus').textContent='Memuat data final dan menghitung statistik…';
+ google.script.run.withSuccessHandler(result=>renderKanwilWorkspace(result||{}))
+  .withFailureHandler(error=>{$('kpeWorkspaceStatus').textContent='Gagal membaca data Kanwil: '+(error&&error.message||String(error));})
+  .getKanwilWorkspaceDataV1(kanwilWorkspaceFilters());
+}
+$('kpeApplyWorkspaceFilters').addEventListener('click',()=>{kanwilWorkspacePage=1;loadKanwilWorkspace();});
+$('kpeRefreshWorkspace').addEventListener('click',loadKanwilWorkspace);
+$('kpeRecordPrev').addEventListener('click',()=>{kanwilWorkspacePage=Math.max(1,kanwilWorkspacePage-1);loadKanwilWorkspace();});
+$('kpeRecordNext').addEventListener('click',()=>{kanwilWorkspacePage=Math.min(kanwilWorkspaceTotalPages,kanwilWorkspacePage+1);loadKanwilWorkspace();});
+
 function initializeKanwilPersistence(){
  google.script.run.withSuccessHandler(status=>{
   state.enabled=!!status.enabled;
   const button=$('kpeManualForm').querySelector('button[type="submit"]');button.disabled=!state.enabled;
   say(state.enabled?'Penyimpanan Kanwil dan folder arsip Drive siap. Input dan impor dapat digunakan.':'Modul belum siap digunakan: '+status.reason+'. Hubungi administrator untuk menyelesaikan konfigurasi storage.');
-  loadKanwilQueue();
+  loadKanwilQueue();loadKanwilWorkspace();
  }).withFailureHandler(error=>say('Status Kanwil tidak dapat dibaca: '+(error&&error.message||String(error)))).getKanwilEntryStatus();
 }
 initManualForm();

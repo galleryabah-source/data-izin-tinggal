@@ -715,3 +715,41 @@ function commitKanwilApplication(stagingId,reason){
     return {ok:true,recordId,stagingId:id,state:'COMMITTED'};
   }finally{lock.releaseLock();}
 }
+
+/**
+ * Protected Kanwil operational table and analytics API.
+ * Reads only finalized KANWIL_RECORDS; never touches canonical datasets.
+ */
+function getKanwilWorkspaceDataV1(filters){
+  requireBackOfficeAccess_();
+  const ss=kanwilRequireReady_(),sheets=kanwilSheets_(ss),f=filters&&typeof filters==='object'?filters:{};
+  const source=kanwilRowsAsObjectsV1_(sheets.records),rows=[];
+  source.forEach(record=>{
+    let values={};
+    try{values=JSON.parse(String(record.current_payload_json||'{}'));}catch(error){return;}
+    if(!values||typeof values!=='object'||Array.isArray(values))return;
+    rows.push({...values,record_id:String(record.record_id||''),record_state:'COMMITTED',
+      committed_at:String(record.committed_at||''),committed_by:String(record.committed_by||''),
+      source_staging_id:String(record.source_staging_id||'')});
+  });
+  const analytics=buildKanwilWorkspaceAnalyticsV1_(rows,f);
+  const from=kanwilDateKey_(f.fromDate),to=kanwilDateKey_(f.toDate);
+  const needle=String(f.search||'').trim().toLocaleLowerCase('id');
+  const filtered=rows.filter(row=>{
+    const date=kanwilDateKey_(row.tanggal_permohonan);
+    if(from&&(!date||date<from))return false;
+    if(to&&(!date||date>to))return false;
+    for(const key of ['layanan','kategori_produk','jenis_produk','kebangsaan','tujuan','posisi_permohonan','status_permohonan']){
+      if(f[key]&&String(row[key]||'')!==String(f[key]))return false;
+    }
+    if(needle&&!['nomor_permohonan','nama','no_passport','penjamin'].some(key=>String(row[key]||'').toLocaleLowerCase('id').includes(needle)))return false;
+    return true;
+  }).sort((a,b)=>String(b.tanggal_permohonan||'').localeCompare(String(a.tanggal_permohonan||''))||
+    String(b.committed_at||'').localeCompare(String(a.committed_at||'')));
+  const limit=Math.min(200,Math.max(1,Number(f.limit)||50));
+  const page=Math.max(1,Number(f.page)||1),start=(page-1)*limit;
+  return {ok:true,contractVersion:'KANWIL_WORKSPACE_DATA_V1',
+    totalRows:filtered.length,page,limit,totalPages:Math.max(1,Math.ceil(filtered.length/limit)),
+    rows:filtered.slice(start,start+limit),analytics,
+    source:'KANWIL_RECORDS',recordState:'COMMITTED',canonicalWrites:false};
+}
