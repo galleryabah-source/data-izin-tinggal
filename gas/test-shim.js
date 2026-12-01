@@ -2240,3 +2240,6 @@ assert(kanwilCompleteness({nomor_permohonan:'KW-2',nama:'UJI',layanan:'ITAS',kat
 assert(kanwilPersistence.includes("state:intakeState")&&kanwilPersistence.includes("validation_errors_json:JSON.stringify(completenessErrors)"),'Incomplete manual Kanwil intake is preserved in validation-required staging instead of silently reviewable');
 assert(kanwilPersistence.includes('KANWIL_REQUIRED_FIELDS_BLOCK_APPROVAL')&&kanwilPersistence.includes('KANWIL_REQUIRED_FIELDS_BLOCK_COMMIT'),'Kanwil approval and commit independently block incomplete operational records');
 assert(kanwilPersistence.includes('correctableIncomplete'),'Original submitter can correct incomplete unreviewed Kanwil intake without deleting or rejecting the real request');
+
+assert(kanwilPersistence.includes('kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||\'{}\')))'),'Kanwil queue exposes required-field gaps for legacy pending rows');
+assert(kanwilEntryHtml.includes("row.state==='REVIEW_REQUIRED'&&row.validationErrors&&row.validationErrors.length")&&kanwilEntryHtml.includes("textContent='Lengkapi data'"),'Legacy incomplete pending requests expose a correction action instead of approval');
