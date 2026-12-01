@@ -2217,7 +2217,7 @@ assert(kanwilStagingSchema.includes("'field_evidence_json'"),'Kanwil staging sch
 assert(kanwilStagingSchema.includes("actual.join('|')===headers.slice(0,-1).join('|')"),'Kanwil staging has an additive legacy schema migration for OCR evidence');
 const kanwilPersistence=read('KanwilPersistenceService.gs');
 assert(kanwilPersistence.includes('KANWIL_SCREENSHOT_CELL_EVIDENCE_REQUIRED'),'Screenshot staging rejects rows without complete per-cell evidence');
-assert(kanwilPersistence.includes('field_evidence_json:JSON.stringify({cells:fieldEvidence,rowGeometry:row.rowGeometry||null})'),'Screenshot staging persists per-cell evidence');
+assert(kanwilPersistence.includes('field_evidence_json:JSON.stringify({cells:fieldEvidence,rowGeometry:row.rowGeometry||null,duplicateTrace:duplicateTrace||null})'),'Screenshot staging persists per-cell evidence');
 assert(kanwilEntryHtml.includes('Token OCR per kata'),'Kanwil review UI exposes each OCR token separately');
 assert(kanwilEntryHtml.includes('word.confidence.toFixed(1)'),'Kanwil review UI displays per-token OCR confidence');
 assert(kanwilEntryHtml.includes('word.bbox'),'Kanwil review UI displays per-token bounding boxes');
@@ -2243,3 +2243,9 @@ assert(kanwilPersistence.includes('correctableIncomplete'),'Original submitter c
 
 assert(kanwilPersistence.includes('kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||\'{}\')))'),'Kanwil queue exposes required-field gaps for legacy pending rows');
 assert(kanwilEntryHtml.includes("row.state==='REVIEW_REQUIRED'&&row.validationErrors&&row.validationErrors.length")&&kanwilEntryHtml.includes("textContent='Lengkapi data'"),'Legacy incomplete pending requests expose a correction action instead of approval');
+
+assert(kanwilPersistenceSource.includes("classification=match.samePayload?'IDENTICAL_PAYLOAD'")&&kanwilPersistenceSource.includes("'POSSIBLE_DOCUMENT_REVISION'")&&kanwilPersistenceSource.includes("'SAME_NUMBER_DIFFERENT_DATA'"),'Kanwil duplicate classifier distinguishes identical payload, possible document revision, and different data');
+assert(kanwilPersistenceSource.includes('duplicateTrace:evidence.duplicateTrace||null'),'Kanwil duplicate queue exposes trace metadata from persisted evidence');
+assert(kanwilPersistenceSource.includes('function resolveKanwilDuplicateV1(stagingId,resolution,reason)')&&kanwilPersistenceSource.includes("'DUPLICATE_RESOLUTION'"),'Kanwil duplicate resolution is audited with actor and reason without changing application state');
+assert(kanwilRpcManifestSource.includes('resolveKanwilDuplicateV1:{access:\'protected\',permission:\'backoffice.access\'}'),'Kanwil duplicate resolution RPC is protected');
+assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&kanwilPageSource.includes('resolveKanwilDuplicateV1(stagingId,resolution,reason.trim())'),'Kanwil UI provides audited duplicate resolution');
