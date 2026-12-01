@@ -2097,7 +2097,7 @@ assert(kanwilImportNormalizeAt>=0&&kanwilImportHashAt>kanwilImportNormalizeAt,'K
 assert(kanwilPersistenceSource.includes('seenSourceRows.has(sourceRow)'),'File import rejects duplicate physical source row numbers');
 assert(kanwilPersistenceSource.includes('KANWIL_SOURCE_EVIDENCE_REQUIRED')&&kanwilPersistenceSource.includes('KANWIL_SOURCE_ROW_MANIFEST_MISMATCH'),'Server validates tabular parser source-row evidence before persistence');
 assert(kanwilPersistenceSource.includes('SOURCE_TO_PARSER_COUNT_MISMATCH')&&kanwilPersistenceSource.includes('PARSER_TO_STAGING_COUNT_MISMATCH')&&kanwilPersistenceSource.includes('SOURCE_ROW_MANIFEST_MISMATCH'),'Batch reconciliation compares source, parser, staging counts and row manifest');
-assert(kanwilPersistenceSource.includes('validationErrors:JSON.parse'),'Kanwil queue exposes server-side validation errors for operator review');
+assert(kanwilPersistenceSource.includes('validationErrors:Array.from'),'Kanwil queue exposes server-side validation errors for operator review');
 assert(kanwilPersistenceSource.includes("correlationId,fileId)"),'Kanwil file-import audit event retains its source file identity');
 const kanwilPayloadValidator=new Function(kanwilPersistenceSource+'\nreturn kanwilPayloadV1_;')();
 const validKanwilPayload=kanwilPayloadValidator({values:{nomor_permohonan:'001-ABC',nama:'UJI',jenis_kelamin:'MALE',tanggal_lahir:'1980-01-01'}});
