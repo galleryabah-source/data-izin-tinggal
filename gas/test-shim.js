@@ -2251,3 +2251,8 @@ assert(kanwilRpcManifestSource.includes('resolveKanwilDuplicateV1:{access:\'prot
 assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&kanwilPageSource.includes('resolveKanwilDuplicateV1(stagingId,resolution,reason.trim())'),'Kanwil UI provides audited duplicate resolution');
 
 assert(kanwilPersistenceSource.includes("if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING'))")&&kanwilPersistenceSource.includes("const original=values.slice(1).find(candidate=>"),'Kanwil queue derives duplicate trace for pre-existing duplicate staging rows without mutating storage');
+
+assert(kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,'REVIEW_APPROVE',state,'APPROVED'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED'"),'Kanwil approval and commit are performed in one atomic reviewer transaction');
+assert(kanwilPersistenceSource.includes("String(r[h.state]).toUpperCase()!=='REJECTED'"),'Rejected Kanwil submissions are excluded from the active queue but retained in storage');
+assert(kanwilPageSource.includes('Lihat riwayat penolakan')&&kanwilPageSource.includes("state:kanwilShowRejected?'REJECTED':''"),'Kanwil UI separates active requests from retained rejection history');
+assert(kanwilPageSource.includes('berhasil masuk KANWIL_RECORDS')&&kanwilPageSource.includes('loadKanwilWorkspace();'),'Kanwil approval confirms final record creation and refreshes final table and analytics');
