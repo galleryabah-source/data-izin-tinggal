@@ -2087,7 +2087,7 @@ assert(kanwilPersistenceSource.includes('KANWIL_FILE_IDENTITY_SCOPE_OR_CHANNEL_C
 assert(kanwilPersistenceSource.includes("sheets.staging.getRange(index+1,h.updated_at+1).setValue(now)")&&kanwilPersistenceSource.includes("setValue(previousUpdatedAt)"),'Kanwil finalization timestamps COMMITTED state and restores timestamp during rollback');
 
 
-assert(kanwilPersistenceSource.includes("review_state:'PENDING',state:'REVIEW_REQUIRED'"),'Manual Kanwil intake persists an explicit review lifecycle state');
+assert(kanwilPersistenceSource.includes("review_state:'PENDING',state:intakeState")&&kanwilPersistenceSource.includes("const intakeState=completenessErrors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED'"),'Manual Kanwil intake persists an explicit review or validation-required lifecycle state');
 assert(kanwilPersistenceSource.includes("review_state:'PENDING',state,payload_sha256:hash"),'File imports persist validation/review state with the staged row');
 assert(kanwilPersistenceSource.includes('normalized=kanwilPayloadV1_({values:normalized})'),'File imports store server-canonicalized fields after validation');
 const kanwilImportNormalizeAt=kanwilPersistenceSource.indexOf('normalized=kanwilPayloadV1_({values:normalized})');
