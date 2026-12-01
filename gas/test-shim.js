@@ -2231,4 +2231,4 @@ assert(kanwilManifest.includes("getKanwilWorkspaceDataV1:{access:'protected',per
 assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis'),'Kanwil workspace UI renders finalized records and KPI summary');
 assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
 
-assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
+assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1_()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
