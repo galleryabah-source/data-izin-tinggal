@@ -390,6 +390,11 @@ function loadKanwilQueue(){
    }else if(row.state==='APPROVED'){
     const b=document.createElement('button');b.type='button';b.textContent='Finalisasi';b.addEventListener('click',()=>actKanwil(row.stagingId,'COMMIT'));actions.append(b);
    }
+   if(row.duplicateTrace){
+    const trace=row.duplicateTrace,traceBox=document.createElement('div');traceBox.className='kanwil-duplicate-trace';
+    const summary=document.createElement('p');summary.textContent='Duplikat: '+trace.classification+' | Record asal: '+(trace.original.applicationNumber||'')+' | '+(trace.original.name||'')+' | '+(trace.original.createdAt||'')+' | '+(trace.original.sourceFileName||'input manual');actions.append(summary);
+    const resolve=document.createElement('button');resolve.type='button';resolve.textContent='Resolusi duplikat';resolve.addEventListener('click',()=>resolveKanwilDuplicate(row.stagingId));actions.append(resolve);
+   }
    const detailCell=document.createElement('td');
    const detail=document.createElement('details'),detailSummary=document.createElement('summary');
    detailSummary.textContent='Lihat 17 kolom dan bukti';detail.append(detailSummary);
@@ -439,6 +444,19 @@ function startKanwilRevision(row){
  say('Mode koreksi aktif untuk '+(row.values?.nomor_permohonan||row.stagingId)+'. Perubahan akan disimpan sebagai revisi baru dan wajib diperiksa ulang.');
  form.scrollIntoView({behavior:'smooth',block:'center'});
 }
+
+function resolveKanwilDuplicate(stagingId){
+ const selected=window.prompt('Pilih resolusi: CONFIRMED_DUPLICATE, POSSIBLE_REVISION, atau ESCALATE');
+ if(!selected)return;
+ const resolution=selected.trim().toUpperCase();
+ if(!['CONFIRMED_DUPLICATE','POSSIBLE_REVISION','ESCALATE'].includes(resolution)){say('Pilihan resolusi tidak dikenal.');return;}
+ const reason=window.prompt('Alasan dan bukti pemeriksaan (minimal 8 karakter):');
+ if(!reason||reason.trim().length<8)return;
+ google.script.run.withSuccessHandler(result=>{say('Resolusi duplikat tercatat: '+result.resolution+'. Status permohonan tidak diubah.');loadKanwilQueue();})
+  .withFailureHandler(error=>say('Resolusi duplikat gagal: '+(error&&error.message||String(error))))
+  .resolveKanwilDuplicateV1(stagingId,resolution,reason.trim());
+}
+
 function actKanwil(id,action){
  if(action==='APPROVE'&&!window.confirm('Pastikan Anda telah membuka dan memeriksa seluruh 17 kolom serta bukti sumber. Setujui data ini?'))return;
  const reason=window.prompt('Masukkan alasan tindakan '+action+':');if(!reason||!reason.trim())return;
