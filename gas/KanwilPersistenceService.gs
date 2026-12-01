@@ -252,10 +252,31 @@ function saveKanwilImportBatch(payload){
     const appNo=String(normalized.nomor_permohonan||'').trim();
       if(appNo&&seenApplications.has(appNo))errors.push('DUPLICATE_APPLICATION_NUMBER_IN_BATCH');
       if(appNo)seenApplications.add(appNo);
-      if(appNo&&stagingValues.slice(1).some(r=>{
-        let saved={};try{saved=JSON.parse(String(r[sh.normalized_values_json]||'{}'));}catch(e){}
-        return String(saved.nomor_permohonan||'')===appNo&&String(r[sh.state]||'')!=='REJECTED';
-      }))errors.push('DUPLICATE_APPLICATION_NUMBER_EXISTING');
+      let duplicateTrace=null;
+      if(appNo){
+        const match=stagingValues.slice(1).map(r=>{
+          let saved={};try{saved=JSON.parse(String(r[sh.normalized_values_json]||'{}'));}catch(e){}
+          if(String(saved.nomor_permohonan||'')!==appNo||String(r[sh.state]||'')==='REJECTED')return null;
+          const sameIdentity=String(saved.nama||'').trim().toLowerCase()===String(normalized.nama||'').trim().toLowerCase()
+            &&String(saved.no_paspor||'').trim().toUpperCase()===String(normalized.no_paspor||'').trim().toUpperCase();
+          const samePayload=kanwilHashV1_(saved)===hash;
+          return {row:r,saved,sameIdentity,samePayload};
+        }).find(Boolean);
+        if(match){
+          const originalFile=files.find(file=>String(file[fh.file_id]||'')===String(match.row[sh.file_id]||''))||{};
+          const classification=match.samePayload?'IDENTICAL_PAYLOAD':(match.sameIdentity?'POSSIBLE_DOCUMENT_REVISION':'SAME_NUMBER_DIFFERENT_DATA');
+          duplicateTrace={
+            classification,
+            applicationNumber:appNo,
+            original:{stagingId:String(match.row[sh.staging_id]||''),name:String(match.saved.nama||''),passport:String(match.saved.no_paspor||''),
+              createdAt:String(match.row[sh.created_at]||''),createdBy:String(match.row[sh.created_by]||''),
+              sourceFileName:String(originalFile[fh.source_filename]||''),sourceRowNumber:Number(match.row[sh.source_row_number]||0),
+              state:String(match.row[sh.state]||'')},
+            incoming:{name:String(normalized.nama||''),passport:String(normalized.no_paspor||''),sourceFileName:fileName,sourceRowNumber:sourceRow}
+          };
+          errors.push('DUPLICATE_APPLICATION_NUMBER_EXISTING');
+        }
+      }
       const warnings=[...(Array.isArray(row.warnings)?row.warnings:[]),...(Array.isArray(row.validationWarnings)?row.validationWarnings:[])].slice(0,100);
       const state=errors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED';
       if(errors.length)invalidCount++;else validCount++;
@@ -263,7 +284,7 @@ function saveKanwilImportBatch(payload){
       const valuesByKey={
         staging_id:stagingId,batch_id:batchId,file_id:fileId,source_row_number:sourceRow,idempotency_key:key,
         contract_version:contractVersion,raw_values_json:JSON.stringify(raw),normalized_values_json:JSON.stringify(normalized),
-        validation_errors_json:JSON.stringify(errors),validation_warnings_json:JSON.stringify(warnings),field_evidence_json:JSON.stringify({cells:fieldEvidence,rowGeometry:row.rowGeometry||null}),
+        validation_errors_json:JSON.stringify(errors),validation_warnings_json:JSON.stringify(warnings),field_evidence_json:JSON.stringify({cells:fieldEvidence,rowGeometry:row.rowGeometry||null,duplicateTrace:duplicateTrace||null}),
         review_state:'PENDING',state,payload_sha256:hash,revision:1,created_by:user.email,created_at:now,updated_at:now
       };
       stageRows.push(KANWIL_STAGING_SHEETS_V1.staging.map(k=>valuesByKey[k]??''));
@@ -335,7 +356,7 @@ function listKanwilApplications(filters){
         revision:Number(r[h.revision]),values:JSON.parse(String(r[h.normalized_values_json]||'{}')),
         validationErrors:Array.from(new Set(JSON.parse(String(r[h.validation_errors_json]||'[]')).concat(kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||'{}')))))),
         validationWarnings:JSON.parse(String(r[h.validation_warnings_json]||'[]')),
-        fieldEvidence:evidence.cells||evidence,rowGeometry:evidence.rowGeometry||null,
+        fieldEvidence:evidence.cells||evidence,rowGeometry:evidence.rowGeometry||null,duplicateTrace:evidence.duplicateTrace||null,
         sourceFileName:String(file.source_filename||''),sourceFileUrl:String(file.drive_file_url||''),
         sourceFileSha256:String(file.server_verified_sha256||file.source_file_sha256||''),
         createdBy:String(r[h.created_by]),createdAt:String(r[h.created_at])};
@@ -768,4 +789,27 @@ function getKanwilWorkspaceDataV1(filters){
     totalRows:filtered.length,page,limit,totalPages:Math.max(1,Math.ceil(filtered.length/limit)),
     rows:filtered.slice(start,start+limit),analytics,
     source:'KANWIL_RECORDS',recordState:'COMMITTED',canonicalWrites:false};
+}
+
+function resolveKanwilDuplicateV1(stagingId,resolution,reason){
+  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim();
+  const choice=String(resolution||'').trim().toUpperCase(),why=String(reason||'').trim();
+  const allowed=['CONFIRMED_DUPLICATE','POSSIBLE_REVISION','ESCALATE'];
+  if(!id||!allowed.includes(choice)||why.length<8)throw new Error('KANWIL_DUPLICATE_RESOLUTION_INVALID');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),header=kanwilHeader_(sheets.staging);
+    const index=values.findIndex((row,i)=>i>0&&String(row[header.staging_id]||'')===id);
+    if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
+    const row=values[index],state=String(row[header.state]||'');
+    if(!['VALIDATION_REQUIRED','REVIEW_REQUIRED'].includes(state))throw new Error('KANWIL_DUPLICATE_RESOLUTION_STATE_INVALID');
+    let evidence={};try{evidence=JSON.parse(String(row[header.field_evidence_json]||'{}'));}catch(error){throw new Error('KANWIL_DUPLICATE_EVIDENCE_INVALID');}
+    const trace=evidence.duplicateTrace;
+    if(!trace||!trace.original||!trace.original.stagingId)throw new Error('KANWIL_DUPLICATE_TRACE_MISSING');
+    const now=nowIso_(),correlationId=Utilities.getUuid(),hash=String(row[header.payload_sha256]||'');
+    const auditReason='resolution='+choice+'; classification='+String(trace.classification||'UNKNOWN')+'; original_staging_id='+String(trace.original.stagingId)+'; reason='+why;
+    kanwilAppendEventV1_(sheets,'',id,'DUPLICATE_RESOLUTION',state,state,Number(row[header.revision]),hash,user.email,auditReason,correlationId);
+    kanwilAppendAuditV1_(sheets,String(row[header.batch_id]||''),'',id,user.email,'DUPLICATE_RESOLUTION',auditReason,correlationId,String(row[header.file_id]||''));
+    return {ok:true,stagingId:id,resolution:choice,classification:trace.classification,recordState:state,updatedAt:now,mutatedApplicationState:false};
+  }finally{lock.releaseLock();}
 }
