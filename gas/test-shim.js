@@ -2233,7 +2233,7 @@ assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters
 
 assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1_()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
 
-const kanwilCompleteness=new Function(kanwilPersistence+'\\nreturn kanwilOperationalCompletenessErrorsV1_;')();
+const kanwilCompleteness=new Function(kanwilPersistence+'\nreturn kanwilOperationalCompletenessErrorsV1_;')();
 const kanwilIncomplete=kanwilCompleteness({nomor_permohonan:'KW-1',nama:'UJI'});
 assert(kanwilIncomplete.includes('REQUIRED_FIELD_MISSING: layanan')&&kanwilIncomplete.includes('REQUIRED_FIELD_MISSING: tanggal_permohonan'),'Kanwil operational completeness contract identifies missing required service and application date');
 assert(kanwilCompleteness({nomor_permohonan:'KW-2',nama:'UJI',layanan:'ITAS',kategori_produk:'IZIN TINGGAL',tanggal_permohonan:'2026-12-01T09:00',kebangsaan:'TEST',jenis_produk:'ITAS',tujuan:'UJI',status_permohonan:'DIPROSES'}).length===0,'Kanwil operational completeness contract accepts a complete application payload');
