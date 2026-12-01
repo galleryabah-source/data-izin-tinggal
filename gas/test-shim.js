@@ -2243,3 +2243,9 @@ assert(kanwilPersistence.includes('correctableIncomplete'),'Original submitter c
 
 assert(kanwilPersistence.includes('kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||\'{}\')))'),'Kanwil queue exposes required-field gaps for legacy pending rows');
 assert(kanwilEntryHtml.includes("row.state==='REVIEW_REQUIRED'&&row.validationErrors&&row.validationErrors.length")&&kanwilEntryHtml.includes("textContent='Lengkapi data'"),'Legacy incomplete pending requests expose a correction action instead of approval');
+
+assert(kanwilPersistenceSource.includes("classification=match.samePayload?'IDENTICAL_PAYLOAD'")&&kanwilPersistenceSource.includes("'POSSIBLE_DOCUMENT_REVISION'")&&kanwilPersistenceSource.includes("'SAME_NUMBER_DIFFERENT_DATA'"),'Kanwil duplicate classifier distinguishes identical payload, possible document revision, and different data');
+assert(kanwilPersistenceSource.includes('duplicateTrace:evidence.duplicateTrace||null'),'Kanwil duplicate queue exposes trace metadata from persisted evidence');
+assert(kanwilPersistenceSource.includes('function resolveKanwilDuplicateV1(stagingId,resolution,reason)')&&kanwilPersistenceSource.includes("'DUPLICATE_RESOLUTION'"),'Kanwil duplicate resolution is audited with actor and reason without changing application state');
+assert(kanwilRpcManifest.includes('resolveKanwilDuplicateV1:{access:\'protected\',permission:\'backoffice.access\'}'),'Kanwil duplicate resolution RPC is protected');
+assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&kanwilPageSource.includes('resolveKanwilDuplicateV1(stagingId,resolution,reason.trim())'),'Kanwil UI provides audited duplicate resolution');
