@@ -129,10 +129,10 @@ function initManualForm(){
    const target=revisionTarget,reason=window.prompt('Alasan koreksi/revisi data:');
    if(!reason||!reason.trim()){button.disabled=!state.enabled;return;}
    google.script.run.withSuccessHandler(result=>{
-    event.target.reset();say('Revisi tersimpan. Versi '+result.revision+'. Status: '+result.state+'.');
-    button.disabled=!state.enabled;loadKanwilQueue();
+    revisionTarget=null;event.target.reset();say('Revisi berhasil disimpan ke antrean pemeriksaan. Versi '+result.revision+'. Status: '+result.state+'. Data final belum berubah sampai reviewer independen menyetujui revisi.');
+    button.disabled=!state.enabled;loadKanwilQueue();loadKanwilWorkspace();
    }).withFailureHandler(error=>{
-    say('Revisi gagal: '+(error&&error.message||String(error)));button.disabled=!state.enabled;
+    say('Revisi gagal dan tidak ada perubahan final: '+(error&&error.message||String(error)));button.disabled=!state.enabled;
    }).reviseKanwilApplication(target.stagingId,target.revision,{values},reason.trim(),target.recordId||'');
    return;
   }
