@@ -2150,7 +2150,7 @@ const kanwilAggregate=kanwilAnalytics.buildKanwilAggregateV1_(kanwilSampleRows);
 assert(kanwilAggregate.totalPermohonan===3,'Kanwil aggregate counts application records');
 assert(kanwilAggregate.jumlahLayanan.find(x=>x.label==='CONVERSION').count===2,'Kanwil aggregate groups service counts');
 assert(kanwilAggregate.kebangsaan.find(x=>x.label==='SAUDI ARABIA').count===2,'Kanwil aggregate groups nationality counts');
-assert(kanwilAggregate.kategoriProduk.length===1&&kanwilAggregate.kategoriProduk[0].label==='Alih status dari ITAS ke ITAP'&&kanwilAggregate.kategoriProduk[0].count===3,'Kanwil aggregate merges OCR ITAP variants into the canonical conversion category');
+assert(kanwilAggregate.kategoriProduk.length===2&&kanwilAggregate.kategoriProduk.find(x=>x.label==='Alih status dari ITAS ke ITAP').count===2&&kanwilAggregate.kategoriProduk.find(x=>x.label==='Perpanjangan ITAP').count===1,'Kanwil aggregate maps CONVERSION and EXTEND service codes to their owner-approved ITAP categories');
 const kanwilTv=kanwilAnalytics.projectKanwilTvAggregateV1_(kanwilSampleRows);
 const kanwilTvSerialized=JSON.stringify(kanwilTv);
 assert(!['RAHASIA','P123','P456','P789','001','002','003','1980-01-01'].some(value=>kanwilTvSerialized.includes(value)),'Kanwil TV projection excludes names, passport/application numbers and dates of birth');
