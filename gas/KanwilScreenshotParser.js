@@ -34,7 +34,10 @@ function kanwilShotLines_(words,tolerance){
 function kanwilShotHeaderFragments_(lines,start,end,wordGap){
  const fragments=[];
  for(let li=start;li<=end;li++){
-  const words=lines[li].words;
+  // Tesseract can read sortable-column chevrons / separators as standalone em dashes.
+  // They are decoration, not header text; excluding non-alphanumeric tokens prevents
+  // false horizontal anchors between adjacent Kanwil columns.
+  const words=lines[li].words.filter(w=>/[a-z0-9]/i.test(String(w.text||'')));
   let current=null;
   words.forEach(w=>{
    const gap=current?Math.max(0,w.bbox.x0-current.x1):Infinity;
