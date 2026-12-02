@@ -543,7 +543,9 @@ function renderKanwilWorkspace(result){
  renderKanwilDistribution('kpeStatServices',a.jumlahLayanan);
  renderKanwilGenderChart(a.jenisKelamin);
  renderKanwilDistribution('kpeStatNationality',a.kebangsaan);
- renderKanwilDistribution('kpeStatProduct',a.kategoriProduk);\n renderKanwilDistribution('kpeStatProductType',a.jenisProduk);\n renderKanwilMonthlyChart(a.bulanan);
+ renderKanwilDistribution('kpeStatProduct',a.kategoriProduk);
+ renderKanwilDistribution('kpeStatProductType',a.jenisProduk);
+ renderKanwilMonthlyChart(a.bulanan);
  const body=$('kpeFinalRecords');body.replaceChildren();
  if(!result.rows||!result.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=11;td.textContent='Tidak ada data final yang cocok dengan filter.';tr.append(td);body.append(tr);}
  (result.rows||[]).forEach(row=>{
