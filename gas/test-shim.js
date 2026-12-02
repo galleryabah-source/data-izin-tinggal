@@ -1958,6 +1958,11 @@ assert(kanwilServiceSource.includes("reviewOnlyScreenshot:true"),'Kanwil screens
 assert(kanwilServiceSource.includes('source_data_row_count')&&kanwilServiceSource.includes('source_row_manifest_sha256')&&kanwilServiceSource.includes('source_evidence_status'),'Kanwil file schema stores source-row evidence and provenance status');
 assert(kanwilServiceSource.includes("'review_state','state','revision'"),'Kanwil staging schema persists the lifecycle state used by queue and review RPCs');
 const kanwilPersistenceSource=read('KanwilPersistenceService.gs');
+assert(kanwilPersistenceSource.includes("getProperty('KANWIL_OWNER_EMAILS')")&&kanwilPersistenceSource.includes('function kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER override requires an explicit Script Properties email allowlist');
+assert(kanwilPersistenceSource.includes("eventHeader.event_type]||'')==='OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSource.includes('const ownerOverrideCommit=kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER self-approval evidence is explicitly required for commit guard exception');
+assert(kanwilPersistenceSource.includes("ownerOverride=isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()"),'Kanwil OWNER override is limited to self-submitted applications');
+assert(kanwilPersistenceSource.includes("'OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSource.includes("'OWNER_OVERRIDE_COMMIT'")&&kanwilPersistenceSource.includes("'[OWNER_OVERRIDE] '+why"),'Kanwil OWNER self-approval writes dedicated approval/commit events and reason marker to audit');
+assert(kanwilPersistenceSource.includes("if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride)throw new Error('KANWIL_SEPARATION_OF_DUTIES')"),'Kanwil separation of duties remains enforced for every non-allowlisted reviewer');
 const kanwilIdempotencyIndexBuilder=new Function(kanwilPersistenceSource+'\nreturn kanwilBuildExistingIdempotencyIndexV1_;')();
 const kanwilIndex=kanwilIdempotencyIndexBuilder([['KEY-A','HASH-A'],['KEY-B','HASH-B']],0,1);
 assert(kanwilIndex.get('KEY-A')==='HASH-A','Kanwil persisted idempotency index preserves unique keys');
@@ -2252,7 +2257,7 @@ assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&
 
 assert(kanwilPersistenceSource.includes("if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING'))")&&kanwilPersistenceSource.includes("const original=values.slice(1).find(candidate=>"),'Kanwil queue derives duplicate trace for pre-existing duplicate staging rows without mutating storage');
 
-assert(kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,'REVIEW_APPROVE',state,'APPROVED'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED'"),'Kanwil approval and commit are performed in one atomic reviewer transaction');
+assert(kanwilPersistenceSource.includes("const approvalEvent=ownerOverride?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE'")&&kanwilPersistenceSource.includes("const commitEvent=ownerOverride?'OWNER_OVERRIDE_COMMIT':'COMMIT'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED'"),'Kanwil approval and commit are performed atomically with standard or explicit OWNER audit event');
 assert(kanwilPersistenceSource.includes("String(r[h.state]).toUpperCase()!=='REJECTED'"),'Rejected Kanwil submissions are excluded from the active queue but retained in storage');
 assert(kanwilPageSource.includes('Lihat riwayat penolakan')&&kanwilPageSource.includes("state:kanwilShowRejected?'REJECTED':''"),'Kanwil UI separates active requests from retained rejection history');
 assert(kanwilPageSource.includes('berhasil masuk KANWIL_RECORDS')&&kanwilPageSource.includes('loadKanwilWorkspace();'),'Kanwil approval confirms final record creation and refreshes final table and analytics');
