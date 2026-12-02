@@ -104,7 +104,11 @@ function parseKanwilPermitCsvV1(source, options) {
     const rawValues={},normalizedValues={},warnings=[];
     header.mapping.forEach(({index:columnIndex,key})=>{
       const result=kanwilValidateValueV1_(key,cells[columnIndex]);
-      rawValues[key]=result.raw;normalizedValues[key]=result.value;
+      rawValues[key]=result.raw;
+      const category=key==='kategori_produk'&&typeof normalizeKanwilProductCategoryV1==='function'
+        ?normalizeKanwilProductCategoryV1(result.value):null;
+      normalizedValues[key]=category?category.value:result.value;
+      if(category&&category.changed)warnings.push({field:key,code:'OCR_PRODUCT_CATEGORY_NORMALIZED_TO_ITAP',raw:category.raw,normalized:category.value});
       result.warnings.forEach(code=>warnings.push({field:key,code}));
     });
     if(!normalizedValues.nomor_permohonan)warnings.push({field:'nomor_permohonan',code:'REQUIRED_IDENTIFIER_MISSING'});
