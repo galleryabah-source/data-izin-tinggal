@@ -35,7 +35,8 @@ const KANWIL_ITAP_PRODUCT_CATEGORIES_V1=Object.freeze([
 function kanwilNormalizeItapOcrTextV1_(value){
  return String(value==null?'':value).normalize('NFKC').toUpperCase()
   .replace(/[|!]/g,'I').replace(/^[\\[({]+(?=TAP\\b)/,'I')
-  .replace(/\\b1TAP\\b/g,'ITAP').replace(/\\bTAP\\b/g,'ITAP')
+  .replace(/\\b[1LI]\\s*T\\s*A\\s*P\\b/g,'ITAP').replace(/\\bI\\s*T\\s*A\\s*P\\b/g,'ITAP')
+  .replace(/\\bA8G\\b/g,'ABG').replace(/\\bWN1\\b|\\bWNL\\b/g,'WNI')
   .replace(/[^A-Z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
 }
 function kanwilNormalizeProductCategoryV1_(rawValue,context){
