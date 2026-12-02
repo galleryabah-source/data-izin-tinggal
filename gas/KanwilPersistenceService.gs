@@ -900,7 +900,7 @@ function getKanwilWorkspaceDataV1(filters){
     let values={};
     try{values=JSON.parse(String(record.current_payload_json||'{}'));}catch(error){return;}
     if(!values||typeof values!=='object'||Array.isArray(values))return;
-    rows.push({...values,record_id:String(record.record_id||''),record_state:'COMMITTED',
+    rows.push({...values,status_permohonan:'TERBIT',record_id:String(record.record_id||''),record_state:'COMMITTED',
       committed_at:String(record.committed_at||''),committed_by:String(record.committed_by||''),
       source_staging_id:String(record.source_staging_id||'')});
   });
