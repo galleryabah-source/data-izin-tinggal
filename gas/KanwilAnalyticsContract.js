@@ -9,6 +9,16 @@ const KANWIL_TV_ALLOWED_DIMENSIONS_V1=Object.freeze([
   'layanan','kategori_produk','jenis_produk','kebangsaan','tujuan',
   'posisi_permohonan','status_permohonan'
 ]);
+function kanwilCanonicalServiceLabelV1_(value){
+ const raw=String(value==null?'':value).normalize('NFKC').toUpperCase().trim();
+ if(!raw)return 'TIDAK DIKETAHUI';
+ const token=raw.replace(/[^A-Z0-9]+/g,' ').trim().split(' ').filter(Boolean).join(' ');
+ // Service labels are codes, not free-form categories. Punctuation, OCR-added
+ // separators, and trailing annotations must not split the same service count.
+ if(/(^| )CONVERSION( |$)/.test(token))return 'CONVERSION';
+ if(/(^| )EXTEND( |$)/.test(token))return 'EXTEND';
+ return token||'TIDAK DIKETAHUI';
+}
 function kanwilSafeDimension_(value){
   const s=String(value==null?'':value).trim();
   return s||'TIDAK DIKETAHUI';
@@ -34,6 +44,7 @@ function kanwilGroupCountV1_(rows,key){
   const counts=new Map();
   (Array.isArray(rows)?rows:[]).forEach(row=>{
     let raw=row&&row[key];
+    if(key==='layanan')raw=kanwilCanonicalServiceLabelV1_(raw);
     if(key==='kategori_produk'){
       const normalized=kanwilAnalyticsCanonicalItapCategoryV1_(row);
       if(!normalized)return;

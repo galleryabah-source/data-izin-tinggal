@@ -2152,6 +2152,12 @@ const kanwilSampleRows=[
  {layanan:'CONVERSION',kategori_produk:'ITAP',jenis_produk:'ITASITAP5Y_GENINVEST',kebangsaan:'SAUDI ARABIA',tujuan:'INVESTMENT',posisi_permohonan:'Produk sudah Terbit',status_permohonan:'TERBIT',nama:'RAHASIA B',tanggal_lahir:'1981-01-01',no_passport:'P456',nomor_permohonan:'002',penjamin:'RAHASIA'},
  {layanan:'EXTEND',kategori_produk:'ITAP',jenis_produk:'ITASITAP_RETIREMENT',kebangsaan:'KOREA SELATAN',tujuan:'FAMILY',posisi_permohonan:'Produk sudah Terbit',status_permohonan:'TERBIT',nama:'RAHASIA C',tanggal_lahir:'1982-01-01',no_passport:'P789',nomor_permohonan:'003',penjamin:'RAHASIA'}
 ];
+const kanwilServiceVariantRows=[
+ {layanan:'CONVERSION'}, {layanan:'CONVERSION —'}, {layanan:'CONVERSION -'},
+ {layanan:'CONVERSION /'}, {layanan:'conversion (OCR)'}, {layanan:'EXTEND —'}
+];
+const kanwilServiceVariantCounts=kanwilAnalytics.buildKanwilAggregateV1_(kanwilServiceVariantRows).jumlahLayanan;
+assert(kanwilServiceVariantCounts.length===2&&kanwilServiceVariantCounts.find(x=>x.label==='CONVERSION').count===5&&kanwilServiceVariantCounts.find(x=>x.label==='EXTEND').count===1,'Kanwil service analytics merges punctuation, separator, case, and OCR annotation variants into canonical service labels');
 const kanwilAggregate=kanwilAnalytics.buildKanwilAggregateV1_(kanwilSampleRows);
 assert(kanwilAggregate.totalPermohonan===3,'Kanwil aggregate counts application records');
 assert(kanwilAggregate.jumlahLayanan.find(x=>x.label==='CONVERSION').count===2,'Kanwil aggregate groups service counts');
