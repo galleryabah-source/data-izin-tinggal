@@ -911,7 +911,7 @@ function commitKanwilApplication(stagingId,reason){
 /** Canonicalize OCR confusion where '[' is recognized instead of the leading 'I' in ITASITAP product codes. */
 function kanwilCanonicalProductTypeLabelV1_(value){
   const raw=String(value==null?'':value).trim();
-  return raw.replace(/^\[\s*(?=TASITAP(?:_|\b))/i,'I');
+  return raw.replace(/^\[\s*(?=TASITAP)/i,'I');
 }
 
 /**
