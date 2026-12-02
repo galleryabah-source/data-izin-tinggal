@@ -293,12 +293,18 @@ function reconstructKanwilScreenshotTableV1(words,options){
    let value=ws.map(w=>String(w.text).trim()).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
    // Rejoin a date day split across OCR lines, without changing word evidence.
    if(dateKeys.has(key))value=value.replace(/(\d{4}[-/]\d{1,2}[-/])\s+(\d{1,2})(?=\s|$)/g,'$1$2');
+   const rawOcrValue=value;
+   const categoryNormalization=key==='kategori_produk'&&typeof normalizeKanwilProductCategoryV1==='function'
+    ?normalizeKanwilProductCategoryV1(value):null;
+   if(categoryNormalization)value=categoryNormalization.value;
    values[key]=value||null;
    const bbox=ws.length?{x0:Math.min(...ws.map(w=>w.bbox.x0)),y0:Math.min(...ws.map(w=>w.bbox.y0)),x1:Math.max(...ws.map(w=>w.bbox.x1)),y1:Math.max(...ws.map(w=>w.bbox.y1))}:null;
    const columnBounds=bounds.find(b=>b.key===key);
    const cellEvidence={
     cellStatus:ws.length?'CAPTURED':'EMPTY',bbox,columnBounds:{left:columnBounds.left,right:columnBounds.right},
     wordCount:ws.length,words:ws.map(w=>({text:String(w.text),confidence:Number.isFinite(w.confidence)?w.confidence:null,bbox:{...w.bbox}})),
+    rawText:rawOcrValue,normalizedValue:value,
+    normalization:categoryNormalization?{code:categoryNormalization.code,changed:categoryNormalization.changed,canonicalValue:categoryNormalization.value}:null,
     meanConfidence:ws.length&&ws.every(w=>Number.isFinite(w.confidence))?ws.reduce((sum,w)=>sum+w.confidence,0)/ws.length:null,
     reviewFlags:[]
    };
