@@ -146,7 +146,7 @@ function saveKanwilApplication(payload){
       validation_errors_json:JSON.stringify(completenessErrors),validation_warnings_json:'[]',review_state:'PENDING',state:intakeState,revision:1,
       payload_sha256:hash,created_by:user.email,created_at:now,updated_at:now
     }[k]??''));
-    const duplicate=values.slice(1).some(r=>{let saved={};try{saved=JSON.parse(String(r[h.normalized_values_json]||'{}'));}catch(e){}return String(saved.nomor_permohonan||'')===p.nomor_permohonan&&String(r[h.state]||'')!=='REJECTED';});
+    const duplicate=values.slice(1).some(r=>{let saved={};try{saved=JSON.parse(String(r[h.normalized_values_json]||'{}'));}catch(e){}return String(saved.nomor_permohonan||'')===p.nomor_permohonan&&!['REJECTED','CANCELLED'].includes(String(r[h.state]||''));});
     if(duplicate)throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
     const checkpoint=kanwilCheckpointV1_(sheets,['batches','staging','events','audit']);
     try{
@@ -265,7 +265,7 @@ function saveKanwilImportBatch(payload){
       if(appNo){
         const match=stagingValues.slice(1).map(r=>{
           let saved={};try{saved=JSON.parse(String(r[sh.normalized_values_json]||'{}'));}catch(e){}
-          if(String(saved.nomor_permohonan||'')!==appNo||String(r[sh.state]||'')==='REJECTED')return null;
+          if(String(saved.nomor_permohonan||'')!==appNo||['REJECTED','CANCELLED'].includes(String(r[sh.state]||'')))return null;
           const sameIdentity=String(saved.nama||'').trim().toLowerCase()===String(normalized.nama||'').trim().toLowerCase()
             &&String(saved.no_paspor||'').trim().toUpperCase()===String(normalized.no_paspor||'').trim().toUpperCase();
           const samePayload=kanwilHashV1_(saved)===hash;
@@ -357,7 +357,7 @@ function listKanwilApplications(filters){
   const values=sheets.staging.getDataRange().getValues();if(values.length<2)return {ok:true,rows:[]};
   const h=kanwilHeader_(sheets.staging),files=kanwilRowsAsObjectsV1_(sheets.files),fileById=new Map(files.map(file=>[String(file.file_id||''),file]));
   const status=String(f.state||'').trim().toUpperCase(),limit=Math.min(200,Math.max(1,Number(f.limit)||100));
-  const rows=values.slice(1).filter(r=>r[h.staging_id]&&(status?String(r[h.state]).toUpperCase()===status:String(r[h.state]).toUpperCase()!=='REJECTED'))
+  const rows=values.slice(1).filter(r=>r[h.staging_id]&&(status?String(r[h.state]).toUpperCase()===status:!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())))
     .slice(-limit).reverse().map(r=>{
       const evidence=JSON.parse(String(r[h.field_evidence_json]||'{}')),file=fileById.get(String(r[h.file_id]||''))||{};
       const normalized=JSON.parse(String(r[h.normalized_values_json]||'{}'));
@@ -365,7 +365,7 @@ function listKanwilApplications(filters){
       const storedErrors=JSON.parse(String(r[h.validation_errors_json]||'[]'));
       if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING')){
         const original=values.slice(1).find(candidate=>{
-          if(String(candidate[h.staging_id]||'')===String(r[h.staging_id]||'')||String(candidate[h.state]||'')==='REJECTED')return false;
+          if(String(candidate[h.staging_id]||'')===String(r[h.staging_id]||'')||['REJECTED','CANCELLED'].includes(String(candidate[h.state]||'')))return false;
           try{return String(JSON.parse(String(candidate[h.normalized_values_json]||'{}')).nomor_permohonan||'')===String(normalized.nomor_permohonan||'');}catch(error){return false;}
         });
         if(original){
@@ -617,6 +617,51 @@ function kanwilLatestReviewEventV1_(sheets,stagingId){
     ['REVIEW_APPROVE','REVIEW_REJECT'].includes(String(r[h.event_type]||'')))
     .sort((a,b)=>Number(b[h.event_sequence]||0)-Number(a[h.event_sequence]||0))[0]||null;
 }
+function cancelKanwilIncompleteEntriesV1(reason){
+  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),why=String(reason||'').trim();
+  if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
+  if(!why)throw new Error('KANWIL_CANCELLATION_REASON_REQUIRED');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
+    const records=kanwilRowsAsObjectsV1_(sheets.records),committedStages=new Set(records.map(r=>String(r.source_staging_id||'')));
+    const targets=[];
+    rows.slice(1).forEach((row,i)=>{
+      const state=String(row[h.state]||'').toUpperCase(),id=String(row[h.staging_id]||'');
+      if(!id||!['VALIDATION_REQUIRED','REVIEW_REQUIRED'].includes(state)||committedStages.has(id))return;
+      let errors=[];try{errors=JSON.parse(String(row[h.validation_errors_json]||'[]'));}catch(e){}
+      let values={};try{values=JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(e){}
+      const missingStatus=errors.includes('REQUIRED_FIELD_MISSING: status_permohonan')||!String(values.status_permohonan||'').trim();
+      if(missingStatus)targets.push({index:i+2,row,id,state});
+    });
+    if(!targets.length)return {ok:true,cancelled:0,stagingIds:[],message:'NO_MATCHING_INCOMPLETE_ENTRIES'};
+    const checkpoint=kanwilCheckpointV1_(sheets,['events','audit']);
+    const changes=[];
+    try{
+      targets.forEach(({index,row,id,state})=>{
+        const now=nowIso_(),correlationId=Utilities.getUuid(),revision=Number(row[h.revision]||0);
+        const hash=String(row[h.payload_sha256]||'');
+        sheets.staging.getRange(index,h.state+1).setValue('CANCELLED');
+        sheets.staging.getRange(index,h.review_state+1).setValue('CANCELLED');
+        sheets.staging.getRange(index,h.updated_at+1).setValue(now);
+        kanwilAppendEventV1_(sheets,'',id,'OWNER_CANCEL_INCOMPLETE',state,'CANCELLED',revision,hash,user.email,why,correlationId);
+        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]||''),'',id,user.email,'OWNER_CANCEL_INCOMPLETE','[OWNER_CANCEL_INCOMPLETE] '+why,correlationId);
+        changes.push({index,row});
+      });
+    }catch(error){
+      try{
+        kanwilRollbackV1_(sheets,checkpoint);
+        changes.forEach(({index,row})=>{
+          sheets.staging.getRange(index,h.state+1).setValue(row[h.state]);
+          sheets.staging.getRange(index,h.review_state+1).setValue(row[h.review_state]);
+          sheets.staging.getRange(index,h.updated_at+1).setValue(row[h.updated_at]);
+        });
+      }catch(rollbackError){}
+      throw new Error('KANWIL_CANCELLATION_RECOVERY_REQUIRED: '+String(error&&error.message||error));
+    }
+    return {ok:true,cancelled:targets.length,stagingIds:targets.map(x=>x.id),state:'CANCELLED'};
+  }finally{lock.releaseLock();}
+}
 function reviseKanwilApplication(stagingId,expectedRevision,payload,reason){
   const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
   const expected=Number(expectedRevision);
@@ -639,7 +684,7 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason){
     let normalized=raw,errors=[];
     try{normalized=kanwilPayloadV1_({values:raw});}catch(error){errors.push(String(error&&error.message||error));}
     const appNo=String(normalized.nomor_permohonan||'').trim();
-    if(appNo&&rows.slice(1).some((other,i)=>i+1!==index&&String(other[h.state]||'')!=='REJECTED'&&(()=>{
+    if(appNo&&rows.slice(1).some((other,i)=>i+1!==index&&!['REJECTED','CANCELLED'].includes(String(other[h.state]||''))&&(()=>{
       let saved={};try{saved=JSON.parse(String(other[h.normalized_values_json]||'{}'));}catch(e){}
       return String(saved.nomor_permohonan||'')===appNo;
     })()))errors.push('DUPLICATE_APPLICATION_NUMBER_EXISTING');
