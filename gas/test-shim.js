@@ -2166,6 +2166,16 @@ assert(kanwilAggregate.totalPermohonan===3,'Kanwil aggregate counts application 
 assert(kanwilAggregate.jumlahLayanan.find(x=>x.label==='CONVERSION').count===2,'Kanwil aggregate groups service counts');
 assert(kanwilAggregate.kebangsaan.find(x=>x.label==='SAUDI ARABIA').count===2,'Kanwil aggregate groups nationality counts');
 assert(kanwilAggregate.kategoriProduk.length===2&&kanwilAggregate.kategoriProduk.find(x=>x.label==='Alih status dari ITAS ke ITAP').count===2&&kanwilAggregate.kategoriProduk.find(x=>x.label==='Perpanjangan ITAP').count===1,'Kanwil aggregate maps CONVERSION and EXTEND service codes to their owner-approved ITAP categories');
+const kanwilNationalityMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1_([
+ {...kanwilSampleRows[0],kebangsaan:'SAUDI ARABIA',layanan:'CONVERSION'},
+ {...kanwilSampleRows[1],kebangsaan:'SAUDI ARABIA',layanan:'CONVERSION'},
+ {...kanwilSampleRows[2],kebangsaan:'MALAYSIA',layanan:'EXTEND'},
+ {...kanwilSampleRows[2],kebangsaan:'MALAYSIA',layanan:'EXTEND',kategori_produk:'UNCLASSIFIED'}
+]);
+assert(kanwilNationalityMatrix.rows.length===2,'Kanwil nationality matrix groups one row per normalized nationality');
+assert(kanwilNationalityMatrix.rows.find(x=>x.kebangsaan==='SAUDI ARABIA').kategori['Alih status dari ITAS ke ITAP']===2,'Kanwil nationality matrix counts conversion by nationality');
+assert(kanwilNationalityMatrix.rows.find(x=>x.kebangsaan==='MALAYSIA').kategori['Perpanjangan ITAP']===2,'Kanwil nationality matrix counts ITAP extension by nationality');
+assert(kanwilNationalityMatrix.totals.jumlah===4&&kanwilNationalityMatrix.unclassifiedCount===1,'Kanwil nationality matrix totals include all records and report unclassified categories separately');
 const kanwilTv=kanwilAnalytics.projectKanwilTvAggregateV1_(kanwilSampleRows);
 const kanwilTvSerialized=JSON.stringify(kanwilTv);
 assert(!['RAHASIA','P123','P456','P789','001','002','003','1980-01-01'].some(value=>kanwilTvSerialized.includes(value)),'Kanwil TV projection excludes names, passport/application numbers and dates of birth');
