@@ -24,8 +24,10 @@ function kanwilAnalyticsCanonicalItapCategoryV1_(row){
  const service=String(row&&row.layanan||'').normalize('NFKC').trim().toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'');
  if(/\bABG\b|ANAK BERKEWARGANEGARAAN GANDA|ANAK DWI KEWARGANEGARAAN/.test(context))return 'ITAP eks ABG';
  if(/EKS WNI|EX WNI|BEKAS WNI|FORMER INDONESIAN|KEHILANGAN KEWARGANEGARAAN|WNI KEHILANGAN/.test(context))return 'ITAP eks WNI yang kehilangan kewarganegaraan';
- if(service==='CONVERSION'||/ALIH STATUS|PERUBAHAN STATUS|CONVERSION|ITAS ITAP|ITASITAP|FROM ITAS TO ITAP/.test(context))return 'Alih status dari ITAS ke ITAP';
- if(service==='EXTEND'||/PERPANJANG|EXTENSION|EXTEND|RENEW|RENEWAL/.test(context))return 'Perpanjangan ITAP';
+ if(service==='CONVERSION')return 'Alih status dari ITAS ke ITAP';
+ if(service==='EXTEND')return 'Perpanjangan ITAP';
+ if(/ALIH STATUS|PERUBAHAN STATUS|CONVERSION|ITAS ITAP|ITASITAP|FROM ITAS TO ITAP/.test(context))return 'Alih status dari ITAS ke ITAP';
+ if(/PERPANJANG|EXTENSION|EXTEND|RENEW|RENEWAL/.test(context))return 'Perpanjangan ITAP';
  return null;
 }
 function kanwilGroupCountV1_(rows,key){
