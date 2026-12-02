@@ -2119,6 +2119,16 @@ let impossibleKanwilDateTimeRejected=false;try{kanwilPayloadValidator({values:{n
 assert(impossibleKanwilDateTimeRejected,'Kanwil server payload validator rejects impossible calendar datetimes');
 const kanwilCellSanitizer=new Function(kanwilPersistenceSource+String.fromCharCode(10)+'return kanwilSafeCellTextV1_;')();
 assert(kanwilCellSanitizer('=IMPORTXML(1)')==="'=IMPORTXML(1)",'Kanwil audit and file metadata cell text is protected from spreadsheet formula injection');
+const serviceCodeCategoryCases=[
+ {layanan:'CONVERSION',kategori_produk:'ITAP',expected:'Alih status dari ITAS ke ITAP'},
+ {layanan:'EXTEND',kategori_produk:'ITAP',expected:'Perpanjangan ITAP'},
+ {layanan:'CONVERSION',kategori_produk:'',expected:'Alih status dari ITAS ke ITAP'},
+ {layanan:'EXTEND',kategori_produk:'',expected:'Perpanjangan ITAP'}
+];
+serviceCodeCategoryCases.forEach((test,index)=>{
+ const actual=kanwilPermitContract.kanwilNormalizeProductCategoryV1_(test.kategori_produk,{layanan:test.layanan});
+ assert(actual.value===test.expected,'Owner-approved service code classification case '+(index+1));
+});
 const kanwilAnalytics=require('./KanwilAnalyticsContract.js');
 const itapCases=[
  {raw:'[TAP',context:{jenis_produk:'ITASITAP5Y_GENINVEST'},expected:'Alih status dari ITAS ke ITAP'},
