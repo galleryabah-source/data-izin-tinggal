@@ -1,4 +1,6 @@
 const assert=require('assert');
+const categoryNormalizer=require('../gas/KanwilProductCategoryNormalizer');
+global.normalizeKanwilProductCategoryV1=categoryNormalizer.normalizeKanwilProductCategoryV1;
 const {KANWIL_SCREENSHOT_COLUMNS_V1,reconstructKanwilScreenshotTableV1}=require('../gas/KanwilScreenshotParser');
 const {validateKanwilScreenshotEvidenceV1,adaptTesseractResultToKanwilV1}=require('../gas/KanwilOcrAdapter');
 const words=[];
@@ -27,6 +29,18 @@ const result=reconstructKanwilScreenshotTableV1(words,{lineTolerance:8,maxHeader
 assert.strictEqual(result.ok,true,'wrapped headers should map all 17 columns: '+JSON.stringify({missing:result.missing,header:result.header}));
 assert.strictEqual(result.header.length,17);
 assert.strictEqual(result.rows.length,1);
+assert.strictEqual(result.rows[0].values.kategori_produk,'ITAP','canonical ITAP remains ITAP in OCR parse');
+const categoryVariants=['[TAP','TAP','I TAP','I-TAP','lTAP','1TAP','I T A P','|TAP','ITAP.'];
+categoryVariants.forEach((raw,index)=>{
+ const variantWords=words.filter(w=>w.bbox.y0<80).map(w=>({...w,bbox:{...w.bbox}}));
+ const data=sample.slice();data[4]=raw;
+ data.forEach((value,col)=>{if(col===8)return;const x=colX[col],width=Math.min(value.length*5.8,Math.max(35,(colX[col+1]||1600)-x-8));variantWords.push({text:value,confidence:91,bbox:{x0:x,y0:dataY,x1:x+width,y1:dataY+14}});});
+ const parsed=reconstructKanwilScreenshotTableV1(variantWords,{lineTolerance:8,maxHeaderLines:6});
+ assert.strictEqual(parsed.ok,true,'variant OCR fixture '+raw+' retains 17-column mapping');
+ assert.strictEqual(parsed.rows[0].values.kategori_produk,'ITAP','variant OCR category '+raw+' canonicalizes to ITAP');
+ assert.strictEqual(parsed.rows[0].fieldEvidence.kategori_produk.rawText,raw,'raw OCR value '+raw+' is retained');
+ assert.strictEqual(parsed.rows[0].fieldEvidence.kategori_produk.normalization.canonicalValue,'ITAP','normalization evidence records ITAP');
+});
 assert.strictEqual(result.rows[0].values.nomor_permohonan,'171126046899');
 assert.strictEqual(result.rows[0].values.nama,'MEHMET UZELE','wrapped name token remains in Nama column');
 assert.strictEqual(result.rows[0].values.jenis_kelamin,'MALE','gender remains in its own column');
