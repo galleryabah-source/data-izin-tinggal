@@ -48,7 +48,7 @@ function kanwilNormalizeProductCategoryV1_(rawValue,context){
  const product=kanwilNormalizeItapOcrTextV1_(ctx.jenis_produk||'');
  const purpose=kanwilNormalizeItapOcrTextV1_(ctx.tujuan||'');
  const combined=[source,product,purpose].filter(Boolean).join(' ');
- const hasAbg=/\\bABG\\b|ANAK BERKEWARGANEGARAAN GANDA|ANAK DWI KEWARGANEGARAAN/.test(combined);
+ const hasAbg=/\bABG\b|ANAK BERKEWARGANEGARAAN GANDA|ANAK DWI KEWARGANEGARAAN/.test(combined);
  const hasFormerWni=/EKS WNI|EX WNI|BEKAS WNI|FORMER INDONESIAN|KEHILANGAN KEWARGANEGARAAN|WNI KEHILANGAN/.test(combined);
  const hasConversion=/ALIH STATUS|PERUBAHAN STATUS|CONVERSION|ITAS ITAP|ITASITAP|FROM ITAS TO ITAP/.test(combined);
  const hasExtension=/PERPANJANG|EXTENSION|EXTEND|RENEW|RENEWAL/.test(combined);
