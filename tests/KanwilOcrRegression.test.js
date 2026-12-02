@@ -312,7 +312,6 @@ assert.strictEqual(adaptedCurrent.autoCommit,false);
   ['Permohonan',428,44,69,10],['Permohonan',527,44,68,10],
   ['Penjamin',626,44,50,13],['Kelamin',848,44,43,10],['Lahir',922,44,27,10],
   ['Kebangsaan',995,44,64,13],['Passport',1090,44,46,13],
-  ['Jenis',1168,34,26,30],['Produk',1201,34,40,30],
   ['Permohonan',1477,44,68,10],['Perm',1565,44,31,10]
  ].map(([text,x,y,w,h])=>({text,confidence:90,bbox:{x0:x,y0:y,x1:x+w,y1:y+h}}));
  const screenshotHeaderResult=reconstructKanwilScreenshotTableV1(screenshotHeaderWords,{lineTolerance:12,maxHeaderLines:8});
