@@ -37,6 +37,7 @@ function kanwilNormalizeItapOcrTextV1_(value){
   .replace(/[|!]/g,'I').replace(/^[\\[({]+(?=TAP\\b)/,'I')
   .replace(/\\b[1LI]\\s*T\\s*A\\s*P\\b/g,'ITAP').replace(/\\bI\\s*T\\s*A\\s*P\\b/g,'ITAP')
   .replace(/\\bA8G\\b/g,'ABG').replace(/\\bWN1\\b|\\bWNL\\b/g,'WNI')
+  .replace(/\\bTAP\\b/g,'ITAP')
   .replace(/[^A-Z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
 }
 function kanwilNormalizeProductCategoryV1_(rawValue,context){
