@@ -617,7 +617,7 @@ function inspectKanwilRecovery(batchId){
 function kanwilLatestReviewEventV1_(sheets,stagingId){
   const rows=sheets.events.getDataRange().getValues(),h=kanwilHeader_(sheets.events);
   return rows.slice(1).filter(r=>String(r[h.staging_id]||'')===String(stagingId)&&
-    ['REVIEW_APPROVE','REVIEW_REJECT','REVISE_APPROVE'].includes(String(r[h.event_type]||'')))
+    ['REVIEW_APPROVE','REVIEW_REJECT','OWNER_OVERRIDE_APPROVE','REVISE_APPROVE'].includes(String(r[h.event_type]||'')))
     .sort((a,b)=>Number(b[h.event_sequence]||0)-Number(a[h.event_sequence]||0))[0]||null;
 }
 function permanentlyDeleteKanwilUatSampleV1(stagingId,reason){
@@ -775,6 +775,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
     if(state!=='REVIEW_REQUIRED'&&!(state==='VALIDATION_REQUIRED'&&action==='REJECT'))throw new Error('KANWIL_STAGING_NOT_REVIEWABLE');
     const isOwner=kanwilIsExplicitOwnerV1_(user);
     const ownerOverride=isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase();
+    if(existingRecordIndex>0&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES');
     if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride)throw new Error('KANWIL_SEPARATION_OF_DUTIES');
     let payload=null,recordRow=null,recordId='',scope='',existingRecordIndex=-1,previousRecordRow=null;
     if(action==='APPROVE'){
