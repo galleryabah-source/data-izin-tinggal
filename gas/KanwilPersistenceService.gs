@@ -773,11 +773,11 @@ function reviewKanwilApplication(stagingId,decision,reason){
     if(state==='COMMITTED'&&action==='APPROVE')return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true};
     if(state==='REJECTED'&&action==='REJECT')return {ok:true,stagingId:id,state:'REJECTED',idempotent:true};
     if(state!=='REVIEW_REQUIRED'&&!(state==='VALIDATION_REQUIRED'&&action==='REJECT'))throw new Error('KANWIL_STAGING_NOT_REVIEWABLE');
+    let payload=null,recordRow=null,recordId='',scope='',existingRecordIndex=-1,previousRecordRow=null;
     const isOwner=kanwilIsExplicitOwnerV1_(user);
     const ownerOverride=isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase();
     if(existingRecordIndex>0&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES');
     if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride)throw new Error('KANWIL_SEPARATION_OF_DUTIES');
-    let payload=null,recordRow=null,recordId='',scope='',existingRecordIndex=-1,previousRecordRow=null;
     if(action==='APPROVE'){
       let validationErrors=[];
       try{validationErrors=JSON.parse(String(row[h.validation_errors_json]||'[]'));payload=JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(error){throw new Error('KANWIL_VALIDATION_EVIDENCE_INVALID');}
