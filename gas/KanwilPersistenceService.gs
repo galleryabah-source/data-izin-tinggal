@@ -94,6 +94,13 @@ function kanwilResolveBatchScopeV1_(batchRows,batchHeader,batchId,configuredScop
 function kanwilAppendAuditV1_(sheets,batchId,recordId,stagingId,actor,action,reason,correlationId,fileId){
   sheets.audit.appendRow([Utilities.getUuid(),batchId||'',fileId||'',recordId||'',stagingId||'',actor,action,kanwilSafeCellTextV1_(reason||''),correlationId,nowIso_()]);
 }
+function kanwilIsExplicitOwnerV1_(user){
+  const email=String(user&&user.email||'').trim().toLowerCase();
+  if(!email)return false;
+  const configured=String(PropertiesService.getScriptProperties().getProperty('KANWIL_OWNER_EMAILS')||'').trim();
+  const owners=configured.split(/[;,\\s]+/).map(value=>value.trim().toLowerCase()).filter(Boolean);
+  return owners.includes(email);
+}
 function getKanwilEntryStatus(){
   requireBackOfficeAccess_();
   const readiness=kanwilStagingReadinessV1_();
@@ -681,7 +688,9 @@ function reviewKanwilApplication(stagingId,decision,reason){
     if(state==='COMMITTED'&&action==='APPROVE')return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true};
     if(state==='REJECTED'&&action==='REJECT')return {ok:true,stagingId:id,state:'REJECTED',idempotent:true};
     if(state!=='REVIEW_REQUIRED'&&!(state==='VALIDATION_REQUIRED'&&action==='REJECT'))throw new Error('KANWIL_STAGING_NOT_REVIEWABLE');
-    if(String(row[h.created_by]||'').toLowerCase()===String(user.email||'').toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES');
+    const isOwner=kanwilIsExplicitOwnerV1_(user);
+    const ownerOverride=isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase();
+    if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride)throw new Error('KANWIL_SEPARATION_OF_DUTIES');
     let payload=null,recordRow=null,recordId='',scope='';
     if(action==='APPROVE'){
       let validationErrors=[];
@@ -715,10 +724,13 @@ function reviewKanwilApplication(stagingId,decision,reason){
         sheets.staging.getRange(index+1,h.review_state+1).setValue('COMMITTED');
         sheets.staging.getRange(index+1,h.state+1).setValue('COMMITTED');
         sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
-        kanwilAppendEventV1_(sheets,recordId,id,'REVIEW_APPROVE',state,'APPROVED',Number(row[h.revision]),hash,user.email,why,correlationId);
-        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'REVIEW_APPROVE',why,correlationId);
-        kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,'Finalisasi atomik setelah persetujuan: '+why,correlationId);
-        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'COMMIT','Finalisasi atomik setelah persetujuan: '+why,correlationId);
+        const approvalEvent=ownerOverride?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE';
+        const approvalReason=ownerOverride?'[OWNER_OVERRIDE] '+why:why;
+        kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED',Number(row[h.revision]),hash,user.email,approvalReason,correlationId);
+        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,approvalEvent,approvalReason,correlationId);
+        const commitEvent=ownerOverride?'OWNER_OVERRIDE_COMMIT':'COMMIT';
+        kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,'Finalisasi atomik setelah persetujuan: '+approvalReason,correlationId);
+        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,commitEvent,'Finalisasi atomik setelah persetujuan: '+approvalReason,correlationId);
       }else{
         sheets.staging.getRange(index+1,h.review_state+1).setValue('REJECTED');
         sheets.staging.getRange(index+1,h.state+1).setValue('REJECTED');
