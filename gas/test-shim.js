@@ -2174,7 +2174,7 @@ const kanwilNationalityMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1
 ]);
 assert(kanwilNationalityMatrix.rows.length===2,'Kanwil nationality matrix groups one row per normalized nationality');
 assert(kanwilNationalityMatrix.rows.find(x=>x.kebangsaan==='SAUDI ARABIA').kategori['Alih status dari ITAS ke ITAP']===2,'Kanwil nationality matrix counts conversion by nationality');
-assert(kanwilNationalityMatrix.rows.find(x=>x.kebangsaan==='MALAYSIA').kategori['Perpanjangan ITAP']===2,'Kanwil nationality matrix counts ITAP extension by nationality');
+assert(kanwilNationalityMatrix.rows.find(x=>x.kebangsaan==='MALAYSIA').kategori['Perpanjangan ITAP']===1,'Kanwil nationality matrix counts ITAP extension by nationality');
 assert(kanwilNationalityMatrix.totals.jumlah===4&&kanwilNationalityMatrix.unclassifiedCount===1,'Kanwil nationality matrix totals include all records and report unclassified categories separately');
 const kanwilTv=kanwilAnalytics.projectKanwilTvAggregateV1_(kanwilSampleRows);
 const kanwilTvSerialized=JSON.stringify(kanwilTv);
