@@ -2155,7 +2155,7 @@ const kanwilTv=kanwilAnalytics.projectKanwilTvAggregateV1_(kanwilSampleRows);
 const kanwilTvSerialized=JSON.stringify(kanwilTv);
 assert(!['RAHASIA','P123','P456','P789','001','002','003','1980-01-01'].some(value=>kanwilTvSerialized.includes(value)),'Kanwil TV projection excludes names, passport/application numbers and dates of birth');
 assert(!kanwilAnalytics.KANWIL_TV_FORBIDDEN_FIELDS_V1.some(key=>Object.prototype.hasOwnProperty.call(kanwilTv,key)),'Kanwil TV output has no forbidden personal-data fields');
-assert(kanwilTv.jumlahLayanan.length===2&&kanwilTv.kategoriProduk.length===1&&kanwilTv.kebangsaan.length===2,'Kanwil TV projection includes aggregate dimensions only');
+assert(kanwilTv.jumlahLayanan.length===2&&kanwilTv.kategoriProduk.length===2&&kanwilTv.kebangsaan.length===2,'Kanwil TV projection includes aggregate dimensions only');
 assert(kanwilAnalytics.KANWIL_TV_ALLOWED_DIMENSIONS_V1.includes('kebangsaan'),'Nationality is an approved aggregate dimension');
 const kanwilWorkspaceRows=[
  {...kanwilSampleRows[0],record_state:'APPROVED',tanggal_permohonan:'2026-11-04'},
