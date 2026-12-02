@@ -617,7 +617,7 @@ function inspectKanwilRecovery(batchId){
 function kanwilLatestReviewEventV1_(sheets,stagingId){
   const rows=sheets.events.getDataRange().getValues(),h=kanwilHeader_(sheets.events);
   return rows.slice(1).filter(r=>String(r[h.staging_id]||'')===String(stagingId)&&
-    ['REVIEW_APPROVE','REVIEW_REJECT'].includes(String(r[h.event_type]||'')))
+    ['REVIEW_APPROVE','REVIEW_REJECT','REVISE_APPROVE'].includes(String(r[h.event_type]||'')))
     .sort((a,b)=>Number(b[h.event_sequence]||0)-Number(a[h.event_sequence]||0))[0]||null;
 }
 function permanentlyDeleteKanwilUatSampleV1(stagingId,reason){
@@ -813,11 +813,11 @@ function reviewKanwilApplication(stagingId,decision,reason){
         sheets.staging.getRange(index+1,h.review_state+1).setValue('COMMITTED');
         sheets.staging.getRange(index+1,h.state+1).setValue('COMMITTED');
         sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
-        const approvalEvent=ownerOverride?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE';
+        const approvalEvent=existingRecordIndex>0?'REVISE_APPROVE':(ownerOverride?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE');
         const approvalReason=ownerOverride?'[OWNER_OVERRIDE] '+why:why;
         kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED',Number(row[h.revision]),hash,user.email,approvalReason,correlationId);
         kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,approvalEvent,approvalReason,correlationId);
-        const commitEvent=ownerOverride?'OWNER_OVERRIDE_COMMIT':'COMMIT';
+        const commitEvent=existingRecordIndex>0?'REVISE_COMMIT':(ownerOverride?'OWNER_OVERRIDE_COMMIT':'COMMIT');
         kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,'Finalisasi atomik setelah persetujuan: '+approvalReason,correlationId);
         kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,commitEvent,'Finalisasi atomik setelah persetujuan: '+approvalReason,correlationId);
       }else{
