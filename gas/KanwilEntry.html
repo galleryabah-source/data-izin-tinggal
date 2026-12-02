@@ -67,9 +67,11 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
  </div>
  <div class="kanwil-stat-grid">
   <div><h4>Distribusi Layanan</h4><div id="kpeStatServices"></div></div>
-  <div><h4>Status Permohonan</h4><div id="kpeStatStatus"></div></div>
+  <div><h4>Komposisi Jenis Kelamin</h4><div id="kpeStatGender"></div></div>
   <div><h4>Kebangsaan</h4><div id="kpeStatNationality"></div></div>
-  <div><h4>Tren Bulanan</h4><div id="kpeStatMonthly"></div></div>
+  <div><h4>Kategori Produk</h4><div id="kpeStatProduct"></div></div>
+  <div><h4>Jenis Produk</h4><div id="kpeStatProductType"></div></div>
+  <div><h4>Tren Permohonan Terbit per Bulan</h4><div id="kpeStatMonthly"></div></div>
  </div>
  <div class="toolbar"><span class="muted" id="kpeRecordPageInfo">—</span><button id="kpeRecordPrev" type="button" class="secondary">Sebelumnya</button><button id="kpeRecordNext" type="button" class="secondary">Berikutnya</button></div>
  <div class="tablewrap"><table><thead><tr><th>Tanggal Permohonan</th><th>Nomor Permohonan</th><th>Nama</th><th>Layanan</th><th>Kategori Produk</th><th>Jenis Produk</th><th>Kebangsaan</th><th>Tujuan</th><th>Posisi</th><th>Status</th><th>Tanggal Finalisasi</th></tr></thead><tbody id="kpeFinalRecords"><tr><td colspan="11">Data final belum dimuat.</td></tr></tbody></table></div>
@@ -84,7 +86,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
 .kpe .kanwil-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kpe .kanwil-stat-grid h4{margin:0 0 8px}.kpe .kanwil-stat-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}
 .kpe .kanwil-stat-bar{height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden}.kpe .kanwil-stat-bar span{display:block;height:100%;background:#2874c7}
-.kpe .kanwil-workspace table{min-width:1000px}
+.kpe .kanwil-gender-donut{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;margin:8px auto 14px}.kpe .kanwil-gender-hole{width:96px;height:96px;border-radius:50%;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center}.kpe .kanwil-gender-hole strong{font-size:22px}.kpe .kanwil-gender-hole span{font-size:11px;color:#64748b}.kpe .kanwil-gender-legend>div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}.kpe .kanwil-gender-legend i{width:10px;height:10px;border-radius:50%}.kpe .kanwil-monthly-chart{height:190px;display:flex;align-items:end;gap:8px;overflow-x:auto;padding:12px 2px}.kpe .kanwil-month-col{min-width:48px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;font-size:10px}.kpe .kanwil-month-col strong{font-size:11px}.kpe .kanwil-month-bar{width:25px;min-height:6px;background:#2874c7;border-radius:5px 5px 0 0}.kpe .kanwil-month-col span{white-space:nowrap;color:#64748b}.kpe .kanwil-workspace table{min-width:1000px}
 @media(max-width:650px){.kpe .kanwil-kpis,.kpe .kanwil-stat-grid{grid-template-columns:1fr}.kpe .kanwil-workspace .toolbar label{width:100%;justify-content:space-between}.kpe .kanwil-workspace input{flex:1}}
 </style>
 
@@ -503,7 +505,7 @@ function renderKanwilDistribution(hostId,items){
  const host=$(hostId);host.replaceChildren();
  if(!Array.isArray(items)||!items.length){host.textContent='Belum ada data pada filter ini.';return;}
  const max=Math.max(1,...items.map(x=>Number(x.count)||0));
- items.slice(0,10).forEach(item=>{
+ items.slice(0,8).forEach(item=>{
   const row=document.createElement('div');row.className='kanwil-stat-row';
   const label=document.createElement('span');label.textContent=item.label;
   const bar=document.createElement('div');bar.className='kanwil-stat-bar';
@@ -512,15 +514,36 @@ function renderKanwilDistribution(hostId,items){
   row.append(label,bar,count);host.append(row);
  });
 }
+function renderKanwilGenderChart(items){
+ const host=$('kpeStatGender');host.replaceChildren();
+ const rows=(items||[]).filter(x=>Number(x.count)>0);
+ if(!rows.length){host.textContent='Belum ada data pada filter ini.';return;}
+ const total=rows.reduce((n,x)=>n+Number(x.count),0);let cursor=0;
+ const palette=['#2874c7','#e879a9','#94a3b8'];
+ const stops=rows.map((x,i)=>{const start=cursor;cursor+=Number(x.count)/total*100;return palette[i%palette.length]+' '+start+'% '+cursor+'%';});
+ const donut=document.createElement('div');donut.className='kanwil-gender-donut';donut.style.background='conic-gradient('+stops.join(',')+')';
+ const hole=document.createElement('div');hole.className='kanwil-gender-hole';hole.innerHTML='<strong>'+total.toLocaleString('id-ID')+'</strong><span>Total</span>';donut.append(hole);
+ const legend=document.createElement('div');legend.className='kanwil-gender-legend';
+ rows.forEach((x,i)=>{const item=document.createElement('div');const dot=document.createElement('i');dot.style.background=palette[i%palette.length];const label=document.createElement('span');label.textContent=x.label;const count=document.createElement('strong');count.textContent=Number(x.count).toLocaleString('id-ID')+' ('+(Number(x.count)*100/total).toFixed(1)+'%)';item.append(dot,label,count);legend.append(item);});
+ host.append(donut,legend);
+}
+function renderKanwilMonthlyChart(items){
+ const host=$('kpeStatMonthly');host.replaceChildren();
+ if(!Array.isArray(items)||!items.length){host.textContent='Belum ada data pada filter ini.';return;}
+ const max=Math.max(1,...items.map(x=>Number(x.count)||0));
+ const chart=document.createElement('div');chart.className='kanwil-monthly-chart';
+ items.slice(-12).forEach(x=>{const col=document.createElement('div');col.className='kanwil-month-col';const value=document.createElement('strong');value.textContent=Number(x.count).toLocaleString('id-ID');const bar=document.createElement('div');bar.className='kanwil-month-bar';bar.style.height=Math.max(6,Number(x.count)/max*100)+'%';const label=document.createElement('span');label.textContent=x.month;col.append(value,bar,label);chart.append(col);});
+ host.append(chart);
+}
 function renderKanwilWorkspace(result){
  const a=result.analytics||{};
  $('kpeKpiTotal').textContent=Number(a.totalPermohonan||0).toLocaleString('id-ID');
  $('kpeKpiServices').textContent=(a.jumlahLayanan||[]).length.toLocaleString('id-ID');
  $('kpeKpiPeriods').textContent=(a.bulanan||[]).length.toLocaleString('id-ID')+' bulan';
  renderKanwilDistribution('kpeStatServices',a.jumlahLayanan);
- renderKanwilDistribution('kpeStatStatus',a.statusPermohonan);
+ renderKanwilGenderChart(a.jenisKelamin);
  renderKanwilDistribution('kpeStatNationality',a.kebangsaan);
- renderKanwilDistribution('kpeStatMonthly',(a.bulanan||[]).map(x=>({label:x.month,count:x.count})));
+ renderKanwilDistribution('kpeStatProduct',a.kategoriProduk);\n renderKanwilDistribution('kpeStatProductType',a.jenisProduk);\n renderKanwilMonthlyChart(a.bulanan);
  const body=$('kpeFinalRecords');body.replaceChildren();
  if(!result.rows||!result.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=11;td.textContent='Tidak ada data final yang cocok dengan filter.';tr.append(td);body.append(tr);}
  (result.rows||[]).forEach(row=>{
