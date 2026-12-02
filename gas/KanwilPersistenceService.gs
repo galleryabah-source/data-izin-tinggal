@@ -772,7 +772,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
     if(state!=='REVIEW_REQUIRED'&&!(state==='VALIDATION_REQUIRED'&&action==='REJECT'))throw new Error('KANWIL_STAGING_NOT_REVIEWABLE');
     let payload=null,recordRow=null,recordId='',scope='',existingRecordIndex=-1,previousRecordRow=null,records=null,rh=null;
     const isOwner=kanwilIsExplicitOwnerV1_(user);
-    const ownerOverride=isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase();
+    const ownerOverride=isOwner;
     if(action==='APPROVE'){
       records=sheets.records.getDataRange().getValues();rh=kanwilHeader_(sheets.records);
       const linked=records.map((record,i)=>({record,i})).filter(x=>x.i>0&&String(x.record[rh.source_staging_id]||'')===id);
@@ -784,8 +784,8 @@ function reviewKanwilApplication(stagingId,decision,reason){
         if(revisionEvidence.length!==1)throw new Error('KANWIL_REVISION_EVIDENCE_MISSING_OR_AMBIGUOUS');
         const revisionActor=String(revisionEvidence[0][revisionHeader.actor_id]||'').trim().toLowerCase();
         if(!revisionActor)throw new Error('KANWIL_REVISION_ACTOR_MISSING');
-        if(revisionActor===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER');
-        if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_ORIGINAL_SUBMITTER');
+        if(!isOwner&&revisionActor===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER');
+        if(!isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_ORIGINAL_SUBMITTER');
       }else if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride){
         throw new Error('KANWIL_SEPARATION_OF_DUTIES');
       }
