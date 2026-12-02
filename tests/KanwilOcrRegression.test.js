@@ -293,3 +293,29 @@ const adaptedCurrent=adaptTesseractResultToKanwilV1({data:{words,text:'current O
 assert.strictEqual(adaptedCurrent.ok,true,'current parser output with full evidence remains reviewable');
 assert.strictEqual(adaptedCurrent.evidenceValidated,true);
 assert.strictEqual(adaptedCurrent.autoCommit,false);
+
+
+ // Regression from the supplied 1600px-wide Kanwil screenshot: Tesseract reads
+ // sortable-header decorations as standalone em dashes between real column anchors.
+ const screenshotHeaderWords=[
+  ['Tanggal',14,10,42,12],['Tanggal',110,10,42,12],['Tanggal',190,10,42,12],
+  ['Auto',186,16,33,30],['Tanggal',526,16,46,30],['Jenis',848,16,29,30],
+  ['Tanggal',922,16,46,30],['No.',1086,16,25,30],['Posisi',1473,16,35,30],
+  ['Tanggal',14,27,76,12],['Mulai',111,27,29,9],['Kategori',352,27,45,12],
+  ['Nomor',428,27,38,9],['Status',1564,27,32,9],
+  ['—',92,34,8,30],['—',172,34,8,30],['—',508,34,10,30],
+  ['—',608,34,8,30],['Nama',750,34,38,30],['—',1073,34,6,30],
+  ['—',1151,34,8,30],['Jenis',1168,34,26,30],['Produk',1201,34,40,30],
+  ['Tujuan',1308,34,41,30],
+  ['Pembayaran',14,44,66,13],['Verifikasi',110,44,49,10],
+  ['Terbit',190,44,31,10],['Layanan',263,44,43,13],['Produk',352,44,38,10],
+  ['Permohonan',428,44,69,10],['Permohonan',527,44,68,10],
+  ['Penjamin',626,44,50,13],['Kelamin',848,44,43,10],['Lahir',922,44,27,10],
+  ['Kebangsaan',995,44,64,13],['Passport',1090,44,46,13],
+  ['Jenis',1168,34,26,30],['Produk',1201,34,40,30],
+  ['Permohonan',1477,44,68,10],['Perm',1565,44,31,10]
+ ].map(([text,x,y,w,h])=>({text,confidence:90,bbox:{x0:x,y0:y,x1:x+w,y1:y+h}}));
+ const screenshotHeaderResult=reconstructKanwilScreenshotTableV1(screenshotHeaderWords,{lineTolerance:12,maxHeaderLines:8});
+ assert.strictEqual(screenshotHeaderResult.matchedHeaderCount,17,'sort glyphs must not create extra header anchors');
+ assert.strictEqual(screenshotHeaderResult.anchorGroupCount,17,'real screenshot header should produce exactly 17 anchors');
+ assert.deepStrictEqual(screenshotHeaderResult.header,KANWIL_SCREENSHOT_COLUMNS_V1.map(([key])=>key),'decorative sort glyphs must not shift canonical header order');
