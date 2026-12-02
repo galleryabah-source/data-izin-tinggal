@@ -18,6 +18,22 @@ function kanwilRequireReady_(){
   if(!readiness.ready)throw new Error('KANWIL_STAGING_NOT_READY: '+readiness.reason);
   return SpreadsheetApp.openById(kanwilStagingSpreadsheetId_());
 }
+/**
+ * Read-only access to finalized Kanwil records. This path deliberately does not
+ * depend on the staging write feature flag, Drive archive readiness, or the full
+ * intake/review schema. It validates only the isolated records sheet contract.
+ */
+function kanwilRequireFinalRecordsReadReadyV1_(){
+  const id=kanwilStagingSpreadsheetId_();
+  const ss=SpreadsheetApp.openById(id);
+  if(!ss||String(ss.getId())!==id)throw new Error('KANWIL_RECORDS_STORAGE_IDENTITY_MISMATCH');
+  const sheet=ss.getSheetByName('KANWIL_RECORDS');
+  if(!sheet||sheet.getLastRow()<1)throw new Error('KANWIL_RECORDS_SHEET_NOT_READY');
+  const expected=KANWIL_STAGING_SHEETS_V1.records;
+  const actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getValues()[0].map(String);
+  if(actual.length!==expected.length||actual.join('|')!==expected.join('|'))throw new Error('KANWIL_RECORDS_SCHEMA_MISMATCH');
+  return {spreadsheet:ss,records:sheet};
+}
 function kanwilSheets_(ss){
   const out={};
   Object.keys(KANWIL_STAGING_SHEETS_V1).forEach(key=>out[key]=ss.getSheetByName('KANWIL_'+key.toUpperCase()));
@@ -924,8 +940,8 @@ function commitKanwilApplication(stagingId,reason){
  */
 function getKanwilWorkspaceDataV1(filters){
   requireBackOfficeAccess_();
-  const ss=kanwilRequireReady_(),sheets=kanwilSheets_(ss),f=filters&&typeof filters==='object'?filters:{};
-  const source=kanwilRowsAsObjectsV1_(sheets.records),rows=[];
+  const readStore=kanwilRequireFinalRecordsReadReadyV1_(),f=filters&&typeof filters==='object'?filters:{};
+  const source=kanwilRowsAsObjectsV1_(readStore.records),rows=[];
   source.forEach(record=>{
     let values={};
     try{values=JSON.parse(String(record.current_payload_json||'{}'));}catch(error){return;}
