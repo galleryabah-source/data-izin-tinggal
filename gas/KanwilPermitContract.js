@@ -42,23 +42,27 @@ function kanwilNormalizeItapOcrTextV1_(value){
 }
 function kanwilNormalizeProductCategoryV1_(rawValue,context){
  const raw=String(rawValue==null?'':rawValue).trim();
- if(!raw)return {value:null,raw,recognized:false,reason:'CATEGORY_EMPTY'};
  const ctx=context&&typeof context==='object'?context:{};
  const source=kanwilNormalizeItapOcrTextV1_(raw);
  const product=kanwilNormalizeItapOcrTextV1_(ctx.jenis_produk||'');
  const purpose=kanwilNormalizeItapOcrTextV1_(ctx.tujuan||'');
  const combined=[source,product,purpose].filter(Boolean).join(' ');
+ const service=String(ctx.layanan||'').normalize('NFKC').trim().toUpperCase()
+  .replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'');
  const hasAbg=/\bABG\b|ANAK BERKEWARGANEGARAAN GANDA|ANAK DWI KEWARGANEGARAAN/.test(combined);
  const hasFormerWni=/EKS WNI|EX WNI|BEKAS WNI|FORMER INDONESIAN|KEHILANGAN KEWARGANEGARAAN|WNI KEHILANGAN/.test(combined);
  const hasConversion=/ALIH STATUS|PERUBAHAN STATUS|CONVERSION|ITAS ITAP|ITASITAP|FROM ITAS TO ITAP/.test(combined);
  const hasExtension=/PERPANJANG|EXTENSION|EXTEND|RENEW|RENEWAL/.test(combined);
- let value=null,reason='ITAP_CATEGORY_NEEDS_CLASSIFICATION';
+ let value=null,reason=raw?'ITAP_CATEGORY_NEEDS_CLASSIFICATION':'CATEGORY_EMPTY';
+ // Explicit subtype evidence wins; otherwise the owner-approved service code is authoritative.
  if(hasAbg)value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[2];
  else if(hasFormerWni)value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[3];
+ else if(service==='CONVERSION')value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[0];
+ else if(service==='EXTEND')value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[1];
  else if(hasConversion)value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[0];
  else if(hasExtension)value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[1];
  if(value)reason=null;
- return {value,raw,recognized:!!value,reason,ocrCanonical:source.includes('ITAP')};
+ return {value,raw,recognized:!!value,reason,ocrCanonical:source.includes('ITAP'),serviceCode:service||null};
 }
 function kanwilParseDelimitedV1_(source, delimiter) {
   const text=String(source == null ? '' : source).replace(/^\uFEFF/,'');

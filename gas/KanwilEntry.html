@@ -330,7 +330,7 @@ $('kpeParsePasteText').addEventListener('click',async()=>{
   const delimiter=(text.split(/\r?\n/,1)[0].match(/\t/g)||[]).length?'\t':',';
   const result=module.exports.parseKanwilPermitCsvV1(text,{delimiter});
   if(!result.ok)throw Error('Tabel belum cocok dengan kontrak 17 kolom: '+(result.reason||'HEADER_INVALID')+'. Pastikan seluruh header dan kolom ikut disalin.');
-  state.rows=result.records.map(r=>{const values={...r.normalizedValues};const category=module.exports.kanwilNormalizeProductCategoryV1_(values.kategori_produk,{jenis_produk:values.jenis_produk,tujuan:values.tujuan});values.kategori_produk=category.value;return {file:'Clipboard tabel',sourceRowNumber:r.sourceRowNumber,values,state:'REVIEW_REQUIRED',warnings:(r.warnings||['WAJIB_REVIEW_OPERATOR']).concat(category.value?[]:[category.reason||'ITAP_CATEGORY_NEEDS_CLASSIFICATION'])};});
+  state.rows=result.records.map(r=>{const values={...r.normalizedValues};const category=module.exports.kanwilNormalizeProductCategoryV1_(values.kategori_produk,{layanan:values.layanan,jenis_produk:values.jenis_produk,tujuan:values.tujuan});values.kategori_produk=category.value;return {file:'Clipboard tabel',sourceRowNumber:r.sourceRowNumber,values,state:'REVIEW_REQUIRED',warnings:(r.warnings||['WAJIB_REVIEW_OPERATOR']).concat(category.value?[]:[category.reason||'ITAP_CATEGORY_NEEDS_CLASSIFICATION'])};});
   state.imports=[];render();$('kpePastePreview').textContent=result.records.length+' baris kandidat terdeteksi. Periksa setiap kolom pada sumber sebelum input manual/simpan.';
   say('Tabel tempelan berhasil dipetakan menjadi '+result.records.length+' baris kandidat. Penyimpanan batch dari clipboard dinonaktifkan sampai setiap baris ditinjau.');
  }catch(error){$('kpePastePreview').textContent=error.message||String(error);say('Pembacaan teks tempelan perlu diperbaiki: '+(error.message||String(error)));}
@@ -360,7 +360,7 @@ $('kpeRun').addEventListener('click',async()=>{
     const records=result.records||result.rows||[];
     records.forEach(record=>{
      const values={...(record.normalizedValues||record.values||{})};
-     const category=contract.kanwilNormalizeProductCategoryV1_(values.kategori_produk,{jenis_produk:values.jenis_produk,tujuan:values.tujuan});
+     const category=contract.kanwilNormalizeProductCategoryV1_(values.kategori_produk,{layanan:values.layanan,jenis_produk:values.jenis_produk,tujuan:values.tujuan});
      values.kategori_produk=category.value;
      const categoryWarnings=category.value?[]:[category.reason||'ITAP_CATEGORY_NEEDS_CLASSIFICATION'];
      state.rows.push({file:file.name,sourceRowNumber:record.sourceRowNumber||record.sourceRowIndex,values,rawValues:record.rawValues||{},fieldEvidence:record.fieldEvidence||{},rowGeometry:record.rowGeometry||null,validationErrors:record.validationErrors||[],validationWarnings:(record.validationWarnings||[]).concat(categoryWarnings),state:'REVIEW_REQUIRED',warnings:(record.warnings||result.warnings||[]).concat(categoryWarnings)});

@@ -45,7 +45,7 @@ function kanwilPayloadV1_(input){
   if(normalized.jenis_kelamin&&!['MALE','FEMALE'].includes(String(normalized.jenis_kelamin).toUpperCase()))
     throw new Error('KANWIL_GENDER_INVALID');
   normalized.jenis_kelamin=normalized.jenis_kelamin?String(normalized.jenis_kelamin).toUpperCase():null;
-  const category=kanwilNormalizeProductCategoryV1_(normalized.kategori_produk,{jenis_produk:normalized.jenis_produk,tujuan:normalized.tujuan});
+  const category=kanwilNormalizeProductCategoryV1_(normalized.kategori_produk,{layanan:normalized.layanan,jenis_produk:normalized.jenis_produk,tujuan:normalized.tujuan});
   normalized.kategori_produk=category.value;
 
   ['tanggal_lahir'].forEach(key=>{
