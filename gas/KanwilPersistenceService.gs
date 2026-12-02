@@ -780,8 +780,13 @@ function commitKanwilApplication(stagingId,reason){
     if(Number(latestReview[eventHeader.revision])!==Number(row[h.revision])||
        String(latestReview[eventHeader.payload_sha256]||'')!==String(row[h.payload_sha256]||''))
       throw new Error('KANWIL_APPROVAL_EVIDENCE_STALE');
-    if(String(latestReview[eventHeader.actor_id]||'').toLowerCase()===String(user.email||'').toLowerCase()||
-       String(latestReview[eventHeader.actor_id]||'').toLowerCase()===String(row[h.created_by]||'').toLowerCase())
+    const ownerOverrideCommit=kanwilIsExplicitOwnerV1_(user)&&
+      String(latestReview[eventHeader.event_type]||'')==='OWNER_OVERRIDE_APPROVE'&&
+      String(latestReview[eventHeader.actor_id]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&
+      String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase();
+    if(!ownerOverrideCommit&&(
+       String(latestReview[eventHeader.actor_id]||'').toLowerCase()===String(user.email||'').toLowerCase()||
+       String(latestReview[eventHeader.actor_id]||'').toLowerCase()===String(row[h.created_by]||'').toLowerCase()))
       throw new Error('KANWIL_SEPARATION_OF_DUTIES');
 
     const records=sheets.records.getDataRange().getValues(),rh=kanwilHeader_(sheets.records);
