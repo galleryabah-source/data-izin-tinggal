@@ -617,6 +617,30 @@ function kanwilLatestReviewEventV1_(sheets,stagingId){
     ['REVIEW_APPROVE','REVIEW_REJECT'].includes(String(r[h.event_type]||'')))
     .sort((a,b)=>Number(b[h.event_sequence]||0)-Number(a[h.event_sequence]||0))[0]||null;
 }
+function permanentlyDeleteKanwilUatSampleV1(stagingId,reason){
+  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
+  if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
+  if(!id||!why)throw new Error('KANWIL_UAT_DELETE_INPUT_REQUIRED');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
+    const index=rows.findIndex((row,i)=>i>0&&String(row[h.staging_id]||'')===id);
+    if(index<1)throw new Error('KANWIL_UAT_SAMPLE_NOT_FOUND');
+    const row=rows[index],values=JSON.parse(String(row[h.normalized_values_json]||'{}'));
+    if(String(values.nomor_permohonan||'')!=='UAT-KW-2026-001'||String(values.nama||'').trim().toUpperCase()!=='PEMOHON UJI KANWIL')
+      throw new Error('KANWIL_PERMANENT_DELETE_TEST_SAMPLE_ONLY');
+    const records=kanwilRowsAsObjectsV1_(sheets.records);
+    if(records.some(record=>String(record.source_staging_id||'')===id))throw new Error('KANWIL_UAT_SAMPLE_ALREADY_COMMITTED');
+    const state=String(row[h.state]||'').toUpperCase();
+    if(!['VALIDATION_REQUIRED','REVIEW_REQUIRED','CANCELLED','REJECTED'].includes(state))
+      throw new Error('KANWIL_UAT_SAMPLE_STATE_NOT_DELETABLE');
+    const correlationId=Utilities.getUuid(),batchId=String(row[h.batch_id]||'');
+    const tombstoneReason='[PERMANENT_TEST_SAMPLE_DELETE] '+why;
+    kanwilAppendAuditV1_(sheets,batchId,'',id,user.email,'OWNER_PERMANENT_DELETE_UAT_SAMPLE',tombstoneReason,correlationId);
+    sheets.staging.deleteRow(index+1);
+    return {ok:true,deleted:true,stagingId:id,applicationNumber:'UAT-KW-2026-001',auditRetained:true};
+  }finally{lock.releaseLock();}
+}
 function cancelKanwilIncompleteEntriesV1(reason){
   const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),why=String(reason||'').trim();
   if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
