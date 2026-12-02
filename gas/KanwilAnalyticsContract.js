@@ -12,7 +12,7 @@ const KANWIL_TV_ALLOWED_DIMENSIONS_V1=Object.freeze([
 function kanwilCanonicalServiceLabelV1_(value){
  const raw=String(value==null?'':value).normalize('NFKC').toUpperCase().trim();
  if(!raw)return 'TIDAK DIKETAHUI';
- const token=raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
+ const token=raw.replace(/[^A-Z0-9]+/g,' ').trim().split(' ').filter(Boolean).join(' ');
  // Service labels are codes, not free-form categories. Punctuation, OCR-added
  // separators, and trailing annotations must not split the same service count.
  if(/(^| )CONVERSION( |$)/.test(token))return 'CONVERSION';
