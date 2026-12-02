@@ -74,7 +74,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
   <div><h4>Tren Permohonan Terbit per Bulan</h4><div id="kpeStatMonthly"></div></div>
  </div>
  <div class="toolbar"><span class="muted" id="kpeRecordPageInfo">—</span><button id="kpeRecordPrev" type="button" class="secondary">Sebelumnya</button><button id="kpeRecordNext" type="button" class="secondary">Berikutnya</button></div>
- <div class="tablewrap"><table><thead><tr><th>Tanggal Permohonan</th><th>Nomor Permohonan</th><th>Nama</th><th>Layanan</th><th>Kategori Produk</th><th>Jenis Produk</th><th>Kebangsaan</th><th>Tujuan</th><th>Posisi</th><th>Status</th><th>Tanggal Finalisasi</th></tr></thead><tbody id="kpeFinalRecords"><tr><td colspan="11">Data final belum dimuat.</td></tr></tbody></table></div>
+ <div class="tablewrap"><table><thead><tr><th>Tanggal Permohonan</th><th>Nomor Permohonan</th><th>Nama</th><th>Layanan</th><th>Kategori Produk</th><th>Jenis Produk</th><th>Kebangsaan</th><th>Tujuan</th><th>Posisi</th><th>Status</th><th>Tanggal Finalisasi</th><th>Aksi</th></tr></thead><tbody id="kpeFinalRecords"><tr><td colspan="12">Data final belum dimuat.</td></tr></tbody></table></div>
 </section>
 <style>
 .kpe .kanwil-workspace{margin:22px 0;padding:14px;background:#fff;border:1px solid #b9cce4;border-radius:10px}
@@ -133,7 +133,7 @@ function initManualForm(){
     button.disabled=!state.enabled;loadKanwilQueue();
    }).withFailureHandler(error=>{
     say('Revisi gagal: '+(error&&error.message||String(error)));button.disabled=!state.enabled;
-   }).reviseKanwilApplication(target.stagingId,target.revision,{values},reason.trim());
+   }).reviseKanwilApplication(target.stagingId,target.revision,{values},reason.trim(),target.recordId||'');
    return;
   }
   const payload={submissionId:crypto.randomUUID(),values,sourceReason:'MANUAL_ENTRY'};
@@ -452,6 +452,16 @@ function loadKanwilQueue(){
   });
  }).withFailureHandler(error=>say('Gagal memuat antrean Kanwil: '+(error&&error.message||String(error)))).listKanwilApplications({limit:100,state:kanwilShowRejected?'REJECTED':''});
 }
+function startKanwilRecordRevision(row){
+ const form=$('kpeManualForm'),button=form.querySelector('button[type="submit"]');
+ if(!row||!row.record_id||!row.source_staging_id||!Number.isInteger(Number(row.record_revision))||Number(row.record_revision)<1){say('Data final tidak memiliki identitas revisi yang lengkap. Tidak ada perubahan.');return;}
+ revisionTarget={stagingId:String(row.source_staging_id),revision:Number(row.record_revision),recordId:String(row.record_id)};
+ manualFields.forEach(([key])=>{$('kpe_'+key).value=row[key]!==null&&row[key]!==undefined?String(row[key]):'';});
+ button.textContent='Simpan revisi v'+(revisionTarget.revision+1);
+ say('Koreksi data final: '+(row.nomor_permohonan||row.record_id)+'. Perubahan akan masuk ke staging revisi dan tidak menggantikan data terbit sebelum persetujuan reviewer.');
+ form.scrollIntoView({behavior:'smooth',block:'center'});
+}
+
 function startKanwilRevision(row){
  const form=$('kpeManualForm'),button=form.querySelector('button[type="submit"]');
  revisionTarget={stagingId:row.stagingId,revision:Number(row.revision)};
@@ -555,10 +565,12 @@ function renderKanwilWorkspace(result){
  renderKanwilDistribution('kpeStatProductType',a.jenisProduk);
  renderKanwilMonthlyChart(a.bulanan);
  const body=$('kpeFinalRecords');body.replaceChildren();
- if(!result.rows||!result.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=11;td.textContent='Tidak ada data final yang cocok dengan filter.';tr.append(td);body.append(tr);}
+ if(!result.rows||!result.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=12;td.textContent='Tidak ada data final yang cocok dengan filter.';tr.append(td);body.append(tr);}
  (result.rows||[]).forEach(row=>{
   const tr=document.createElement('tr'),values=[row.tanggal_permohonan,row.nomor_permohonan,row.nama,row.layanan,row.kategori_produk,row.jenis_produk,row.kebangsaan,row.tujuan,row.posisi_permohonan,row.status_permohonan,row.committed_at];
-  values.forEach(value=>{const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);tr.append(td);});body.append(tr);
+  values.forEach(value=>{const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);tr.append(td);});
+  const actionCell=document.createElement('td'),edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Edit Data';edit.title='Buat revisi data dan kirim untuk pemeriksaan ulang';
+  edit.addEventListener('click',()=>startKanwilRecordRevision(row));actionCell.append(edit);tr.append(actionCell);body.append(tr);
  });
  kanwilWorkspaceTotalPages=result.totalPages||1;
  $('kpeRecordPageInfo').textContent='Halaman '+result.page+' / '+kanwilWorkspaceTotalPages+' · '+Number(result.totalRows||0).toLocaleString('id-ID')+' data';
