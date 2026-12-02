@@ -52,9 +52,12 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
 <section class="kanwil-workspace" aria-labelledby="kpeWorkspaceTitle">
  <h3 id="kpeWorkspaceTitle">Data Final &amp; Statistik Layanan Kanwil</h3>
  <p class="muted">Data hanya dibaca dari KANWIL_RECORDS dengan status COMMITTED. Filter berlaku untuk tabel dan statistik. Data staging yang belum difinalisasi tidak dihitung.</p>
- <div class="toolbar">
-  <label>Mulai <input id="kpeFromDate" type="date"></label>
-  <label>Sampai <input id="kpeToDate" type="date"></label>
+ <div class="toolbar kpe-period-toolbar">
+  <label>Periode <select id="kpePeriodMode"><option value="ALL">Seluruh data</option><option value="CUSTOM">Rentang tanggal</option><option value="MONTH">Per bulan</option><option value="YEAR">Per tahun</option></select></label>
+  <label id="kpeMonthWrap" hidden>Bulan <input id="kpePeriodMonth" type="month"></label>
+  <label id="kpeYearWrap" hidden>Tahun <input id="kpePeriodYear" type="number" min="2000" max="2100" step="1" placeholder="2026"></label>
+  <label id="kpeFromWrap">Mulai <input id="kpeFromDate" type="date"></label>
+  <label id="kpeToWrap">Sampai <input id="kpeToDate" type="date"></label>
   <label>Pencarian <input id="kpeRecordSearch" type="search" placeholder="Nomor, nama, paspor, penjamin"></label>
   <button id="kpeApplyWorkspaceFilters" type="button">Terapkan filter</button>
   <button id="kpeRefreshWorkspace" type="button" class="secondary">Muat ulang</button>
@@ -64,6 +67,13 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
   <div><span>Total data final</span><strong id="kpeKpiTotal">—</strong></div>
   <div><span>Layanan</span><strong id="kpeKpiServices">—</strong></div>
   <div><span>Periode data</span><strong id="kpeKpiPeriods">—</strong></div>
+ </div>
+ <div class="kanwil-nationality-report">
+  <div class="kanwil-report-head"><div><h4>Statistik Permohonan ITAP berdasarkan Kebangsaan</h4><p id="kpeNationalityPeriod" class="muted">Periode: seluruh data final</p></div>
+   <div class="toolbar"><button id="kpeDownloadNationalityPdf" type="button">Download PDF</button><button id="kpeDownloadNationalityExcel" type="button" class="secondary">Download Excel</button></div>
+  </div>
+  <div class="tablewrap kanwil-matrix-wrap"><table id="kpeNationalityMatrix"><thead id="kpeNationalityMatrixHead"></thead><tbody id="kpeNationalityMatrixBody"><tr><td>Statistik belum dimuat.</td></tr></tbody></table></div>
+  <p id="kpeNationalityQuality" class="kanwil-stat-note" aria-live="polite"></p>
  </div>
  <div class="kanwil-stat-grid">
   <div><h4>Distribusi Layanan</h4><div id="kpeStatServices"></div></div>
@@ -86,7 +96,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
 .kpe .kanwil-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kpe .kanwil-stat-grid h4{margin:0 0 8px}.kpe .kanwil-stat-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}
 .kpe .kanwil-stat-bar{height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden}.kpe .kanwil-stat-bar span{display:block;height:100%;background:#2874c7}
-.kpe .kanwil-stat-note{margin-top:8px;font-size:11px;color:#8a5a00}.kpe .kanwil-gender-donut{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;margin:8px auto 14px}.kpe .kanwil-gender-hole{width:96px;height:96px;border-radius:50%;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center}.kpe .kanwil-gender-hole strong{font-size:22px}.kpe .kanwil-gender-hole span{font-size:11px;color:#64748b}.kpe .kanwil-gender-legend>div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}.kpe .kanwil-gender-legend i{width:10px;height:10px;border-radius:50%}.kpe .kanwil-monthly-chart{height:190px;display:flex;align-items:end;gap:8px;overflow-x:auto;padding:12px 2px}.kpe .kanwil-month-col{min-width:48px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;font-size:10px}.kpe .kanwil-month-col strong{font-size:11px}.kpe .kanwil-month-bar{width:25px;min-height:6px;background:#2874c7;border-radius:5px 5px 0 0}.kpe .kanwil-month-col span{white-space:nowrap;color:#64748b}.kpe .kanwil-workspace table{min-width:1000px}
+.kpe .kanwil-stat-note{margin-top:8px;font-size:11px;color:#8a5a00}.kpe [hidden]{display:none!important}.kpe .kanwil-nationality-report{margin:14px 0;padding:14px;border:1px solid #dbe4ef;border-radius:10px;background:#fff}.kpe .kanwil-report-head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.kpe .kanwil-report-head h4{margin:0}.kpe .kanwil-report-head p{margin:3px 0}.kpe .kanwil-matrix-wrap{max-height:560px}.kpe #kpeNationalityMatrix{min-width:760px}.kpe #kpeNationalityMatrix th,.kpe #kpeNationalityMatrix td{text-align:center}.kpe #kpeNationalityMatrix th:nth-child(2),.kpe #kpeNationalityMatrix td:nth-child(2){text-align:left}.kpe #kpeNationalityMatrix tfoot td,.kpe #kpeNationalityMatrix tr.total-row td{font-weight:800;background:#eaf0f7}.kpe .kpe-period-toolbar select,.kpe .kpe-period-toolbar input{padding:8px;border:1px solid #cbd5e1;border-radius:7px;max-width:210px}@media(max-width:650px){.kpe .kanwil-report-head{align-items:flex-start}.kpe .kanwil-nationality-report{padding:9px}}.kpe .kanwil-gender-donut{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;margin:8px auto 14px}.kpe .kanwil-gender-hole{width:96px;height:96px;border-radius:50%;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center}.kpe .kanwil-gender-hole strong{font-size:22px}.kpe .kanwil-gender-hole span{font-size:11px;color:#64748b}.kpe .kanwil-gender-legend>div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}.kpe .kanwil-gender-legend i{width:10px;height:10px;border-radius:50%}.kpe .kanwil-monthly-chart{height:190px;display:flex;align-items:end;gap:8px;overflow-x:auto;padding:12px 2px}.kpe .kanwil-month-col{min-width:48px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;font-size:10px}.kpe .kanwil-month-col strong{font-size:11px}.kpe .kanwil-month-bar{width:25px;min-height:6px;background:#2874c7;border-radius:5px 5px 0 0}.kpe .kanwil-month-col span{white-space:nowrap;color:#64748b}.kpe .kanwil-workspace table{min-width:1000px}
 @media(max-width:650px){.kpe .kanwil-kpis,.kpe .kanwil-stat-grid{grid-template-columns:1fr}.kpe .kanwil-workspace .toolbar label{width:100%;justify-content:space-between}.kpe .kanwil-workspace input{flex:1}}
 </style>
 
@@ -515,8 +525,8 @@ function actKanwil(id,action,button,actionsCell){
 
 let kanwilWorkspacePage=1,kanwilWorkspaceTotalPages=1;
 function kanwilWorkspaceFilters(){
- return {fromDate:$('kpeFromDate').value,toDate:$('kpeToDate').value,
-  search:$('kpeRecordSearch').value.trim(),page:kanwilWorkspacePage,limit:50};
+ return {periodMode:$('kpePeriodMode').value,periodMonth:$('kpePeriodMonth').value,periodYear:$('kpePeriodYear').value,
+  fromDate:$('kpeFromDate').value,toDate:$('kpeToDate').value,search:$('kpeRecordSearch').value.trim(),page:kanwilWorkspacePage,limit:50};
 }
 function renderKanwilDistribution(hostId,items){
  const host=$(hostId);host.replaceChildren();
@@ -552,8 +562,51 @@ function renderKanwilMonthlyChart(items){
  items.slice(-12).forEach(x=>{const col=document.createElement('div');col.className='kanwil-month-col';const value=document.createElement('strong');value.textContent=Number(x.count).toLocaleString('id-ID');const bar=document.createElement('div');bar.className='kanwil-month-bar';bar.style.height=Math.max(6,Number(x.count)/max*100)+'%';const label=document.createElement('span');label.textContent=x.month;col.append(value,bar,label);chart.append(col);});
  host.append(chart);
 }
+let kanwilWorkspaceLastResult=null;
+function kanwilReportPeriodLabel(result){
+ const p=result&&result.period||{};if(p.mode==='ALL')return 'Seluruh data final';
+ if(p.mode==='MONTH')return 'Bulan '+String(p.fromDate||'').slice(0,7);
+ if(p.mode==='YEAR')return 'Tahun '+String(p.fromDate||'').slice(0,4);
+ return 'Tanggal '+(p.fromDate||'awal data')+' s.d. '+(p.toDate||'akhir data');
+}
+function renderKanwilNationalityMatrix(matrix,result){
+ const head=$('kpeNationalityMatrixHead'),body=$('kpeNationalityMatrixBody');head.replaceChildren();body.replaceChildren();
+ const categories=matrix&&Array.isArray(matrix.categories)?matrix.categories:[];
+ const header=document.createElement('tr');['No','Kebangsaan',...categories,'Jumlah'].forEach(label=>{const th=document.createElement('th');th.textContent=label;header.append(th);});head.append(header);
+ const rows=matrix&&Array.isArray(matrix.rows)?matrix.rows:[];
+ if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=categories.length+3;td.textContent='Tidak ada data untuk periode ini.';tr.append(td);body.append(tr);}
+ rows.forEach((row,index)=>{const tr=document.createElement('tr');[index+1,row.kebangsaan,...categories.map(label=>row.kategori&&row.kategori[label]||0),row.jumlah].forEach((value,i)=>{const td=document.createElement('td');td.textContent=Number.isFinite(value)?Number(value).toLocaleString('id-ID'):String(value);tr.append(td);});body.append(tr);});
+ const total=matrix&&matrix.totals||{kategori:{},jumlah:0};const tr=document.createElement('tr');tr.className='total-row';['','TOTAL',...categories.map(label=>total.kategori&&total.kategori[label]||0),total.jumlah||0].forEach(value=>{const td=document.createElement('td');td.textContent=Number.isFinite(value)?Number(value).toLocaleString('id-ID'):String(value);tr.append(td);});body.append(tr);
+ $('kpeNationalityPeriod').textContent='Periode: '+kanwilReportPeriodLabel(result)+' · basis tanggal permohonan';
+ $('kpeNationalityQuality').textContent=Number(matrix&&matrix.unclassifiedCount||0)>0?'Catatan kualitas: '+Number(matrix.unclassifiedCount).toLocaleString('id-ID')+' data belum dapat dipetakan ke empat kategori. Data tersebut tetap masuk kolom Jumlah, tetapi tidak ditambahkan ke kolom kategori.':'Seluruh data pada periode ini berhasil dipetakan ke empat kategori.';
+}
+function kanwilNationalityExportHtml(){
+ const result=kanwilWorkspaceLastResult||{},matrix=result.analytics&&result.analytics.matriksKebangsaan||{},categories=matrix.categories||[],rows=matrix.rows||[],total=matrix.totals||{kategori:{},jumlah:0};
+ const esc=value=>String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ let html='<h2>Statistik Permohonan ITAP Berdasarkan Kebangsaan</h2><p>Periode: '+esc(kanwilReportPeriodLabel(result))+' | Basis tanggal: Tanggal Permohonan</p><table><thead><tr><th>No</th><th>Kebangsaan</th>'+categories.map(x=>'<th>'+esc(x)+'</th>').join('')+'<th>Jumlah</th></tr></thead><tbody>';
+ rows.forEach((row,i)=>{html+='<tr><td>'+(i+1)+'</td><td>'+esc(row.kebangsaan)+'</td>'+categories.map(x=>'<td>'+(Number(row.kategori&&row.kategori[x]||0))+'</td>').join('')+'<td>'+Number(row.jumlah||0)+'</td></tr>';});
+ html+='<tr><th colspan="2">TOTAL</th>'+categories.map(x=>'<th>'+Number(total.kategori&&total.kategori[x]||0)+'</th>').join('')+'<th>'+Number(total.jumlah||0)+'</th></tr></tbody></table><p>'+esc($('kpeNationalityQuality').textContent)+'</p>';
+ return html;
+}
+function downloadKanwilNationalityExcel(){
+ const content='\\ufeff<html><head><meta charset="utf-8"></head><body>'+kanwilNationalityExportHtml()+'</body></html>';
+ const blob=new Blob([content],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='Statistik-ITAP-Kebangsaan-'+new Date().toISOString().slice(0,10)+'.xls';document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function downloadKanwilNationalityPdf(){
+ const popup=window.open('','_blank');if(!popup){$('kpeWorkspaceStatus').textContent='Popup diblokir browser. Izinkan popup untuk mengunduh PDF.';return;}
+ popup.document.open();popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Statistik ITAP Kebangsaan</title><style>body{font:12px Arial,sans-serif;padding:24px;color:#172b45}h2{font-size:18px}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #555;padding:6px;text-align:center}td:nth-child(2),th:nth-child(2){text-align:left}th{background:#eaf0f7}tr:last-child{font-weight:bold;background:#eaf0f7}.note{margin-top:12px}@page{size:landscape;margin:12mm}</style></head><body>'+kanwilNationalityExportHtml()+'</body></html>');popup.document.close();popup.focus();popup.setTimeout(()=>popup.print(),300);
+}
+$('kpeDownloadNationalityExcel').addEventListener('click',downloadKanwilNationalityExcel);
+$('kpeDownloadNationalityPdf').addEventListener('click',downloadKanwilNationalityPdf);
+$('kpePeriodMode').addEventListener('change',()=>{
+ const mode=$('kpePeriodMode').value;$('kpeMonthWrap').hidden=mode!=='MONTH';$('kpeYearWrap').hidden=mode!=='YEAR';
+ $('kpeFromWrap').hidden=mode!=='CUSTOM';$('kpeToWrap').hidden=mode!=='CUSTOM';
+});
 function renderKanwilWorkspace(result){
+ kanwilWorkspaceLastResult=result||{};
  const a=result.analytics||{};
+ renderKanwilNationalityMatrix(a.matriksKebangsaan||{},result);
  $('kpeKpiTotal').textContent=Number(a.totalPermohonan||0).toLocaleString('id-ID');
  $('kpeKpiServices').textContent=(a.jumlahLayanan||[]).length.toLocaleString('id-ID');
  $('kpeKpiPeriods').textContent=(a.bulanan||[]).length.toLocaleString('id-ID')+' bulan';

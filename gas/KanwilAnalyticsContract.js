@@ -145,7 +145,25 @@ function buildKanwilWorkspaceAnalyticsV1_(records,filters){
     kualitasData:{missingRequiredFields:missing,duplicateApplicationNumberGroups:duplicateApplicationNumbers, kategoriProdukBelumTerklasifikasi:rows.filter(r=>!kanwilAnalyticsCanonicalItapCategoryV1_(r)).length}
   };
 }
+
+function buildKanwilNationalityItapMatrixV1_(inputRows){
+ const categories=['Alih status dari ITAS ke ITAP','Perpanjangan ITAP','ITAP eks ABG','ITAP eks WNI yang kehilangan kewarganegaraan'];
+ const countries=new Map();let unclassifiedCount=0;
+ (Array.isArray(inputRows)?inputRows:[]).forEach(row=>{
+  const rawCountry=String(row&&row.kebangsaan||'').normalize('NFKC').trim().replace(/\\s+/g,' ');
+  const country=rawCountry?rawCountry.toLocaleUpperCase('id'):'TIDAK DIISI';
+  if(!countries.has(country))countries.set(country,{kebangsaan:country,kategori:Object.fromEntries(categories.map(label=>[label,0])),jumlah:0});
+  const target=countries.get(country);target.jumlah++;
+  const category=kanwilAnalyticsCanonicalItapCategoryV1_(row);
+  if(category&&categories.includes(category))target.kategori[category]++;
+  else unclassifiedCount++;
+ });
+ const rows=Array.from(countries.values()).sort((a,b)=>a.kebangsaan.localeCompare(b.kebangsaan,'id'));
+ const totals={kategori:Object.fromEntries(categories.map(label=>[label,0])),jumlah:0};
+ rows.forEach(row=>{categories.forEach(label=>totals.kategori[label]+=row.kategori[label]);totals.jumlah+=row.jumlah;});
+ return {categories,rows,totals,totalPermohonan:totals.jumlah,unclassifiedCount};
+}
 if(typeof module!=='undefined'&&module.exports)module.exports={
  KANWIL_TV_FORBIDDEN_FIELDS_V1,KANWIL_TV_ALLOWED_DIMENSIONS_V1,
- buildKanwilAggregateV1_,projectKanwilTvAggregateV1_,kanwilApprovedRowsV1_,buildKanwilWorkspaceAnalyticsV1_,kanwilDistributionV1_,kanwilCrossTabV1_
+ buildKanwilAggregateV1_,projectKanwilTvAggregateV1_,kanwilApprovedRowsV1_,buildKanwilWorkspaceAnalyticsV1_,kanwilDistributionV1_,kanwilCrossTabV1_,buildKanwilNationalityItapMatrixV1_
 };
