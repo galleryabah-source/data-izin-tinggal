@@ -2273,6 +2273,11 @@ const kanwilAnalyticsApi=kanwilPersistence.includes('function getKanwilWorkspace
 assert(kanwilAnalyticsApi,'Kanwil workspace API reads finalized records and labels source/status');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(row[key])"),'Kanwil workspace distribution canonicalizes service labels before counting finalized records');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(f[key])"),'Kanwil workspace service filters use the same canonical service-label contract');
+assert(kanwilPersistence.includes("key==='jenis_produk'?kanwilCanonicalProductTypeLabelV1_(row[key])")&&kanwilPersistence.includes("key==='jenis_produk'?kanwilCanonicalProductTypeLabelV1_(f[key])"),'Kanwil workspace normalizes OCR product-type aliases consistently for distribution and filtering');
+const kanwilProductTypeNormalizer=new Function(kanwilPersistence+'\\nreturn kanwilCanonicalProductTypeLabelV1_;')();
+assert(kanwilProductTypeNormalizer('[TASITAP_SPOUSEIDN')==='ITASITAP_SPOUSEIDN','Kanwil OCR leading bracket is canonicalized to I for ITASITAP product codes');
+assert(kanwilProductTypeNormalizer('ITASITAP_SPOUSEIDN')==='ITASITAP_SPOUSEIDN','Canonical ITASITAP product code remains unchanged');
+assert(kanwilProductTypeNormalizer('[TASITAPSY_GENINVEST')==='ITASITAPSY_GENINVEST','OCR leading bracket is corrected for other ITASITAP product-code variants');
 const kanwilManifest=read('RpcManifest.js');
 assert(kanwilManifest.includes("getKanwilWorkspaceDataV1:{access:'protected',permission:'backoffice.access'}"),'Kanwil workspace analytics RPC is explicitly protected in manifest');
 assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis')&&kanwilEntryHtml.includes('<th>Aksi</th>'),'Kanwil workspace UI renders finalized records, KPI summary, and per-record actions');
