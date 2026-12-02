@@ -508,11 +508,16 @@ function kanwilWorkspaceFilters(){
  return {fromDate:$('kpeFromDate').value,toDate:$('kpeToDate').value,
   search:$('kpeRecordSearch').value.trim(),page:kanwilWorkspacePage,limit:50};
 }
-function renderKanwilDistribution(hostId,items){
+function renderKanwilDistribution(hostId,items,showAll){
  const host=$(hostId);host.replaceChildren();
  if(!Array.isArray(items)||!items.length){host.textContent='Belum ada data pada filter ini.';return;}
- const max=Math.max(1,...items.map(x=>Number(x.count)||0));
- items.slice(0,8).forEach(item=>{
+ const validItems=items.filter(item=>Number(item&&item.count)>0);
+ const total=validItems.reduce((sum,item)=>sum+Number(item.count||0),0);
+ const summary=document.createElement('div');summary.className='kanwil-stat-note';
+ summary.textContent='Total '+total.toLocaleString('id-ID')+' data · '+validItems.length.toLocaleString('id-ID')+' kategori';
+ host.append(summary);
+ const max=Math.max(1,...validItems.map(x=>Number(x.count)||0));
+ (showAll?validItems:validItems.slice(0,8)).forEach(item=>{
   const row=document.createElement('div');row.className='kanwil-stat-row';
   const label=document.createElement('span');label.textContent=item.label;
   const bar=document.createElement('div');bar.className='kanwil-stat-bar';
@@ -549,7 +554,7 @@ function renderKanwilWorkspace(result){
  $('kpeKpiPeriods').textContent=(a.bulanan||[]).length.toLocaleString('id-ID')+' bulan';
  renderKanwilDistribution('kpeStatServices',a.jumlahLayanan);
  renderKanwilGenderChart(a.jenisKelamin);
- renderKanwilDistribution('kpeStatNationality',a.kebangsaan);
+ renderKanwilDistribution('kpeStatNationality',a.kebangsaan,true);
  renderKanwilDistribution('kpeStatProduct',a.kategoriProduk);
  $('kpeStatProductQuality').textContent=Number(a.kategoriProdukBelumTerklasifikasi||0)>0?'Perlu pemeriksaan kategori: '+Number(a.kategoriProdukBelumTerklasifikasi).toLocaleString('id-ID')+' record belum dapat dipastikan masuk salah satu dari 4 kategori.':'';
  renderKanwilDistribution('kpeStatProductType',a.jenisProduk);
