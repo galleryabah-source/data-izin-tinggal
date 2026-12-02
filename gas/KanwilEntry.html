@@ -659,12 +659,20 @@ function renderKanwilWorkspace(result){
  $('kpeRecordPrev').disabled=result.page<=1;$('kpeRecordNext').disabled=result.page>=kanwilWorkspaceTotalPages;
  $('kpeWorkspaceStatus').textContent='Sumber: KANWIL_RECORDS · status COMMITTED · '+Number(result.totalRows||0).toLocaleString('id-ID')+' data sesuai filter.';
 }
+let kanwilWorkspaceRequestSequence=0;
 function loadKanwilWorkspace(){
- if(!state.enabled)return;
+ const requestId=++kanwilWorkspaceRequestSequence;
  $('kpeWorkspaceStatus').textContent='Memuat data final dan menghitung statistik…';
- google.script.run.withSuccessHandler(result=>renderKanwilWorkspace(result||{}))
-  .withFailureHandler(error=>{$('kpeWorkspaceStatus').textContent='Gagal membaca data Kanwil: '+(error&&error.message||String(error));})
-  .getKanwilWorkspaceDataV1(kanwilWorkspaceFilters());
+ $('kpeNationalityMatrixBody').innerHTML='<tr><td colspan="7">Memuat statistik kebangsaan…</td></tr>';
+ google.script.run.withSuccessHandler(result=>{
+  if(requestId!==kanwilWorkspaceRequestSequence)return;
+  renderKanwilWorkspace(result||{});
+ }).withFailureHandler(error=>{
+  if(requestId!==kanwilWorkspaceRequestSequence)return;
+  const message=error&&error.message||String(error);
+  $('kpeWorkspaceStatus').textContent='Gagal membaca data final Kanwil: '+message;
+  $('kpeNationalityMatrixBody').innerHTML='<tr><td colspan="7">Data belum dapat dimuat. Periksa akses dan konfigurasi KANWIL_RECORDS. Detail: '+String(message).replace(/[&<>]/g,' ')+'</td></tr>';
+ }).getKanwilWorkspaceDataV1(kanwilWorkspaceFilters());
 }
 $('kpeApplyWorkspaceFilters').addEventListener('click',()=>{kanwilWorkspacePage=1;loadKanwilWorkspace();});
 $('kpeRefreshWorkspace').addEventListener('click',loadKanwilWorkspace);
@@ -672,12 +680,17 @@ $('kpeRecordPrev').addEventListener('click',()=>{kanwilWorkspacePage=Math.max(1,
 $('kpeRecordNext').addEventListener('click',()=>{kanwilWorkspacePage=Math.min(kanwilWorkspaceTotalPages,kanwilWorkspacePage+1);loadKanwilWorkspace();});
 
 function initializeKanwilPersistence(){
+ // Start the read-only workspace immediately; do not wait for write/staging readiness.
+ loadKanwilWorkspace();
  google.script.run.withSuccessHandler(status=>{
   state.enabled=!!status.enabled;
   const button=$('kpeManualForm').querySelector('button[type="submit"]');button.disabled=!state.enabled;
-  say(state.enabled?'Penyimpanan Kanwil dan folder arsip Drive siap. Input dan impor dapat digunakan.':'Modul belum siap digunakan: '+status.reason+'. Hubungi administrator untuk menyelesaikan konfigurasi storage.');
-  loadKanwilQueue();loadKanwilWorkspace();
- }).withFailureHandler(error=>say('Status Kanwil tidak dapat dibaca: '+(error&&error.message||String(error)))).getKanwilEntryStatus();
+  say(state.enabled?'Penyimpanan Kanwil dan folder arsip Drive siap. Input dan impor dapat digunakan.':'Modul input belum siap: '+status.reason+'. Pembacaan data final tetap berjalan terpisah.');
+  loadKanwilQueue();
+ }).withFailureHandler(error=>{
+  const message=error&&error.message||String(error);
+  say('Status storage/input tidak dapat dibaca: '+message+'. Dashboard data final tetap dicoba melalui jalur baca terpisah.');
+ }).getKanwilEntryStatus();
 }
 $('kpeRejectedToggle').addEventListener('click',()=>{kanwilShowRejected=!kanwilShowRejected;loadKanwilQueue();});
 $('kpeCancelIncomplete').addEventListener('click',()=>{if(!window.confirm('Batalkan semua entri staging aktif yang belum memiliki status_permohonan? Data tidak dihapus permanen; entri dipindahkan ke CANCELLED dan jejak audit dipertahankan.'))return;const reason=window.prompt('Alasan pembatalan untuk input ulang:');if(!reason||!reason.trim()){say('Pembatalan dibatalkan: alasan wajib diisi.');return;}const button=$('kpeCancelIncomplete');button.disabled=true;google.script.run.withSuccessHandler(result=>{say('Pembatalan selesai. '+result.cancelled+' entri tidak lengkap dipindahkan ke CANCELLED; riwayat audit dipertahankan.');button.disabled=false;loadKanwilQueue();}).withFailureHandler(error=>{say('Pembatalan gagal: '+(error&&error.message||String(error)));button.disabled=false;}).cancelKanwilIncompleteEntriesV1(reason.trim());});
