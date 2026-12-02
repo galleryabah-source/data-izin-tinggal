@@ -2096,6 +2096,7 @@ assert(kanwilPersistenceSource.includes("review_state:'PENDING',state:intakeStat
 assert(kanwilPersistenceSource.includes("review_state:'PENDING',state,payload_sha256:hash"),'File imports persist validation/review state with the staged row');
 assert(kanwilPersistenceSource.includes('normalized=kanwilPayloadV1_({values:normalized})'),'File imports store server-canonicalized fields after validation');
 assert(kanwilPersistenceSource.includes('kanwilNormalizeProductCategoryV1_(normalized.kategori_produk,{layanan:normalized.layanan,jenis_produk:normalized.jenis_produk,tujuan:normalized.tujuan})'),'All Kanwil manual and file imports normalize ITAP category values on the server before persistence');
+assert(kanwilPersistenceSource.includes('kanwilNormalizeProductCategoryV1_(values.kategori_produk,{layanan:values.layanan,jenis_produk:values.jenis_produk,tujuan:values.tujuan})'),'Committed Kanwil workspace projection derives legacy ITAP categories from the authoritative service code');
 assert(kanwilPersistenceSource.includes('kategoriProdukBelumTerklasifikasi:filtered.filter(row=>!row.kategori_produk).length'),'Kanwil final workspace exposes unresolved product category count separately from the four official categories');
 const kanwilImportNormalizeAt=kanwilPersistenceSource.indexOf('normalized=kanwilPayloadV1_({values:normalized})');
 const kanwilImportHashAt=kanwilPersistenceSource.indexOf('const hash=kanwilHashV1_(normalized)',kanwilImportNormalizeAt);
