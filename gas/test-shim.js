@@ -1984,7 +1984,7 @@ assert(kanwilCorrectionBranchAt>=0&&kanwilValidationRejectBranchAt>kanwilCorrect
 assert(kanwilPageSource.includes("Simpan revisi v"),'Kanwil UI labels the next revision number before submission');
 
 assert(kanwilPersistenceSource.includes("if(!['REJECTED','VALIDATION_REQUIRED'].includes(state)&&!correctableIncomplete&&!committedCorrection)throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED')"),'Kanwil corrections allow rejected, validation-required, incomplete unreviewed, and identity-verified committed records');
-assert(kanwilPersistenceSource.includes("'REVISE_APPROVE','REVISE_COMMIT'")&&kanwilPersistenceSource.includes("'REVISE_APPROVE'].includes(String(r[h.event_type]||''))"),'Committed-record corrections retain explicit revision approval and finalization events');
+assert(kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_APPROVE'")&&kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_COMMIT'")&&kanwilPersistenceSource.includes("'REVISE_APPROVE'].includes(String(r[h.event_type]||''))"),'Committed-record corrections retain explicit revision approval and finalization events');
 assert(kanwilPersistenceSource.includes("throw new Error('KANWIL_REVISION_CONFLICT')"),'Kanwil revision endpoint rejects stale concurrent edits');
 assert(kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,'',id,'REVISION_SUBMITTED'")&&kanwilPersistenceSource.includes("user.email,'REVISION_SUBMITTED',why"),'Every Kanwil revision records a lifecycle event and audit entry');
 assert(kanwilPersistenceSource.includes("throw new Error('KANWIL_APPROVAL_EVIDENCE_MISSING')")&&kanwilPersistenceSource.includes("latestReview[eventHeader.actor_id]"),'Kanwil finalization requires persisted approval evidence and a distinct reviewer');
