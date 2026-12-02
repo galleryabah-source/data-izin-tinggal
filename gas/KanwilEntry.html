@@ -397,6 +397,11 @@ function loadKanwilQueue(){
     const summary=document.createElement('p');summary.textContent='Duplikat: '+trace.classification+' | Record asal: '+(trace.original.applicationNumber||'')+' | '+(trace.original.name||'')+' | '+(trace.original.createdAt||'')+' | '+(trace.original.sourceFileName||'input manual');actions.append(summary);
     const resolve=document.createElement('button');resolve.type='button';resolve.textContent='Resolusi duplikat';resolve.addEventListener('click',()=>resolveKanwilDuplicate(row.stagingId));actions.append(resolve);
    }
+   if(row.values&&row.values.nomor_permohonan==='UAT-KW-2026-001'&&String(row.values.nama||'').trim().toUpperCase()==='PEMOHON UJI KANWIL'){
+    const remove=document.createElement('button');remove.type='button';remove.textContent='Hapus permanen contoh UAT';remove.className='secondary';
+    remove.addEventListener('click',()=>{if(!window.confirm('HAPUS PERMANEN contoh uji UAT-KW-2026-001 / PEMOHON UJI KANWIL dari staging Kanwil? Tindakan ini tidak dapat dibatalkan. Audit tombstone tetap disimpan.'))return;const reason=window.prompt('Alasan penghapusan permanen contoh uji:');if(!reason||!reason.trim()){say('Penghapusan dibatalkan: alasan wajib diisi.');return;}remove.disabled=true;google.script.run.withSuccessHandler(result=>{say(result&&result.deleted?'Contoh UAT-KW-2026-001 telah dihapus permanen dari staging. Audit penghapusan dipertahankan.':'Penghapusan tidak dikonfirmasi server.');loadKanwilQueue();}).withFailureHandler(error=>{say('Penghapusan gagal: '+(error&&error.message||String(error)));remove.disabled=false;}).permanentlyDeleteKanwilUatSampleV1(row.stagingId,reason.trim());});
+    actions.append(remove);
+   }
    const detailCell=document.createElement('td');
    const detail=document.createElement('details'),detailSummary=document.createElement('summary');
    detailSummary.textContent='Lihat 17 kolom dan bukti';detail.append(detailSummary);
