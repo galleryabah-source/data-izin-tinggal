@@ -69,7 +69,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
   <div><h4>Distribusi Layanan</h4><div id="kpeStatServices"></div></div>
   <div><h4>Komposisi Jenis Kelamin</h4><div id="kpeStatGender"></div></div>
   <div><h4>Kebangsaan</h4><div id="kpeStatNationality"></div></div>
-  <div><h4>Kategori Produk</h4><div id="kpeStatProduct"></div></div>
+  <div><h4>Kategori Produk</h4><div id="kpeStatProduct"></div><div id="kpeStatProductQuality" class="kanwil-stat-note"></div></div>
   <div><h4>Jenis Produk</h4><div id="kpeStatProductType"></div></div>
   <div><h4>Tren Permohonan Terbit per Bulan</h4><div id="kpeStatMonthly"></div></div>
  </div>
@@ -86,7 +86,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
 .kpe .kanwil-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kpe .kanwil-stat-grid h4{margin:0 0 8px}.kpe .kanwil-stat-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}
 .kpe .kanwil-stat-bar{height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden}.kpe .kanwil-stat-bar span{display:block;height:100%;background:#2874c7}
-.kpe .kanwil-gender-donut{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;margin:8px auto 14px}.kpe .kanwil-gender-hole{width:96px;height:96px;border-radius:50%;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center}.kpe .kanwil-gender-hole strong{font-size:22px}.kpe .kanwil-gender-hole span{font-size:11px;color:#64748b}.kpe .kanwil-gender-legend>div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}.kpe .kanwil-gender-legend i{width:10px;height:10px;border-radius:50%}.kpe .kanwil-monthly-chart{height:190px;display:flex;align-items:end;gap:8px;overflow-x:auto;padding:12px 2px}.kpe .kanwil-month-col{min-width:48px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;font-size:10px}.kpe .kanwil-month-col strong{font-size:11px}.kpe .kanwil-month-bar{width:25px;min-height:6px;background:#2874c7;border-radius:5px 5px 0 0}.kpe .kanwil-month-col span{white-space:nowrap;color:#64748b}.kpe .kanwil-workspace table{min-width:1000px}
+.kpe .kanwil-stat-note{margin-top:8px;font-size:11px;color:#8a5a00}.kpe .kanwil-gender-donut{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;margin:8px auto 14px}.kpe .kanwil-gender-hole{width:96px;height:96px;border-radius:50%;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center}.kpe .kanwil-gender-hole strong{font-size:22px}.kpe .kanwil-gender-hole span{font-size:11px;color:#64748b}.kpe .kanwil-gender-legend>div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}.kpe .kanwil-gender-legend i{width:10px;height:10px;border-radius:50%}.kpe .kanwil-monthly-chart{height:190px;display:flex;align-items:end;gap:8px;overflow-x:auto;padding:12px 2px}.kpe .kanwil-month-col{min-width:48px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;font-size:10px}.kpe .kanwil-month-col strong{font-size:11px}.kpe .kanwil-month-bar{width:25px;min-height:6px;background:#2874c7;border-radius:5px 5px 0 0}.kpe .kanwil-month-col span{white-space:nowrap;color:#64748b}.kpe .kanwil-workspace table{min-width:1000px}
 @media(max-width:650px){.kpe .kanwil-kpis,.kpe .kanwil-stat-grid{grid-template-columns:1fr}.kpe .kanwil-workspace .toolbar label{width:100%;justify-content:space-between}.kpe .kanwil-workspace input{flex:1}}
 </style>
 
@@ -551,6 +551,7 @@ function renderKanwilWorkspace(result){
  renderKanwilGenderChart(a.jenisKelamin);
  renderKanwilDistribution('kpeStatNationality',a.kebangsaan);
  renderKanwilDistribution('kpeStatProduct',a.kategoriProduk);
+ $('kpeStatProductQuality').textContent=Number(a.kategoriProdukBelumTerklasifikasi||0)>0?'Perlu pemeriksaan kategori: '+Number(a.kategoriProdukBelumTerklasifikasi).toLocaleString('id-ID')+' record belum dapat dipastikan masuk salah satu dari 4 kategori.':'';
  renderKanwilDistribution('kpeStatProductType',a.jenisProduk);
  renderKanwilMonthlyChart(a.bulanan);
  const body=$('kpeFinalRecords');body.replaceChildren();
