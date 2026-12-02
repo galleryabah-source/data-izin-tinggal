@@ -16,7 +16,13 @@ function kanwilSafeDimension_(value){
 function kanwilGroupCountV1_(rows,key){
   const counts=new Map();
   (Array.isArray(rows)?rows:[]).forEach(row=>{
-    const value=kanwilSafeDimension_(row&&row[key]);
+    let raw=row&&row[key];
+    if(key==='kategori_produk'){
+      const normalized=kanwilNormalizeProductCategoryV1_(raw,{jenis_produk:row&&row.jenis_produk,tujuan:row&&row.tujuan});
+      if(!normalized.value)return;
+      raw=normalized.value;
+    }
+    const value=kanwilSafeDimension_(raw);
     counts.set(value,(counts.get(value)||0)+1);
   });
   return Array.from(counts.entries()).map(([label,count])=>({label,count}))
@@ -108,7 +114,7 @@ function buildKanwilWorkspaceAnalyticsV1_(records,filters){
     analisisSilang:{layananKebangsaan:kanwilCrossTabV1_(rows,'layanan','kebangsaan'),layananStatus:kanwilCrossTabV1_(rows,'layanan','status_permohonan'),produkTujuan:kanwilCrossTabV1_(rows,'jenis_produk','tujuan')},
     harian:Array.from(daily.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(([date,count])=>({date,count})),
     bulanan:Array.from(monthly.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(([month,count])=>({month,count})),
-    kualitasData:{missingRequiredFields:missing,duplicateApplicationNumberGroups:duplicateApplicationNumbers}
+    kualitasData:{missingRequiredFields:missing,duplicateApplicationNumberGroups:duplicateApplicationNumbers, kategoriProdukBelumTerklasifikasi:rows.filter(r=>!kanwilNormalizeProductCategoryV1_(r.kategori_produk,{jenis_produk:r.jenis_produk,tujuan:r.tujuan}).value).length}
   };
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={
