@@ -265,7 +265,7 @@ function saveKanwilImportBatch(payload){
       if(appNo){
         const match=stagingValues.slice(1).map(r=>{
           let saved={};try{saved=JSON.parse(String(r[sh.normalized_values_json]||'{}'));}catch(e){}
-          if(String(saved.nomor_permohonan||'')!==appNo||String(r[sh.state]||'')==='REJECTED')return null;
+          if(String(saved.nomor_permohonan||'')!==appNo||['REJECTED','CANCELLED'].includes(String(r[sh.state]||'')))return null;
           const sameIdentity=String(saved.nama||'').trim().toLowerCase()===String(normalized.nama||'').trim().toLowerCase()
             &&String(saved.no_paspor||'').trim().toUpperCase()===String(normalized.no_paspor||'').trim().toUpperCase();
           const samePayload=kanwilHashV1_(saved)===hash;
@@ -624,7 +624,7 @@ function cancelKanwilIncompleteEntriesV1(reason){
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
-    const records=kanwilRowsAsObjectsV1_(sheets.records),committedStages=new Set(records.map(r=>String(r.staging_id||'')));
+    const records=kanwilRowsAsObjectsV1_(sheets.records),committedStages=new Set(records.map(r=>String(r.source_staging_id||'')));
     const targets=[];
     rows.slice(1).forEach((row,i)=>{
       const state=String(row[h.state]||'').toUpperCase(),id=String(row[h.staging_id]||'');
@@ -684,7 +684,7 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason){
     let normalized=raw,errors=[];
     try{normalized=kanwilPayloadV1_({values:raw});}catch(error){errors.push(String(error&&error.message||error));}
     const appNo=String(normalized.nomor_permohonan||'').trim();
-    if(appNo&&rows.slice(1).some((other,i)=>i+1!==index&&String(other[h.state]||'')!=='REJECTED'&&(()=>{
+    if(appNo&&rows.slice(1).some((other,i)=>i+1!==index&&!['REJECTED','CANCELLED'].includes(String(other[h.state]||''))&&(()=>{
       let saved={};try{saved=JSON.parse(String(other[h.normalized_values_json]||'{}'));}catch(e){}
       return String(saved.nomor_permohonan||'')===appNo;
     })()))errors.push('DUPLICATE_APPLICATION_NUMBER_EXISTING');
