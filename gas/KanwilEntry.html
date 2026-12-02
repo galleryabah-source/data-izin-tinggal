@@ -48,7 +48,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
 <div class="toolbar"><input id="kpeFiles" type="file" multiple accept=".xlsx,.xls,.csv,.jpg,.jpeg,.png,image/jpeg,image/png"><button id="kpeRun" type="button">Proses file terpilih</button><button id="kpePersistFiles" type="button" disabled>Simpan hasil file ke staging</button><button id="kpeClear" type="button">Bersihkan</button></div>
 <div class="progress"><span id="kpeProgress"></span></div><div class="status" id="kpeStatus" role="status" aria-live="polite">Belum ada file diproses.</div>
 <div class="tablewrap"><table><thead><tr><th>File</th><th>Baris sumber</th><th>Nomor permohonan</th><th>Nama</th><th>Nomor paspor</th><th>Status</th><th>Catatan review</th></tr></thead><tbody id="kpeRows"><tr><td colspan="7">Belum ada hasil.</td></tr></tbody></table></div>
-<h3>Daftar Permohonan Aktif</h3><div class="toolbar"><button id="kpeRejectedToggle" type="button">Lihat riwayat penolakan</button></div><div class="tablewrap"><table><thead><tr><th>Nomor Permohonan</th><th>Nama</th><th>Status</th><th>Aksi</th><th>Detail &amp; bukti review</th></tr></thead><tbody id="kpeQueue"><tr><td colspan="5">Memuat status penyimpanan…</td></tr></tbody></table></div>
+<h3>Daftar Permohonan Aktif</h3><div class="toolbar"><button id="kpeRejectedToggle" type="button">Lihat riwayat penolakan</button><button id="kpeCancelIncomplete" type="button" class="secondary">Batalkan entri tidak lengkap</button></div><div class="tablewrap"><table><thead><tr><th>Nomor Permohonan</th><th>Nama</th><th>Status</th><th>Aksi</th><th>Detail &amp; bukti review</th></tr></thead><tbody id="kpeQueue"><tr><td colspan="5">Memuat status penyimpanan…</td></tr></tbody></table></div>
 <section class="kanwil-workspace" aria-labelledby="kpeWorkspaceTitle">
  <h3 id="kpeWorkspaceTitle">Data Final &amp; Statistik Layanan Kanwil</h3>
  <p class="muted">Data hanya dibaca dari KANWIL_RECORDS dengan status COMMITTED. Filter berlaku untuk tabel dan statistik. Data staging yang belum difinalisasi tidak dihitung.</p>
@@ -548,6 +548,7 @@ function initializeKanwilPersistence(){
  }).withFailureHandler(error=>say('Status Kanwil tidak dapat dibaca: '+(error&&error.message||String(error)))).getKanwilEntryStatus();
 }
 $('kpeRejectedToggle').addEventListener('click',()=>{kanwilShowRejected=!kanwilShowRejected;loadKanwilQueue();});
+$('kpeCancelIncomplete').addEventListener('click',()=>{if(!window.confirm('Batalkan semua entri staging aktif yang belum memiliki status_permohonan? Data tidak dihapus permanen; entri dipindahkan ke CANCELLED dan jejak audit dipertahankan.'))return;const reason=window.prompt('Alasan pembatalan untuk input ulang:');if(!reason||!reason.trim()){say('Pembatalan dibatalkan: alasan wajib diisi.');return;}const button=$('kpeCancelIncomplete');button.disabled=true;google.script.run.withSuccessHandler(result=>{say('Pembatalan selesai. '+result.cancelled+' entri tidak lengkap dipindahkan ke CANCELLED; riwayat audit dipertahankan.');button.disabled=false;loadKanwilQueue();}).withFailureHandler(error=>{say('Pembatalan gagal: '+(error&&error.message||String(error)));button.disabled=false;}).cancelKanwilIncompleteEntriesV1(reason.trim());});
 initManualForm();
 initializeKanwilPersistence();
 })();
