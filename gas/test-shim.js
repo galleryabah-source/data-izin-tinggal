@@ -2168,7 +2168,7 @@ assert(kanwilWorkspace.approvedRecordCount===3,'Kanwil workspace analytics exclu
 assert(kanwilWorkspace.harian.length===2&&kanwilWorkspace.harian[0].date==='2026-11-04','Kanwil workspace analytics builds daily trend on application date');
 assert(kanwilWorkspace.bulanan.length===1&&kanwilWorkspace.bulanan[0].month==='2026-11','Kanwil workspace analytics builds monthly trend');
 assert(kanwilWorkspace.kualitasData.missingRequiredFields.nomor_permohonan===1,'Kanwil workspace analytics detects missing application numbers');
-assert(kanwilWorkspace.kategoriProduk.length===1&&kanwilWorkspace.kategoriProduk[0].label==='Alih status dari ITAS ke ITAP','Kanwil workspace chart uses the four-category ITAP taxonomy for legacy committed records');
+assert(kanwilWorkspace.kategoriProduk.length===2&&kanwilWorkspace.kategoriProduk.find(x=>x.label==='Alih status dari ITAS ke ITAP').count===2&&kanwilWorkspace.kategoriProduk.find(x=>x.label==='Perpanjangan ITAP').count===1,'Kanwil workspace chart uses the four-category ITAP taxonomy for legacy committed records');
 assert(kanwilWorkspace.kualitasData.kategoriProdukBelumTerklasifikasi===0,'Kanwil workspace quality counts unresolved ITAP categories separately');
 assert(kanwilWorkspace.dateBasis==='tanggal_permohonan','Kanwil analytics declares the operational date basis');
 assert(kanwilWorkspace.jumlahLayanan.find(x=>x.label==='CONVERSION').percentage===66.67,'Kanwil workspace distributions calculate percentages');
