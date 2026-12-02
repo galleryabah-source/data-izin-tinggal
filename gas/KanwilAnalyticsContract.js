@@ -16,7 +16,8 @@ function kanwilSafeDimension_(value){
 function kanwilAnalyticsCanonicalItapCategoryV1_(row){
  const raw=String(row&&row.kategori_produk||'').normalize('NFKC').toUpperCase()
   .replace(/[|!]/g,'I').replace(/^[\\[({]+(?=TAP\\b)/,'I')
-  .replace(/\\b1TAP\\b/g,'ITAP').replace(/\\bTAP\\b/g,'ITAP')
+  .replace(/\\b[1LI]\\s*T\\s*A\\s*P\\b/g,'ITAP').replace(/\\bI\\s*T\\s*A\\s*P\\b/g,'ITAP')
+  .replace(/\\bA8G\\b/g,'ABG').replace(/\\bWN1\\b|\\bWNL\\b/g,'WNI')
   .replace(/[^A-Z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
  const context=[raw,String(row&&row.jenis_produk||''),String(row&&row.tujuan||'')].join(' ').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]+/g,' ').replace(/\\s+/g,' ');
  if(/\\bABG\\b|ANAK BERKEWARGANEGARAAN GANDA|ANAK DWI KEWARGANEGARAAN/.test(context))return 'ITAP eks ABG';
