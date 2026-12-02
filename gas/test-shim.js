@@ -1972,16 +1972,19 @@ assert(kanwilPersistenceSource.includes("sourceRowRaw=row.sourceRowNumber===unde
 
 assert(kanwilPersistenceSource.includes("function saveKanwilApplication(payload)")&&kanwilPersistenceSource.includes("function saveKanwilImportBatch(payload)")&&kanwilPersistenceSource.includes("function commitKanwilApplication(stagingId,reason)"),'Kanwil isolated staging persistence and finalization endpoints exist');
 assert(kanwilServiceSource.includes("revisions:['revision_id','staging_id','revision','prior_payload_sha256','payload_sha256','prior_payload_json','payload_json','reason','actor_id','created_at','correlation_id']"),'Kanwil storage provisions an append-only revision history sheet');
-assert(kanwilPersistenceSource.includes('function reviseKanwilApplication(stagingId,expectedRevision,payload,reason)'),'Kanwil revision endpoint requires an expected revision and reason');
+assert(kanwilPersistenceSource.includes('function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourceRecordId)'),'Kanwil revision endpoint requires expected revision, reason, and optional committed-record identity');
+assert(kanwilPersistenceSource.includes('KANWIL_COMMITTED_RECORD_REVISION_CONFLICT')&&kanwilPersistenceSource.includes('KANWIL_COMMITTED_RECORD_NOT_FOUND_OR_AMBIGUOUS')&&kanwilPersistenceSource.includes("if(existingRecordIndex>0&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES')"),'Kanwil committed-record correction verifies record identity, rejects stale revisions, and requires an independent reviewer');
 assert(kanwilPersistenceSource.includes("KANWIL_REVISION_ACTOR_NOT_ORIGINAL_SUBMITTER"),'Only the original submitter may apply a correction revision');
-assert(kanwilPageSource.includes("reviseKanwilApplication(target.stagingId,target.revision,{values},reason.trim())"),'Kanwil UI submits corrections against the exact expected revision');
+assert(kanwilPageSource.includes("reviseKanwilApplication(target.stagingId,target.revision,{values},reason.trim(),target.recordId||'')"),'Kanwil UI submits corrections against the exact expected revision and committed record identity');
+assert(kanwilPageSource.includes("function startKanwilRecordRevision(row)")&&kanwilPageSource.includes("edit.textContent='Edit Data'"),'Every finalized Kanwil workspace row exposes an Edit Data action');
 assert(kanwilPageSource.includes("function startKanwilRevision(row)")&&kanwilPageSource.includes("Koreksi / revisi"),'Kanwil queue exposes correction mode for rejected or validation-required rows');
 const kanwilCorrectionBranchAt=kanwilPageSource.indexOf("}else if(row.state==='REJECTED'||row.state==='VALIDATION_REQUIRED'){");
 const kanwilValidationRejectBranchAt=kanwilPageSource.indexOf("if(row.state==='VALIDATION_REQUIRED'){",kanwilCorrectionBranchAt+1);
 assert(kanwilCorrectionBranchAt>=0&&kanwilValidationRejectBranchAt>kanwilCorrectionBranchAt,'Kanwil validation-required rows expose correction before optional rejection action');
 assert(kanwilPageSource.includes("Simpan revisi v"),'Kanwil UI labels the next revision number before submission');
 
-assert(kanwilPersistenceSource.includes("if(!['REJECTED','VALIDATION_REQUIRED'].includes(state)&&!correctableIncomplete)throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED')"),'Kanwil corrections allow only rejected, validation-required, or incomplete unreviewed submissions');
+assert(kanwilPersistenceSource.includes("if(!['REJECTED','VALIDATION_REQUIRED'].includes(state)&&!correctableIncomplete&&!committedCorrection)throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED')"),'Kanwil corrections allow rejected, validation-required, incomplete unreviewed, and identity-verified committed records');
+assert(kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_APPROVE'")&&kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_COMMIT'")&&kanwilPersistenceSource.includes("'OWNER_OVERRIDE_APPROVE','REVISE_APPROVE'].includes(String(r[h.event_type]||''))"),'Committed-record corrections retain explicit revision approval and finalization events');
 assert(kanwilPersistenceSource.includes("throw new Error('KANWIL_REVISION_CONFLICT')"),'Kanwil revision endpoint rejects stale concurrent edits');
 assert(kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,'',id,'REVISION_SUBMITTED'")&&kanwilPersistenceSource.includes("user.email,'REVISION_SUBMITTED',why"),'Every Kanwil revision records a lifecycle event and audit entry');
 assert(kanwilPersistenceSource.includes("throw new Error('KANWIL_APPROVAL_EVIDENCE_MISSING')")&&kanwilPersistenceSource.includes("latestReview[eventHeader.actor_id]"),'Kanwil finalization requires persisted approval evidence and a distinct reviewer');
@@ -2262,7 +2265,9 @@ const kanwilAnalyticsApi=kanwilPersistence.includes('function getKanwilWorkspace
 assert(kanwilAnalyticsApi,'Kanwil workspace API reads finalized records and labels source/status');
 const kanwilManifest=read('RpcManifest.js');
 assert(kanwilManifest.includes("getKanwilWorkspaceDataV1:{access:'protected',permission:'backoffice.access'}"),'Kanwil workspace analytics RPC is explicitly protected in manifest');
-assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis'),'Kanwil workspace UI renders finalized records and KPI summary');
+assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis')&&kanwilEntryHtml.includes('<th>Aksi</th>'),'Kanwil workspace UI renders finalized records, KPI summary, and per-record actions');
+assert(kanwilPersistence.includes('record_revision:Number(record.current_revision||0)'),'Kanwil workspace exposes the current revision number for optimistic record correction');
+assert(kanwilPersistence.includes('if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow])'),'Approved Kanwil correction updates the existing finalized record instead of creating a duplicate');
 assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
 
 assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1_()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
@@ -2302,7 +2307,7 @@ assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&
 
 assert(kanwilPersistenceSource.includes("if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING'))")&&kanwilPersistenceSource.includes("const original=values.slice(1).find(candidate=>"),'Kanwil queue derives duplicate trace for pre-existing duplicate staging rows without mutating storage');
 
-assert(kanwilPersistenceSource.includes("const approvalEvent=ownerOverride?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE'")&&kanwilPersistenceSource.includes("const commitEvent=ownerOverride?'OWNER_OVERRIDE_COMMIT':'COMMIT'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED'"),'Kanwil approval and commit are performed atomically with standard or explicit OWNER audit event');
+assert(kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_APPROVE'")&&kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_COMMIT'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED'"),'Kanwil original approval and committed-record correction are finalized atomically with distinct audit events');
 assert(kanwilPersistenceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())"),'Rejected and owner-cancelled Kanwil submissions are excluded from the active queue but retained in staging/audit');
 assert(kanwilPageSource.includes('Lihat riwayat penolakan')&&kanwilPageSource.includes("state:kanwilShowRejected?'REJECTED':''"),'Kanwil UI separates active requests from retained rejection history');
 assert(kanwilPageSource.includes('berhasil masuk KANWIL_RECORDS')&&kanwilPageSource.includes('loadKanwilWorkspace();'),'Kanwil approval confirms final record creation and refreshes final table and analytics');
