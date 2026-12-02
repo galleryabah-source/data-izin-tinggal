@@ -130,7 +130,7 @@ console.log('Kanwil OCR realistic multiline-header tests: PASS');
 // These aliases are intentionally confined to screenshot OCR, not the CSV contract.
 const truncatedHeaderWords=[];
 KANWIL_SCREENSHOT_COLUMNS_V1.forEach(([key,aliases],col)=>{
- const header=key==='tanggal_permohonan'?'tanggal permoh':key==='penjamin'?'penjami':aliases[0];
+ const header=key==='tanggal_permohonan'?'tanggal permoh':key==='penjamin'?'penjami':key==='status_permohonan'?'status':aliases[0];
  header.split(' ').forEach((token,row)=>{
   const x=colX[col]+(row===0?0:2);
   const y=y0+(col%3)*17+row*17;
@@ -144,6 +144,7 @@ assert.strictEqual(truncatedHeaderResult.ok,true,'truncated narrow header labels
 assert.deepStrictEqual(truncatedHeaderResult.header,KANWIL_SCREENSHOT_COLUMNS_V1.map(([key])=>key),'truncated OCR labels must preserve the canonical 17-column order');
 assert.ok(truncatedHeaderResult.headerFragments.some(x=>x.key==='tanggal_permohonan'&&x.text==='tanggal permoh'));
 assert.ok(truncatedHeaderResult.headerFragments.some(x=>x.key==='penjamin'&&x.text==='penjami'));
+assert.ok(truncatedHeaderResult.headerFragments.some(x=>x.key==='status_permohonan'&&x.text==='status'),'a uniquely identifiable clipped final status header should map without relaxing other headers');
 assert.strictEqual(truncatedHeaderResult.autoCommit,false);
 
 
