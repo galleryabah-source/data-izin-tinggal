@@ -2170,7 +2170,7 @@ const kanwilNationalityMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1
  {...kanwilSampleRows[0],kebangsaan:'SAUDI ARABIA',layanan:'CONVERSION'},
  {...kanwilSampleRows[1],kebangsaan:'SAUDI ARABIA',layanan:'CONVERSION'},
  {...kanwilSampleRows[2],kebangsaan:'MALAYSIA',layanan:'EXTEND'},
- {...kanwilSampleRows[2],kebangsaan:'MALAYSIA',layanan:'EXTEND',kategori_produk:'UNCLASSIFIED'}
+ {...kanwilSampleRows[2],kebangsaan:'MALAYSIA',layanan:'OTHER',kategori_produk:'UNCLASSIFIED',jenis_produk:'OTHER',tujuan:'OTHER'}
 ]);
 assert(kanwilNationalityMatrix.rows.length===2,'Kanwil nationality matrix groups one row per normalized nationality');
 assert(kanwilNationalityMatrix.rows.find(x=>x.kebangsaan==='SAUDI ARABIA').kategori['Alih status dari ITAS ke ITAP']===2,'Kanwil nationality matrix counts conversion by nationality');
