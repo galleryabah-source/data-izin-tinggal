@@ -1940,10 +1940,6 @@ assert(kanwilPageSource.includes('sourceRowNumber:record.sourceRowNumber!==undef
 
 assert(kanwilPageSource.includes('saveKanwilApplication')&&kanwilPageSource.includes('saveKanwilImportBatch')&&kanwilPageSource.includes('listKanwilApplications'),'Kanwil UI persists manual and parsed file records and loads the staging queue');
 assert(kanwilPageSource.includes('reviewKanwilApplication')&&kanwilPageSource.includes('commitKanwilApplication'),'Kanwil UI exposes guarded review and isolated finalization actions');
-assert(kanwilPersistenceSource.includes("getProperty('KANWIL_OWNER_EMAILS')")&&kanwilPersistenceSource.includes('function kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER override requires an explicit Script Properties email allowlist');
-assert(kanwilPersistenceSource.includes("ownerOverride=isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()"),'Kanwil OWNER override is limited to self-submitted applications');
-assert(kanwilPersistenceSource.includes("'OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSource.includes("'OWNER_OVERRIDE_COMMIT'")&&kanwilPersistenceSource.includes("'[OWNER_OVERRIDE] '+why"),'Kanwil OWNER self-approval writes dedicated approval/commit events and reason marker to audit');
-assert(kanwilPersistenceSource.includes("if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride)throw new Error('KANWIL_SEPARATION_OF_DUTIES')"),'Kanwil separation of duties remains enforced for every non-allowlisted reviewer');
 const kanwilReviewContract=require('./KanwilStagingContract.js');
 assert(kanwilReviewContract.KANWIL_REVIEW_ONLY_V1===false,'Kanwil isolated staging workflow is no longer hardcoded review-only');
 assert(!kanwilReviewContract.transitionKanwilStagingV1('REVIEW_REQUIRED','COMMITTED','').ok,'Kanwil staging contract still blocks commit without human approval');
@@ -1962,6 +1958,10 @@ assert(kanwilServiceSource.includes("reviewOnlyScreenshot:true"),'Kanwil screens
 assert(kanwilServiceSource.includes('source_data_row_count')&&kanwilServiceSource.includes('source_row_manifest_sha256')&&kanwilServiceSource.includes('source_evidence_status'),'Kanwil file schema stores source-row evidence and provenance status');
 assert(kanwilServiceSource.includes("'review_state','state','revision'"),'Kanwil staging schema persists the lifecycle state used by queue and review RPCs');
 const kanwilPersistenceSource=read('KanwilPersistenceService.gs');
+assert(kanwilPersistenceSource.includes("getProperty('KANWIL_OWNER_EMAILS')")&&kanwilPersistenceSource.includes('function kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER override requires an explicit Script Properties email allowlist');
+assert(kanwilPersistenceSource.includes("ownerOverride=isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()"),'Kanwil OWNER override is limited to self-submitted applications');
+assert(kanwilPersistenceSource.includes("'OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSource.includes("'OWNER_OVERRIDE_COMMIT'")&&kanwilPersistenceSource.includes("'[OWNER_OVERRIDE] '+why"),'Kanwil OWNER self-approval writes dedicated approval/commit events and reason marker to audit');
+assert(kanwilPersistenceSource.includes("if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride)throw new Error('KANWIL_SEPARATION_OF_DUTIES')"),'Kanwil separation of duties remains enforced for every non-allowlisted reviewer');
 const kanwilIdempotencyIndexBuilder=new Function(kanwilPersistenceSource+'\nreturn kanwilBuildExistingIdempotencyIndexV1_;')();
 const kanwilIndex=kanwilIdempotencyIndexBuilder([['KEY-A','HASH-A'],['KEY-B','HASH-B']],0,1);
 assert(kanwilIndex.get('KEY-A')==='HASH-A','Kanwil persisted idempotency index preserves unique keys');
