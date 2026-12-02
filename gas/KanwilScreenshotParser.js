@@ -8,7 +8,7 @@ const KANWIL_SCREENSHOT_COLUMNS_V1 = [
  ['penjamin',['penjamin','penjami']],['nama',['nama']],['jenis_kelamin',['jenis kelamin']],['tanggal_lahir',['tanggal lahir']],
  ['kebangsaan',['kebangsaan']],['no_passport',['no passport','no. passport','nomor paspor','no paspor']],
  ['jenis_produk',['jenis produk']],['tujuan',['tujuan']],['posisi_permohonan',['posisi permohonan']],
- ['status_permohonan',['status permohonan']]
+ ['status_permohonan',['status permohonan','status perm','status']]
 ];
 function kanwilShotNormalize_(v){
  return String(v==null?'':v).normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
