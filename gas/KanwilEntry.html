@@ -600,17 +600,20 @@ function kanwilNationalityCsv(){
  return '\ufeff'+cells.map(row=>row.map(value=>'"'+String(value==null?'':value).replace(/"/g,'""')+'"').join(',')).join('\r\n');
 }
 function downloadKanwilNationalityExcel(){
+ if(!kanwilWorkspaceLastResult||!kanwilWorkspaceLastResult.analytics){$('kpeWorkspaceStatus').textContent='Data statistik belum siap. Muat ulang data sebelum mengunduh Excel.';return;}
  const {categories,rows,total,period,quality}=kanwilNationalityExportData(),headers=['No','Kebangsaan',...categories,'Jumlah'];
  let html='<!doctype html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><meta name="ProgId" content="Excel.Sheet"><style>';
  html+='body{font-family:Arial,sans-serif;color:#172b45}.title{font-size:16pt;font-weight:bold;text-align:center}.subtitle{font-size:12pt;font-weight:bold;text-align:center}.report{border-collapse:collapse;border:1px solid #64748b;width:100%;mso-cellspacing:0}th,td{border:1px solid #64748b;padding:6px 8px;font-size:10pt;vertical-align:middle}th{background:#dce8f5;font-weight:bold;text-align:center;white-space:normal}td.country{text-align:left;mso-number-format:"\\@"}td.num{text-align:right;mso-number-format:"#,##0"}tfoot td{background:#eaf0f7;font-weight:bold}.quality{font-size:9pt;color:#7c4a03}';
  html+='</style></head><body><table><tr><td class="title" colspan="'+headers.length+'">STATISTIK PERMOHONAN ITAP</td></tr><tr><td class="subtitle" colspan="'+headers.length+'">BERDASARKAN KEBANGSAAN</td></tr><tr><td colspan="'+headers.length+'">Periode: '+kanwilEscapeHtml(period)+'</td></tr><tr><td colspan="'+headers.length+'">Basis tanggal: Tanggal Permohonan</td></tr></table><br><table class="report"><thead><tr>'+headers.map(x=>'<th>'+kanwilEscapeHtml(x)+'</th>').join('')+'</tr></thead><tbody>';
  rows.forEach((row,i)=>{html+='<tr><td class="num">'+(i+1)+'</td><td class="country">'+kanwilEscapeHtml(row.kebangsaan)+'</td>';categories.forEach(x=>{html+='<td class="num">'+Number(row.kategori&&row.kategori[x]||0)+'</td>';});html+='<td class="num">'+Number(row.jumlah||0)+'</td></tr>';});
  html+='</tbody><tfoot><tr><td colspan="2">TOTAL</td>'+categories.map(x=>'<td class="num">'+Number(total.kategori&&total.kategori[x]||0)+'</td>').join('')+'<td class="num">'+Number(total.jumlah||0)+'</td></tr></tfoot></table>';if(quality)html+='<p class="quality">'+kanwilEscapeHtml(quality)+'</p>';html+='</body></html>';
- const blob=new Blob(['\ufeff',html],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Statistik-ITAP-Kebangsaan-'+new Date().toISOString().slice(0,10)+'.xls';document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
- const csvBlob=new Blob([kanwilNationalityCsv()],{type:'text/csv;charset=utf-8'}),csvUrl=URL.createObjectURL(csvBlob),csvLink=document.createElement('a');csvLink.href=csvUrl;csvLink.download='Statistik-ITAP-Kebangsaan-Google-Sheets-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(csvLink);csvLink.click();csvLink.remove();URL.revokeObjectURL(csvUrl);
+ const blob=new Blob(['\ufeff',html],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Statistik-ITAP-Kebangsaan-'+new Date().toISOString().slice(0,10)+'.xls';document.body.append(a);a.click();a.remove();
+ const csvBlob=new Blob([kanwilNationalityCsv()],{type:'text/csv;charset=utf-8'}),csvUrl=URL.createObjectURL(csvBlob),csvLink=document.createElement('a');csvLink.href=csvUrl;csvLink.download='Statistik-ITAP-Kebangsaan-Google-Sheets-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(csvLink);csvLink.click();csvLink.remove();
+ window.setTimeout(()=>{URL.revokeObjectURL(url);URL.revokeObjectURL(csvUrl);},30000);
  $('kpeWorkspaceStatus').textContent='File Excel (.xls) dan CSV Google Sheets berhasil disiapkan.';
 }
 function downloadKanwilNationalityPdf(){
+ if(!kanwilWorkspaceLastResult||!kanwilWorkspaceLastResult.analytics){$('kpeWorkspaceStatus').textContent='Data statistik belum siap. Muat ulang data sebelum mengunduh PDF.';return;}
  const popup=window.open('','_blank');if(!popup){$('kpeWorkspaceStatus').textContent='Popup diblokir browser. Izinkan popup untuk menyiapkan PDF.';return;}
  const styles=[
  '*{box-sizing:border-box}html,body{margin:0;padding:0;color:#172b45;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}',
@@ -666,7 +669,7 @@ function loadKanwilWorkspace(){
  $('kpeNationalityMatrixBody').innerHTML='<tr><td colspan="7">Memuat statistik kebangsaan…</td></tr>';
  google.script.run.withSuccessHandler(result=>{
   if(requestId!==kanwilWorkspaceRequestSequence)return;
-  renderKanwilWorkspace(result||{});
+  kanwilWorkspaceLastResult=result||{};if(typeof renderKanwilWorkspace==='function'){renderKanwilWorkspace(kanwilWorkspaceLastResult);}else{render(kanwilWorkspaceLastResult);}
  }).withFailureHandler(error=>{
   if(requestId!==kanwilWorkspaceRequestSequence)return;
   const message=error&&error.message||String(error);
