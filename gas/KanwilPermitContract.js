@@ -26,6 +26,40 @@ function kanwilNormalizeHeaderV1_(value) {
   return String(value == null ? '' : value).normalize('NFKC').toLowerCase()
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
+const KANWIL_ITAP_PRODUCT_CATEGORIES_V1=Object.freeze([
+ 'Alih status dari ITAS ke ITAP',
+ 'Perpanjangan ITAP',
+ 'ITAP eks ABG',
+ 'ITAP eks WNI yang kehilangan kewarganegaraan'
+]);
+function kanwilNormalizeItapOcrTextV1_(value){
+ return String(value==null?'':value).normalize('NFKC').toUpperCase()
+  .replace(/[|!]/g,'I').replace(/^[\[({]+(?=TAP\b)/,'I')
+  .replace(/\b[1LI]\s*T\s*A\s*P\b/g,'ITAP').replace(/\bI\s*T\s*A\s*P\b/g,'ITAP')
+  .replace(/\bA8G\b/g,'ABG').replace(/\bWN1\b|\bWNL\b/g,'WNI')
+  .replace(/\bTAP\b/g,'ITAP')
+  .replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+}
+function kanwilNormalizeProductCategoryV1_(rawValue,context){
+ const raw=String(rawValue==null?'':rawValue).trim();
+ if(!raw)return {value:null,raw,recognized:false,reason:'CATEGORY_EMPTY'};
+ const ctx=context&&typeof context==='object'?context:{};
+ const source=kanwilNormalizeItapOcrTextV1_(raw);
+ const product=kanwilNormalizeItapOcrTextV1_(ctx.jenis_produk||'');
+ const purpose=kanwilNormalizeItapOcrTextV1_(ctx.tujuan||'');
+ const combined=[source,product,purpose].filter(Boolean).join(' ');
+ const hasAbg=/\bABG\b|ANAK BERKEWARGANEGARAAN GANDA|ANAK DWI KEWARGANEGARAAN/.test(combined);
+ const hasFormerWni=/EKS WNI|EX WNI|BEKAS WNI|FORMER INDONESIAN|KEHILANGAN KEWARGANEGARAAN|WNI KEHILANGAN/.test(combined);
+ const hasConversion=/ALIH STATUS|PERUBAHAN STATUS|CONVERSION|ITAS ITAP|ITASITAP|FROM ITAS TO ITAP/.test(combined);
+ const hasExtension=/PERPANJANG|EXTENSION|EXTEND|RENEW|RENEWAL/.test(combined);
+ let value=null,reason='ITAP_CATEGORY_NEEDS_CLASSIFICATION';
+ if(hasAbg)value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[2];
+ else if(hasFormerWni)value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[3];
+ else if(hasConversion)value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[0];
+ else if(hasExtension)value=KANWIL_ITAP_PRODUCT_CATEGORIES_V1[1];
+ if(value)reason=null;
+ return {value,raw,recognized:!!value,reason,ocrCanonical:source.includes('ITAP')};
+}
 function kanwilParseDelimitedV1_(source, delimiter) {
   const text=String(source == null ? '' : source).replace(/^\uFEFF/,'');
   const sep=delimiter || ',';
@@ -115,4 +149,4 @@ function parseKanwilPermitCsvV1(source, options) {
       sourceRowNumbers:records.map(record=>record.sourceRowNumber),measurement:'NON_EMPTY_LOGICAL_DATA_ROWS_AFTER_HEADER'},
     warnings:['HUMAN_REVIEW_REQUIRED','NO_AUTO_COMMIT']};
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={KANWIL_PERMIT_COLUMNS_V1,kanwilNormalizeHeaderV1_,kanwilMapHeadersV1_,parseKanwilPermitCsvV1};
+if(typeof module!=='undefined'&&module.exports)module.exports={KANWIL_PERMIT_COLUMNS_V1,KANWIL_ITAP_PRODUCT_CATEGORIES_V1,kanwilNormalizeItapOcrTextV1_,kanwilNormalizeProductCategoryV1_,kanwilNormalizeHeaderV1_,kanwilMapHeadersV1_,parseKanwilPermitCsvV1};

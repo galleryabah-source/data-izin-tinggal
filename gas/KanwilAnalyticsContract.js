@@ -13,10 +13,30 @@ function kanwilSafeDimension_(value){
   const s=String(value==null?'':value).trim();
   return s||'TIDAK DIKETAHUI';
 }
+function kanwilAnalyticsCanonicalItapCategoryV1_(row){
+ const raw=String(row&&row.kategori_produk||'').normalize('NFKC').toUpperCase()
+  .replace(/[|!]/g,'I').replace(/^[\[({]+(?=TAP\b)/,'I')
+  .replace(/\b[1LI]\s*T\s*A\s*P\b/g,'ITAP').replace(/\bI\s*T\s*A\s*P\b/g,'ITAP')
+  .replace(/\bA8G\b/g,'ABG').replace(/\bWN1\b|\bWNL\b/g,'WNI')
+  .replace(/\bTAP\b/g,'ITAP')
+  .replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+ const context=[raw,String(row&&row.jenis_produk||''),String(row&&row.tujuan||'')].join(' ').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]+/g,' ').replace(/\s+/g,' ');
+ if(/\bABG\b|ANAK BERKEWARGANEGARAAN GANDA|ANAK DWI KEWARGANEGARAAN/.test(context))return 'ITAP eks ABG';
+ if(/EKS WNI|EX WNI|BEKAS WNI|FORMER INDONESIAN|KEHILANGAN KEWARGANEGARAAN|WNI KEHILANGAN/.test(context))return 'ITAP eks WNI yang kehilangan kewarganegaraan';
+ if(/ALIH STATUS|PERUBAHAN STATUS|CONVERSION|ITAS ITAP|ITASITAP|FROM ITAS TO ITAP/.test(context))return 'Alih status dari ITAS ke ITAP';
+ if(/PERPANJANG|EXTENSION|EXTEND|RENEW|RENEWAL/.test(context))return 'Perpanjangan ITAP';
+ return null;
+}
 function kanwilGroupCountV1_(rows,key){
   const counts=new Map();
   (Array.isArray(rows)?rows:[]).forEach(row=>{
-    const value=kanwilSafeDimension_(row&&row[key]);
+    let raw=row&&row[key];
+    if(key==='kategori_produk'){
+      const normalized=kanwilAnalyticsCanonicalItapCategoryV1_(row);
+      if(!normalized)return;
+      raw=normalized;
+    }
+    const value=kanwilSafeDimension_(raw);
     counts.set(value,(counts.get(value)||0)+1);
   });
   return Array.from(counts.entries()).map(([label,count])=>({label,count}))
@@ -108,7 +128,7 @@ function buildKanwilWorkspaceAnalyticsV1_(records,filters){
     analisisSilang:{layananKebangsaan:kanwilCrossTabV1_(rows,'layanan','kebangsaan'),layananStatus:kanwilCrossTabV1_(rows,'layanan','status_permohonan'),produkTujuan:kanwilCrossTabV1_(rows,'jenis_produk','tujuan')},
     harian:Array.from(daily.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(([date,count])=>({date,count})),
     bulanan:Array.from(monthly.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(([month,count])=>({month,count})),
-    kualitasData:{missingRequiredFields:missing,duplicateApplicationNumberGroups:duplicateApplicationNumbers}
+    kualitasData:{missingRequiredFields:missing,duplicateApplicationNumberGroups:duplicateApplicationNumbers, kategoriProdukBelumTerklasifikasi:rows.filter(r=>!kanwilAnalyticsCanonicalItapCategoryV1_(r)).length}
   };
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={

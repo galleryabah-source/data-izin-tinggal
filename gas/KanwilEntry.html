@@ -69,7 +69,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
   <div><h4>Distribusi Layanan</h4><div id="kpeStatServices"></div></div>
   <div><h4>Komposisi Jenis Kelamin</h4><div id="kpeStatGender"></div></div>
   <div><h4>Kebangsaan</h4><div id="kpeStatNationality"></div></div>
-  <div><h4>Kategori Produk</h4><div id="kpeStatProduct"></div></div>
+  <div><h4>Kategori Produk</h4><div id="kpeStatProduct"></div><div id="kpeStatProductQuality" class="kanwil-stat-note"></div></div>
   <div><h4>Jenis Produk</h4><div id="kpeStatProductType"></div></div>
   <div><h4>Tren Permohonan Terbit per Bulan</h4><div id="kpeStatMonthly"></div></div>
  </div>
@@ -86,7 +86,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
 .kpe .kanwil-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kpe .kanwil-stat-grid h4{margin:0 0 8px}.kpe .kanwil-stat-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}
 .kpe .kanwil-stat-bar{height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden}.kpe .kanwil-stat-bar span{display:block;height:100%;background:#2874c7}
-.kpe .kanwil-gender-donut{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;margin:8px auto 14px}.kpe .kanwil-gender-hole{width:96px;height:96px;border-radius:50%;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center}.kpe .kanwil-gender-hole strong{font-size:22px}.kpe .kanwil-gender-hole span{font-size:11px;color:#64748b}.kpe .kanwil-gender-legend>div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}.kpe .kanwil-gender-legend i{width:10px;height:10px;border-radius:50%}.kpe .kanwil-monthly-chart{height:190px;display:flex;align-items:end;gap:8px;overflow-x:auto;padding:12px 2px}.kpe .kanwil-month-col{min-width:48px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;font-size:10px}.kpe .kanwil-month-col strong{font-size:11px}.kpe .kanwil-month-bar{width:25px;min-height:6px;background:#2874c7;border-radius:5px 5px 0 0}.kpe .kanwil-month-col span{white-space:nowrap;color:#64748b}.kpe .kanwil-workspace table{min-width:1000px}
+.kpe .kanwil-stat-note{margin-top:8px;font-size:11px;color:#8a5a00}.kpe .kanwil-gender-donut{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;margin:8px auto 14px}.kpe .kanwil-gender-hole{width:96px;height:96px;border-radius:50%;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center}.kpe .kanwil-gender-hole strong{font-size:22px}.kpe .kanwil-gender-hole span{font-size:11px;color:#64748b}.kpe .kanwil-gender-legend>div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:12px}.kpe .kanwil-gender-legend i{width:10px;height:10px;border-radius:50%}.kpe .kanwil-monthly-chart{height:190px;display:flex;align-items:end;gap:8px;overflow-x:auto;padding:12px 2px}.kpe .kanwil-month-col{min-width:48px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;font-size:10px}.kpe .kanwil-month-col strong{font-size:11px}.kpe .kanwil-month-bar{width:25px;min-height:6px;background:#2874c7;border-radius:5px 5px 0 0}.kpe .kanwil-month-col span{white-space:nowrap;color:#64748b}.kpe .kanwil-workspace table{min-width:1000px}
 @media(max-width:650px){.kpe .kanwil-kpis,.kpe .kanwil-stat-grid{grid-template-columns:1fr}.kpe .kanwil-workspace .toolbar label{width:100%;justify-content:space-between}.kpe .kanwil-workspace input{flex:1}}
 </style>
 
@@ -100,7 +100,7 @@ const $=id=>document.getElementById(id),state={busy:false,rows:[],log:[],imports
 let revisionTarget=null;
 const manualFields=[
  ['tanggal_pembayaran','Tanggal Pembayaran','datetime-local'],['tanggal_mulai_verifikasi','Tanggal Mulai Verifikasi','datetime-local'],['tanggal_auto_terbit','Tanggal Auto Terbit','datetime-local'],
- ['layanan','Layanan','text'],['kategori_produk','Kategori Produk','text'],['nomor_permohonan','Nomor Permohonan','text'],
+ ['layanan','Layanan','text'],['kategori_produk','Kategori Produk','category'],['nomor_permohonan','Nomor Permohonan','text'],
  ['tanggal_permohonan','Tanggal Permohonan','datetime-local'],['penjamin','Penjamin','text'],['nama','Nama','text'],
  ['jenis_kelamin','Jenis Kelamin','select'],['tanggal_lahir','Tanggal Lahir','date'],['kebangsaan','Kebangsaan','text'],
  ['no_passport','No. Passport','text'],['jenis_produk','Jenis Produk','text'],['tujuan','Tujuan','text'],
@@ -112,6 +112,7 @@ function initManualForm(){
   const lab=document.createElement('label');lab.htmlFor='kpe_'+key;lab.textContent=label;wrap.append(lab);
   let input;
   if(type==='select'){input=document.createElement('select');[['','Pilih jenis kelamin'],['MALE','MALE'],['FEMALE','FEMALE']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;input.append(o);});}
+  else if(type==='category'){input=document.createElement('select');[['','Pilih kategori produk'],['Alih status dari ITAS ke ITAP','Alih status dari ITAS ke ITAP'],['Perpanjangan ITAP','Perpanjangan ITAP'],['ITAP eks ABG','ITAP eks ABG'],['ITAP eks WNI yang kehilangan kewarganegaraan','ITAP eks WNI yang kehilangan kewarganegaraan']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;input.append(o);});}
   else{input=document.createElement('input');input.type=type;}
   input.id='kpe_'+key;input.name=key;input.autocomplete='off';if(type==='datetime-local')input.step='1';
   if(key==='nomor_permohonan'||key==='nama')input.required=true;
@@ -323,13 +324,13 @@ $('kpeClearPaste').addEventListener('click',()=>{
 $('kpeParsePasteText').addEventListener('click',async()=>{
  const text=$('kpePasteText').value.trim();if(!text){say('Tempel tabel terlebih dahulu.');return;}
  try{
-  const base='https://cdn.jsdelivr.net/gh/galleryabah-source/data-izin-tinggal@c73d9a5c211a5b9d9b5d1b5b3c03e08b02383b14/gas/';
+  const base='https://cdn.jsdelivr.net/gh/galleryabah-source/data-izin-tinggal@09c8978d9e5a0d18d64ec2eb25d3b6a9662dcc55/gas/';
   const response=await fetch(base+'KanwilPermitContract.js');if(!response.ok)throw Error('Kontrak parser tidak dapat dimuat.');
   const module={exports:{}};new Function('module','exports',await response.text())(module,module.exports);
   const delimiter=(text.split(/\r?\n/,1)[0].match(/\t/g)||[]).length?'\t':',';
   const result=module.exports.parseKanwilPermitCsvV1(text,{delimiter});
   if(!result.ok)throw Error('Tabel belum cocok dengan kontrak 17 kolom: '+(result.reason||'HEADER_INVALID')+'. Pastikan seluruh header dan kolom ikut disalin.');
-  state.rows=result.records.map(r=>({file:'Clipboard tabel',sourceRowNumber:r.sourceRowNumber,values:r.normalizedValues,state:'REVIEW_REQUIRED',warnings:r.warnings||['WAJIB_REVIEW_OPERATOR']}));
+  state.rows=result.records.map(r=>{const values={...r.normalizedValues};const category=module.exports.kanwilNormalizeProductCategoryV1_(values.kategori_produk,{jenis_produk:values.jenis_produk,tujuan:values.tujuan});values.kategori_produk=category.value;return {file:'Clipboard tabel',sourceRowNumber:r.sourceRowNumber,values,state:'REVIEW_REQUIRED',warnings:(r.warnings||['WAJIB_REVIEW_OPERATOR']).concat(category.value?[]:[category.reason||'ITAP_CATEGORY_NEEDS_CLASSIFICATION'])};});
   state.imports=[];render();$('kpePastePreview').textContent=result.records.length+' baris kandidat terdeteksi. Periksa setiap kolom pada sumber sebelum input manual/simpan.';
   say('Tabel tempelan berhasil dipetakan menjadi '+result.records.length+' baris kandidat. Penyimpanan batch dari clipboard dinonaktifkan sampai setiap baris ditinjau.');
  }catch(error){$('kpePastePreview').textContent=error.message||String(error);say('Pembacaan teks tempelan perlu diperbaiki: '+(error.message||String(error)));}
@@ -357,7 +358,13 @@ $('kpeRun').addEventListener('click',async()=>{
     else result={ok:false,reason:'UNSUPPORTED_FILE_TYPE',records:[],rows:[]};
     if(!result.ok){state.log.push(file.name+': '+(result.reason||'PARSE_FAILED'));continue;}
     const records=result.records||result.rows||[];
-    records.forEach(record=>state.rows.push({file:file.name,sourceRowNumber:record.sourceRowNumber||record.sourceRowIndex,values:record.normalizedValues||record.values,fieldEvidence:record.fieldEvidence||{},rowGeometry:record.rowGeometry||null,validationErrors:record.validationErrors||[],validationWarnings:record.validationWarnings||[],state:'REVIEW_REQUIRED',warnings:record.warnings||result.warnings||[]}));
+    records.forEach(record=>{
+     const values={...(record.normalizedValues||record.values||{})};
+     const category=contract.kanwilNormalizeProductCategoryV1_(values.kategori_produk,{jenis_produk:values.jenis_produk,tujuan:values.tujuan});
+     values.kategori_produk=category.value;
+     const categoryWarnings=category.value?[]:[category.reason||'ITAP_CATEGORY_NEEDS_CLASSIFICATION'];
+     state.rows.push({file:file.name,sourceRowNumber:record.sourceRowNumber||record.sourceRowIndex,values,rawValues:record.rawValues||{},fieldEvidence:record.fieldEvidence||{},rowGeometry:record.rowGeometry||null,validationErrors:record.validationErrors||[],validationWarnings:(record.validationWarnings||[]).concat(categoryWarnings),state:'REVIEW_REQUIRED',warnings:(record.warnings||result.warnings||[]).concat(categoryWarnings)});
+    });
     if(records.length)state.imports.push({file,channel:ext==='csv'?'CSV':(['xlsx','xls'].includes(ext)?'EXCEL':'SCREENSHOT'),records,sourceEvidence:result.sourceEvidence||null});
     state.log.push(file.name+': '+records.length+' record kandidat; '+(result.sourceEvidence?'bukti parser '+result.sourceEvidence.sourceDataRowCount+' baris sumber non-kosong':'jumlah baris sumber tidak tersedia')+'; wajib review.');
    }catch(e){state.log.push(file.name+': ERROR '+(e.message||String(e)));}
@@ -544,6 +551,7 @@ function renderKanwilWorkspace(result){
  renderKanwilGenderChart(a.jenisKelamin);
  renderKanwilDistribution('kpeStatNationality',a.kebangsaan);
  renderKanwilDistribution('kpeStatProduct',a.kategoriProduk);
+ $('kpeStatProductQuality').textContent=Number(a.kategoriProdukBelumTerklasifikasi||0)>0?'Perlu pemeriksaan kategori: '+Number(a.kategoriProdukBelumTerklasifikasi).toLocaleString('id-ID')+' record belum dapat dipastikan masuk salah satu dari 4 kategori.':'';
  renderKanwilDistribution('kpeStatProductType',a.jenisProduk);
  renderKanwilMonthlyChart(a.bulanan);
  const body=$('kpeFinalRecords');body.replaceChildren();

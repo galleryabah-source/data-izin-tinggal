@@ -45,6 +45,9 @@ function kanwilPayloadV1_(input){
   if(normalized.jenis_kelamin&&!['MALE','FEMALE'].includes(String(normalized.jenis_kelamin).toUpperCase()))
     throw new Error('KANWIL_GENDER_INVALID');
   normalized.jenis_kelamin=normalized.jenis_kelamin?String(normalized.jenis_kelamin).toUpperCase():null;
+  const category=kanwilNormalizeProductCategoryV1_(normalized.kategori_produk,{jenis_produk:normalized.jenis_produk,tujuan:normalized.tujuan});
+  normalized.kategori_produk=category.value;
+
   ['tanggal_lahir'].forEach(key=>{
     if(normalized[key]){const value=normalized[key],date=new Date(value+'T00:00:00Z');
       if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value)throw new Error('KANWIL_DATE_INVALID: '+key);}
@@ -900,7 +903,8 @@ function getKanwilWorkspaceDataV1(filters){
     let values={};
     try{values=JSON.parse(String(record.current_payload_json||'{}'));}catch(error){return;}
     if(!values||typeof values!=='object'||Array.isArray(values))return;
-    rows.push({...values,status_permohonan:'TERBIT',record_id:String(record.record_id||''),record_state:'COMMITTED',
+    const productCategory=kanwilNormalizeProductCategoryV1_(values.kategori_produk,{jenis_produk:values.jenis_produk,tujuan:values.tujuan});
+    rows.push({...values,kategori_produk:productCategory.value,status_permohonan:'TERBIT',record_id:String(record.record_id||''),record_state:'COMMITTED',
       committed_at:String(record.committed_at||''),committed_by:String(record.committed_by||''),
       source_staging_id:String(record.source_staging_id||'')});
   });
@@ -920,7 +924,7 @@ function getKanwilWorkspaceDataV1(filters){
   const countBy=(key)=>{const counts={};filtered.forEach(row=>{const label=String(row[key]||'').trim()||'Tidak diisi';counts[label]=(counts[label]||0)+1;});return Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b,'id')).map(label=>({label,count:counts[label]}));};
   const monthlyCounts={};filtered.forEach(row=>{const date=kanwilDateKey_(row.tanggal_permohonan);if(date){const month=date.slice(0,7);monthlyCounts[month]=(monthlyCounts[month]||0)+1;}});
   const analytics={totalPermohonan:filtered.length,jumlahLayanan:countBy('layanan'),jenisKelamin:countBy('jenis_kelamin'),
-    kebangsaan:countBy('kebangsaan'),kategoriProduk:countBy('kategori_produk'),jenisProduk:countBy('jenis_produk'),
+    kebangsaan:countBy('kebangsaan'),kategoriProduk:countBy('kategori_produk').filter(item=>KANWIL_ITAP_PRODUCT_CATEGORIES_V1.includes(item.label)),kategoriProdukBelumTerklasifikasi:filtered.filter(row=>!row.kategori_produk).length,jenisProduk:countBy('jenis_produk'),
     bulanan:Object.keys(monthlyCounts).sort().map(month=>({month,count:monthlyCounts[month]}))};
   const limit=Math.min(200,Math.max(1,Number(f.limit)||50));
   const page=Math.max(1,Number(f.page)||1),start=(page-1)*limit;

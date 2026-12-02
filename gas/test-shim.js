@@ -2095,6 +2095,8 @@ assert(kanwilPersistenceSource.includes("sheets.staging.getRange(index+1,h.updat
 assert(kanwilPersistenceSource.includes("review_state:'PENDING',state:intakeState")&&kanwilPersistenceSource.includes("const intakeState=completenessErrors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED'"),'Manual Kanwil intake persists an explicit review or validation-required lifecycle state');
 assert(kanwilPersistenceSource.includes("review_state:'PENDING',state,payload_sha256:hash"),'File imports persist validation/review state with the staged row');
 assert(kanwilPersistenceSource.includes('normalized=kanwilPayloadV1_({values:normalized})'),'File imports store server-canonicalized fields after validation');
+assert(kanwilPersistenceSource.includes('kanwilNormalizeProductCategoryV1_(normalized.kategori_produk,{jenis_produk:normalized.jenis_produk,tujuan:normalized.tujuan})'),'All Kanwil manual and file imports normalize ITAP category values on the server before persistence');
+assert(kanwilPersistenceSource.includes('kategoriProdukBelumTerklasifikasi:filtered.filter(row=>!row.kategori_produk).length'),'Kanwil final workspace exposes unresolved product category count separately from the four official categories');
 const kanwilImportNormalizeAt=kanwilPersistenceSource.indexOf('normalized=kanwilPayloadV1_({values:normalized})');
 const kanwilImportHashAt=kanwilPersistenceSource.indexOf('const hash=kanwilHashV1_(normalized)',kanwilImportNormalizeAt);
 assert(kanwilImportNormalizeAt>=0&&kanwilImportHashAt>kanwilImportNormalizeAt,'Kanwil import checksum is computed from the exact server-normalized payload that is persisted');
@@ -2104,9 +2106,11 @@ assert(kanwilPersistenceSource.includes('KANWIL_SOURCE_EVIDENCE_REQUIRED')&&kanw
 assert(kanwilPersistenceSource.includes('SOURCE_TO_PARSER_COUNT_MISMATCH')&&kanwilPersistenceSource.includes('PARSER_TO_STAGING_COUNT_MISMATCH')&&kanwilPersistenceSource.includes('SOURCE_ROW_MANIFEST_MISMATCH'),'Batch reconciliation compares source, parser, staging counts and row manifest');
 assert(kanwilPersistenceSource.includes('validationErrors:Array.from'),'Kanwil queue exposes server-side validation errors for operator review');
 assert(kanwilPersistenceSource.includes("correlationId,fileId)"),'Kanwil file-import audit event retains its source file identity');
-const kanwilPayloadValidator=new Function(kanwilPersistenceSource+'\nreturn kanwilPayloadV1_;')();
+const kanwilPayloadValidator=new Function('kanwilNormalizeProductCategoryV1_',kanwilPersistenceSource+'\nreturn kanwilPayloadV1_;')(kanwilPermitContract.kanwilNormalizeProductCategoryV1_);
 const validKanwilPayload=kanwilPayloadValidator({values:{nomor_permohonan:'001-ABC',nama:'UJI',jenis_kelamin:'MALE',tanggal_lahir:'1980-01-01'}});
 assert(validKanwilPayload.nomor_permohonan==='001-ABC'&&validKanwilPayload.nama==='UJI','Kanwil server payload validator preserves application identifiers and required fields');
+const normalizedItapPayload=kanwilPayloadValidator({values:{nomor_permohonan:'004',nama:'UJI',kategori_produk:'[TAP',jenis_produk:'ITASITAP5Y_GENINVEST'}});
+assert(normalizedItapPayload.kategori_produk==='Alih status dari ITAS ke ITAP','Kanwil server payload validator canonicalizes OCR ITAP before persistence');
 let kanwilDateRejected=false;try{kanwilPayloadValidator({values:{nomor_permohonan:'002',nama:'UJI',tanggal_lahir:'31/12/1980'}});}catch(e){kanwilDateRejected=/KANWIL_DATE_INVALID/.test(e.message);}
 assert(kanwilDateRejected,'Kanwil server payload validator rejects ambiguous birth dates');
 let impossibleKanwilDateRejected=false;try{kanwilPayloadValidator({values:{nomor_permohonan:'003',nama:'UJI',tanggal_lahir:'2026-99-99'}});}catch(e){impossibleKanwilDateRejected=/KANWIL_DATE_INVALID/.test(e.message);}
@@ -2116,6 +2120,17 @@ assert(impossibleKanwilDateTimeRejected,'Kanwil server payload validator rejects
 const kanwilCellSanitizer=new Function(kanwilPersistenceSource+String.fromCharCode(10)+'return kanwilSafeCellTextV1_;')();
 assert(kanwilCellSanitizer('=IMPORTXML(1)')==="'=IMPORTXML(1)",'Kanwil audit and file metadata cell text is protected from spreadsheet formula injection');
 const kanwilAnalytics=require('./KanwilAnalyticsContract.js');
+const itapCases=[
+ {raw:'[TAP',context:{jenis_produk:'ITASITAP5Y_GENINVEST'},expected:'Alih status dari ITAS ke ITAP'},
+ {raw:'|TAP',context:{jenis_produk:'ITAS ITAP CONVERSION'},expected:'Alih status dari ITAS ke ITAP'},
+ {raw:'1TAP - PERPANJANGAN',context:{},expected:'Perpanjangan ITAP'},
+ {raw:'ITAP EKS ABG',context:{},expected:'ITAP eks ABG'},
+ {raw:'ITAP EKS WNI KEHILANGAN KEWARGANEGARAAN',context:{},expected:'ITAP eks WNI yang kehilangan kewarganegaraan'},
+ {raw:'TAP',context:{jenis_produk:'ITAP'},expected:null}
+];
+itapCases.forEach((test,index)=>{const actual=kanwilPermitContract.kanwilNormalizeProductCategoryV1_(test.raw,test.context);assert(actual.value===test.expected,'ITAP OCR canonicalization case '+(index+1)+' maps correctly or remains unresolved');});
+assert(JSON.stringify(kanwilPermitContract.KANWIL_ITAP_PRODUCT_CATEGORIES_V1)===JSON.stringify(['Alih status dari ITAS ke ITAP','Perpanjangan ITAP','ITAP eks ABG','ITAP eks WNI yang kehilangan kewarganegaraan']),'Kanwil ITAP product taxonomy contains exactly the four owner-approved categories');
+
 const kanwilSampleRows=[
  {layanan:'CONVERSION',kategori_produk:'ITAP',jenis_produk:'ITASITAP5Y_GENINVEST',kebangsaan:'SAUDI ARABIA',tujuan:'INVESTMENT',posisi_permohonan:'Produk sudah Terbit',status_permohonan:'TERBIT',nama:'RAHASIA A',tanggal_lahir:'1980-01-01',no_passport:'P123',nomor_permohonan:'001',penjamin:'RAHASIA'},
  {layanan:'CONVERSION',kategori_produk:'ITAP',jenis_produk:'ITASITAP5Y_GENINVEST',kebangsaan:'SAUDI ARABIA',tujuan:'INVESTMENT',posisi_permohonan:'Produk sudah Terbit',status_permohonan:'TERBIT',nama:'RAHASIA B',tanggal_lahir:'1981-01-01',no_passport:'P456',nomor_permohonan:'002',penjamin:'RAHASIA'},
@@ -2125,6 +2140,7 @@ const kanwilAggregate=kanwilAnalytics.buildKanwilAggregateV1_(kanwilSampleRows);
 assert(kanwilAggregate.totalPermohonan===3,'Kanwil aggregate counts application records');
 assert(kanwilAggregate.jumlahLayanan.find(x=>x.label==='CONVERSION').count===2,'Kanwil aggregate groups service counts');
 assert(kanwilAggregate.kebangsaan.find(x=>x.label==='SAUDI ARABIA').count===2,'Kanwil aggregate groups nationality counts');
+assert(kanwilAggregate.kategoriProduk.length===1&&kanwilAggregate.kategoriProduk[0].label==='Alih status dari ITAS ke ITAP'&&kanwilAggregate.kategoriProduk[0].count===3,'Kanwil aggregate merges OCR ITAP variants into the canonical conversion category');
 const kanwilTv=kanwilAnalytics.projectKanwilTvAggregateV1_(kanwilSampleRows);
 const kanwilTvSerialized=JSON.stringify(kanwilTv);
 assert(!['RAHASIA','P123','P456','P789','001','002','003','1980-01-01'].some(value=>kanwilTvSerialized.includes(value)),'Kanwil TV projection excludes names, passport/application numbers and dates of birth');
@@ -2142,6 +2158,8 @@ assert(kanwilWorkspace.approvedRecordCount===3,'Kanwil workspace analytics exclu
 assert(kanwilWorkspace.harian.length===2&&kanwilWorkspace.harian[0].date==='2026-11-04','Kanwil workspace analytics builds daily trend on application date');
 assert(kanwilWorkspace.bulanan.length===1&&kanwilWorkspace.bulanan[0].month==='2026-11','Kanwil workspace analytics builds monthly trend');
 assert(kanwilWorkspace.kualitasData.missingRequiredFields.nomor_permohonan===1,'Kanwil workspace analytics detects missing application numbers');
+assert(kanwilWorkspace.kategoriProduk.length===1&&kanwilWorkspace.kategoriProduk[0].label==='Alih status dari ITAS ke ITAP','Kanwil workspace chart uses the four-category ITAP taxonomy for legacy committed records');
+assert(kanwilWorkspace.kualitasData.kategoriProdukBelumTerklasifikasi===0,'Kanwil workspace quality counts unresolved ITAP categories separately');
 assert(kanwilWorkspace.dateBasis==='tanggal_permohonan','Kanwil analytics declares the operational date basis');
 assert(kanwilWorkspace.jumlahLayanan.find(x=>x.label==='CONVERSION').percentage===66.67,'Kanwil workspace distributions calculate percentages');
 assert(kanwilWorkspace.analisisSilang.layananKebangsaan.some(x=>x.row==='CONVERSION'&&x.column==='SAUDI ARABIA'&&x.count===2),'Kanwil workspace computes service by nationality cross-tab');
@@ -2251,6 +2269,8 @@ assert(kanwilRpcManifestSource.includes("cancelKanwilIncompleteEntriesV1:{access
 assert(kanwilPageSource.includes('kpeCancelIncomplete')&&kanwilPageSource.includes('cancelKanwilIncompleteEntriesV1(reason.trim())'),'Kanwil UI exposes confirmed, reason-required incomplete cancellation for re-entry');
 assert(kanwilPageSource.includes("if(type==='datetime-local')input.step='1'"),'Kanwil date-time inputs accept source timestamps containing seconds without browser step validation errors');
 assert(kanwilPageSource.includes('Komposisi Jenis Kelamin')&&kanwilPageSource.includes('renderKanwilGenderChart(a.jenisKelamin)')&&kanwilPageSource.includes('kpeStatGender'),'Kanwil analytics show gender composition instead of status-permohonan split');
+assert(kanwilPageSource.includes('Pilih kategori produk')&&kanwilPageSource.includes('Alih status dari ITAS ke ITAP')&&kanwilPageSource.includes('@09c8978d9e5a0d18d64ec2eb25d3b6a9662dcc55/gas/')&&!kanwilPageSource.includes('@main/gas/'),'Kanwil manual form uses the four canonical ITAP categories and OCR module loader is pinned to immutable source');
+assert(kanwilPageSource.includes('kanwilNormalizeProductCategoryV1_')&&kanwilPageSource.includes('ITAP_CATEGORY_NEEDS_CLASSIFICATION'),'Kanwil OCR intake normalizes ITAP variants and flags ambiguous category values for review');
 assert(!kanwilPageSource.includes("renderKanwilDistribution('kpeStatProduct',a.kategoriProduk);\\n renderKanwilDistribution") ,'Kanwil workspace JavaScript contains real line breaks, not escaped literal newline tokens that break parsing');
 assert(kanwilPageSource.includes('Kategori Produk')&&kanwilPageSource.includes('Jenis Produk')&&kanwilPageSource.includes('renderKanwilMonthlyChart(a.bulanan)'),'Kanwil analytics include product and monthly charts');
 assert(kanwilPersistenceSource.includes("status_permohonan:'TERBIT'")&&kanwilPersistenceSource.includes("jenisKelamin:countBy('jenis_kelamin')")&&kanwilPersistenceSource.includes("kategoriProduk:countBy('kategori_produk')"),'Kanwil analytics normalize issued status in read projection and aggregate gender/product categories');
