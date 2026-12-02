@@ -2106,9 +2106,11 @@ assert(kanwilPersistenceSource.includes('KANWIL_SOURCE_EVIDENCE_REQUIRED')&&kanw
 assert(kanwilPersistenceSource.includes('SOURCE_TO_PARSER_COUNT_MISMATCH')&&kanwilPersistenceSource.includes('PARSER_TO_STAGING_COUNT_MISMATCH')&&kanwilPersistenceSource.includes('SOURCE_ROW_MANIFEST_MISMATCH'),'Batch reconciliation compares source, parser, staging counts and row manifest');
 assert(kanwilPersistenceSource.includes('validationErrors:Array.from'),'Kanwil queue exposes server-side validation errors for operator review');
 assert(kanwilPersistenceSource.includes("correlationId,fileId)"),'Kanwil file-import audit event retains its source file identity');
-const kanwilPayloadValidator=new Function(kanwilPersistenceSource+'\nreturn kanwilPayloadV1_;')();
+const kanwilPayloadValidator=new Function('kanwilNormalizeProductCategoryV1_',kanwilPersistenceSource+'\nreturn kanwilPayloadV1_;')(kanwilPermitContract.kanwilNormalizeProductCategoryV1_);
 const validKanwilPayload=kanwilPayloadValidator({values:{nomor_permohonan:'001-ABC',nama:'UJI',jenis_kelamin:'MALE',tanggal_lahir:'1980-01-01'}});
 assert(validKanwilPayload.nomor_permohonan==='001-ABC'&&validKanwilPayload.nama==='UJI','Kanwil server payload validator preserves application identifiers and required fields');
+const normalizedItapPayload=kanwilPayloadValidator({values:{nomor_permohonan:'004',nama:'UJI',kategori_produk:'[TAP',jenis_produk:'ITASITAP5Y_GENINVEST'}});
+assert(normalizedItapPayload.kategori_produk==='Alih status dari ITAS ke ITAP','Kanwil server payload validator canonicalizes OCR ITAP before persistence');
 let kanwilDateRejected=false;try{kanwilPayloadValidator({values:{nomor_permohonan:'002',nama:'UJI',tanggal_lahir:'31/12/1980'}});}catch(e){kanwilDateRejected=/KANWIL_DATE_INVALID/.test(e.message);}
 assert(kanwilDateRejected,'Kanwil server payload validator rejects ambiguous birth dates');
 let impossibleKanwilDateRejected=false;try{kanwilPayloadValidator({values:{nomor_permohonan:'003',nama:'UJI',tanggal_lahir:'2026-99-99'}});}catch(e){impossibleKanwilDateRejected=/KANWIL_DATE_INVALID/.test(e.message);}
