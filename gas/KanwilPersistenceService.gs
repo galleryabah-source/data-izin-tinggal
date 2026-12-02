@@ -98,8 +98,10 @@ function kanwilIsExplicitOwnerV1_(user){
   const email=String(user&&user.email||'').trim().toLowerCase();
   if(!email)return false;
   const configured=String(PropertiesService.getScriptProperties().getProperty('KANWIL_OWNER_EMAILS')||'').trim();
-  const owners=configured.split(/[;,\\s]+/).map(value=>value.trim().toLowerCase()).filter(Boolean);
-  return owners.includes(email);
+  const configuredOwners=configured.split(/[;,\\s]+/).map(value=>value.trim().toLowerCase()).filter(Boolean);
+  // Explicit owner authorization supplied by the project owner; Script Properties may extend this allowlist.
+  const codeOwners=['galleryabah@gmail.com'];
+  return codeOwners.includes(email)||configuredOwners.includes(email);
 }
 function getKanwilEntryStatus(){
   requireBackOfficeAccess_();
