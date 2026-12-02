@@ -2249,6 +2249,7 @@ assert(kanwilPersistenceSource.includes('function cancelKanwilIncompleteEntriesV
 assert(kanwilPersistenceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())")&&kanwilPersistenceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]||''))"),'Cancelled Kanwil rows are excluded from active queue and duplicate blocking');
 assert(kanwilRpcManifestSource.includes("cancelKanwilIncompleteEntriesV1:{access:'protected',permission:'backoffice.access'}"),'Kanwil incomplete cancellation RPC is protected');
 assert(kanwilPageSource.includes('kpeCancelIncomplete')&&kanwilPageSource.includes('cancelKanwilIncompleteEntriesV1(reason.trim())'),'Kanwil UI exposes confirmed, reason-required incomplete cancellation for re-entry');
+assert(kanwilPageSource.includes('kpe-queue-actions')&&kanwilPageSource.includes('position:sticky;top:0')&&kanwilPageSource.includes('id="kpeQueueTable"'),'Kanwil owner cancellation action is pinned visibly inside the scrollable queue header');
 
 assert(kanwilPersistence.includes('kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||\'{}\')))'),'Kanwil queue exposes required-field gaps for legacy pending rows');
 assert(kanwilEntryHtml.includes("row.state==='REVIEW_REQUIRED'&&row.validationErrors&&row.validationErrors.length")&&kanwilEntryHtml.includes("textContent='Lengkapi data'"),'Legacy incomplete pending requests expose a correction action instead of approval');
