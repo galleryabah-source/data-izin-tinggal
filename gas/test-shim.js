@@ -1920,8 +1920,19 @@ assert(!kanwilPageSource.includes("$('kpePasteText').value=String(best.result.da
 assert(kanwilPageSource.includes('function preprocessKanwilImage')&&kanwilPageSource.includes("psm:'11'")&&kanwilPageSource.includes("psm:'6'")&&kanwilPageSource.includes("psm:'4'")&&kanwilPageSource.includes('preserve_interword_spaces'),'Kanwil OCR preprocesses screenshot images and evaluates sparse-text, block, and column recognition modes');
 
 
+const kanwilCategoryNormalizer=require('./KanwilProductCategoryNormalizer.js');
+global.normalizeKanwilProductCategoryV1=kanwilCategoryNormalizer.normalizeKanwilProductCategoryV1;
 const kanwilPermitContract=require('./KanwilPermitContract.js');
 const kanwilXlsxAdapter=require('./KanwilXlsxAdapter.js');
+
+const itapAliases=['ITAP','[TAP','TAP','I TAP','I-TAP','lTAP','1TAP','I T A P','|TAP','ITAP.'];
+itapAliases.forEach(raw=>{
+ const normalized=kanwilCategoryNormalizer.normalizeKanwilProductCategoryV1(raw);
+ assert(normalized.value==='ITAP','OCR category alias '+raw+' must normalize to ITAP');
+});
+assert(kanwilCategoryNormalizer.normalizeKanwilProductCategoryV1('ITASITAP_SPOUSEIND').value==='ITASITAP_SPOUSEIND','unrelated product type is never rewritten by ITAP category normalization');
+assert(kanwilCategoryNormalizer.normalizeKanwilProductCategoryV1('TAPAS').value==='TAPAS','partial substring matches are not rewritten');
+
 const kanwilCsvHeader=['tanggal pembayaran','tanggal mulai verifikasi','tanggal auto terbit','layanan','kategori produk','nomor permohonan','tanggal permohonan','penjamin','nama','jenis kelamin','tanggal lahir','kebangsaan','no passport','jenis produk','tujuan','posisi permohonan','status permohonan'];
 const kanwilCsvSource=kanwilCsvHeader.join(',')+'\n,,,,,APP-1,,,,,,,,,,,\n\n,,,,,APP-2,,,,,,,,,,,';
 const kanwilCsvParsed=kanwilPermitContract.parseKanwilPermitCsvV1(kanwilCsvSource,{delimiter:','});
