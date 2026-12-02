@@ -900,11 +900,10 @@ function getKanwilWorkspaceDataV1(filters){
     let values={};
     try{values=JSON.parse(String(record.current_payload_json||'{}'));}catch(error){return;}
     if(!values||typeof values!=='object'||Array.isArray(values))return;
-    rows.push({...values,record_id:String(record.record_id||''),record_state:'COMMITTED',
+    rows.push({...values,status_permohonan:'TERBIT',record_id:String(record.record_id||''),record_state:'COMMITTED',
       committed_at:String(record.committed_at||''),committed_by:String(record.committed_by||''),
       source_staging_id:String(record.source_staging_id||'')});
   });
-  const analytics=buildKanwilWorkspaceAnalyticsV1_(rows,f);
   const from=kanwilDateKey_(f.fromDate),to=kanwilDateKey_(f.toDate);
   const needle=String(f.search||'').trim().toLocaleLowerCase('id');
   const filtered=rows.filter(row=>{
@@ -918,6 +917,11 @@ function getKanwilWorkspaceDataV1(filters){
     return true;
   }).sort((a,b)=>String(b.tanggal_permohonan||'').localeCompare(String(a.tanggal_permohonan||''))||
     String(b.committed_at||'').localeCompare(String(a.committed_at||'')));
+  const countBy=(key)=>{const counts={};filtered.forEach(row=>{const label=String(row[key]||'').trim()||'Tidak diisi';counts[label]=(counts[label]||0)+1;});return Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b,'id')).map(label=>({label,count:counts[label]}));};
+  const monthlyCounts={};filtered.forEach(row=>{const date=kanwilDateKey_(row.tanggal_permohonan);if(date){const month=date.slice(0,7);monthlyCounts[month]=(monthlyCounts[month]||0)+1;}});
+  const analytics={totalPermohonan:filtered.length,jumlahLayanan:countBy('layanan'),jenisKelamin:countBy('jenis_kelamin'),
+    kebangsaan:countBy('kebangsaan'),kategoriProduk:countBy('kategori_produk'),jenisProduk:countBy('jenis_produk'),
+    bulanan:Object.keys(monthlyCounts).sort().map(month=>({month,count:monthlyCounts[month]}))};
   const limit=Math.min(200,Math.max(1,Number(f.limit)||50));
   const page=Math.max(1,Number(f.page)||1),start=(page-1)*limit;
   return {ok:true,contractVersion:'KANWIL_WORKSPACE_DATA_V1',
