@@ -402,6 +402,7 @@ function loadKanwilQueue(){
    if(row.state==='REVIEW_REQUIRED'&&row.validationErrors&&row.validationErrors.length){
     const b=document.createElement('button');b.type='button';b.textContent='Lengkapi data';b.addEventListener('click',()=>startKanwilRevision(row));actions.append(b);
    }else if(row.state==='REVIEW_REQUIRED'){
+    const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Edit Data';edit.title='Koreksi data permohonan; perubahan akan masuk revisi dan wajib diperiksa ulang';edit.addEventListener('click',()=>startKanwilRevision(row));actions.append(edit);
     [['Setujui','APPROVE'],['Tolak','REJECT']].forEach(([label,decision])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>actKanwil(row.stagingId,decision,b,actions));actions.append(b);});
    }else if(row.state==='REJECTED'||row.state==='VALIDATION_REQUIRED'){
     const b=document.createElement('button');b.type='button';b.textContent='Koreksi / revisi';b.addEventListener('click',()=>startKanwilRevision(row));actions.append(b);
