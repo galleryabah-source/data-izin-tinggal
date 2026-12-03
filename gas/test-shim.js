@@ -2536,7 +2536,7 @@ assert(importFormulaApi.assertImportCellSafeV1_(-1,'numeric_value')===undefined,
 /* Sensitive Kanwil read audit records counts/filter presence, never raw PII or search terms. */
 const kanwilSensitiveReadSource=read('KanwilPersistenceService.gs');
 let kanwilReadAuditEvent=null;
-const kanwilSensitiveReadApi=new Function('appendAudit_',kanwilSensitiveReadSource+'\\nreturn kanwilAuditSensitiveReadV1_;')(
+const kanwilSensitiveReadApi=new Function('appendAudit_',kanwilSensitiveReadSource+'\nreturn kanwilAuditSensitiveReadV1_;')(
   (...args)=>{kanwilReadAuditEvent=args;}
 );
 kanwilSensitiveReadApi('KANWIL_RECORDS',10,30,{periodMode:'MONTH',periodMonth:'2026-11',search:'NAMA RAHASIA 123456789',nama:'NAMA RAHASIA',page:2,limit:10});
