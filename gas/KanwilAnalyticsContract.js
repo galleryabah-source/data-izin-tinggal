@@ -34,6 +34,10 @@ function kanwilSafeDimension_(value){
   const s=String(value==null?'':value).trim();
   return s||'TIDAK DIKETAHUI';
 }
+function kanwilSafeCsvCellV1_(value){
+  if(typeof value!=='string')return value;
+  return /^[\u0000-\u0020]*[=+\-@]/.test(value)?"'"+value:value;
+}
 function kanwilAnalyticsCanonicalItapCategoryV1_(row){
  const raw=String(row&&row.kategori_produk||'').normalize('NFKC').toUpperCase()
   .replace(/[|!]/g,'I').replace(/^[\[({]+(?=TAP\b)/,'I')
@@ -175,5 +179,5 @@ function buildKanwilNationalityItapMatrixV1_(inputRows){
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={
  KANWIL_TV_FORBIDDEN_FIELDS_V1,KANWIL_TV_ALLOWED_DIMENSIONS_V1,
- buildKanwilAggregateV1_,projectKanwilTvAggregateV1_,kanwilCommittedRowsV1_,buildKanwilWorkspaceAnalyticsV1_,kanwilDateKey_,kanwilCanonicalNationalityLabelV1_,kanwilDistributionV1_,kanwilCrossTabV1_,buildKanwilNationalityItapMatrixV1_
+ buildKanwilAggregateV1_,projectKanwilTvAggregateV1_,kanwilCommittedRowsV1_,buildKanwilWorkspaceAnalyticsV1_,kanwilSafeCsvCellV1_,kanwilDateKey_,kanwilCanonicalNationalityLabelV1_,kanwilDistributionV1_,kanwilCrossTabV1_,buildKanwilNationalityItapMatrixV1_
 };
