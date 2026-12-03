@@ -2206,6 +2206,8 @@ assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_SPOUSEIDN').count===2
 assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAPSY CHILD').count===2,'Kanwil product type normalizes child separator');
 assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_EMPLOYMENT').count===2,'Kanwil product type removes trailing OCR tildes from employment');
 assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_RETIREMENT').count===2,'Kanwil product type removes trailing OCR tildes from retirement');
+assert(kanwilPersistenceSource.includes("key==='jenis_produk'?kanwilCanonicalProductTypeLabelV1_(row[key])"),'Kanwil workspace distribution uses canonical product type labels');
+assert(kanwilPersistenceSource.includes("key==='jenis_produk'?kanwilCanonicalProductTypeLabelV1_(f[key])"),'Kanwil workspace product type filters compare canonical labels');
 const kanwilAggregate=kanwilAnalytics.buildKanwilAggregateV1_(kanwilSampleRows);
 assert(kanwilAggregate.totalPermohonan===3,'Kanwil aggregate counts application records');
 assert(kanwilAggregate.jumlahLayanan.find(x=>x.label==='CONVERSION').count===2,'Kanwil aggregate groups service counts');
