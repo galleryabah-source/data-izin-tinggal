@@ -2416,7 +2416,7 @@ assert(kanwilPageSource.includes('berhasil masuk KANWIL_RECORDS')&&kanwilPageSou
 
 /* P0 GIS coordinate validation: blank/null and out-of-range values never coerce to 0,0. */
 const officeCoordinateSource=read('OfficeReferenceService.gs');
-const officeCoordinateApi=new Function(officeCoordinateSource+'\\nreturn {parseOfficeCoordinate_};')();
+const officeCoordinateApi=new Function(officeCoordinateSource+'\nreturn {parseOfficeCoordinate_};')();
 assert(officeCoordinateApi.parseOfficeCoordinate_(null,-90,90)===null,'Null latitude remains null');
 assert(officeCoordinateApi.parseOfficeCoordinate_('',-180,180)===null,'Blank longitude remains null');
 assert(officeCoordinateApi.parseOfficeCoordinate_('not-a-coordinate',-90,90)===null,'Malformed coordinate remains null');
@@ -2425,7 +2425,7 @@ assert(officeCoordinateApi.parseOfficeCoordinate_(181,-180,180)===null,'Out-of-r
 assert(officeCoordinateApi.parseOfficeCoordinate_(-6.9,-90,90)===-6.9,'Valid latitude is preserved');
 assert(officeCoordinateApi.parseOfficeCoordinate_(0,-180,180)===0,'Equator/prime-meridian zero remains a valid numeric coordinate');
 const publicTvCoordinateSource=read('PublicTvService.gs');
-const publicTvCoordinateApi=new Function(publicTvCoordinateSource+'\\nreturn {sanitizePublicTvMap_};')();
+const publicTvCoordinateApi=new Function(publicTvCoordinateSource+'\nreturn {sanitizePublicTvMap_};')();
 const publicMapCoordinates=publicTvCoordinateApi.sanitizePublicTvMap_({markers:[
   {kantor_imigrasi:'NULL',latitude:null,longitude:'',total:0,metricValue:0,rows:0},
   {kantor_imigrasi:'INVALID',latitude:91,longitude:181,total:0,metricValue:0,rows:0},
@@ -2452,7 +2452,7 @@ function snapshotFinalizeFixture(options){
       state[row-1][column-1]=value;
     }})
   };
-  const api=new Function('appendAudit_','DriveApp','SpreadsheetApp',backupFinalizerSource+'\\nreturn finalizeSnapshotCreationV1_;')(
+  const api=new Function('appendAudit_','DriveApp','SpreadsheetApp',backupFinalizerSource+'\nreturn finalizeSnapshotCreationV1_;')(
     (action,dataset,snapshot,count,status,details)=>{
       auditEvents.push({action,status,details,manifestStatus:state[1][1]});
       if(options&&options.failAudit&&action==='BACKUP_SNAPSHOT_CREATE')throw new Error('AUDIT_WRITE_FAILED');
