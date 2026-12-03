@@ -2532,3 +2532,17 @@ const importFormulaApi=new Function(importFormulaSource+'\nreturn {assertImportC
 });
 assert(importFormulaApi.assertImportCellSafeV1_('KANTOR IMIGRASI KELAS I TPI BANDUNG','kantor_imigrasi')===undefined,'Ordinary imported text remains unchanged');
 assert(importFormulaApi.assertImportCellSafeV1_(-1,'numeric_value')===undefined,'Numeric values are not mistaken for formula text');
+
+/* Sensitive Kanwil read audit records counts/filter presence, never raw PII or search terms. */
+const kanwilSensitiveReadSource=read('KanwilPersistenceService.gs');
+let kanwilReadAuditEvent=null;
+const kanwilSensitiveReadApi=new Function('appendAudit_',kanwilSensitiveReadSource+'\nreturn kanwilAuditSensitiveReadV1_;')(
+  (...args)=>{kanwilReadAuditEvent=args;}
+);
+kanwilSensitiveReadApi('KANWIL_RECORDS',10,30,{periodMode:'MONTH',periodMonth:'2026-11',search:'NAMA RAHASIA 123456789',nama:'NAMA RAHASIA',page:2,limit:10});
+assert(kanwilReadAuditEvent&&kanwilReadAuditEvent[0]==='KANWIL_SENSITIVE_READ'&&kanwilReadAuditEvent[1]==='KANWIL_RECORDS','Kanwil sensitive read emits a central audit event');
+assert(kanwilReadAuditEvent[3]===10&&kanwilReadAuditEvent[4]==='SUCCESS','Kanwil sensitive read audit records returned-row count and success');
+const kanwilReadAuditDetails=JSON.parse(kanwilReadAuditEvent[5]);
+assert(kanwilReadAuditDetails.returnedRows===10&&kanwilReadAuditDetails.totalRows===30&&kanwilReadAuditDetails.searchApplied===true,'Kanwil read audit records aggregate counts and search presence');
+assert(!kanwilReadAuditEvent[5].includes('NAMA RAHASIA')&&!kanwilReadAuditEvent[5].includes('123456789'),'Kanwil read audit never stores raw names, passport values, or search terms');
+assert(kanwilSensitiveReadSource.includes("kanwilAuditSensitiveReadV1_('KANWIL_STAGING',rows.length,rows.length,f)")&&kanwilSensitiveReadSource.includes("kanwilAuditSensitiveReadV1_('KANWIL_RECORDS',pageRows.length,filtered.length,f)"),'Both Kanwil staging and committed-record read endpoints audit PII access');
