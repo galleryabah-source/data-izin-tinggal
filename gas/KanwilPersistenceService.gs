@@ -445,6 +445,22 @@ function kanwilLoosePayloadV1_(input){
   return out;
 }
 
+function kanwilAuditSensitiveReadV1_(source,returnedRows,totalRows,filters){
+  const f=filters&&typeof filters==='object'?filters:{};
+  const filterKeys=['state','limit','page','periodMode','periodMonth','periodYear','fromDate','toDate','layanan',
+    'kategori_produk','jenis_produk','kebangsaan','tujuan','posisi_permohonan','status_permohonan','search']
+    .filter(key=>f[key]!==undefined&&f[key]!==null&&String(f[key]).trim()!=='');
+  const details={
+    source:String(source||'KANWIL'),
+    returnedRows:Math.max(0,Number(returnedRows)||0),
+    totalRows:Math.max(0,Number(totalRows)||0),
+    filterKeys,
+    searchApplied:Boolean(String(f.search||'').trim()),
+    periodMode:String(f.periodMode||'').trim().toUpperCase()||null
+  };
+  // Never persist search terms, names, passport numbers, or raw filter values in the audit record.
+  appendAudit_('KANWIL_SENSITIVE_READ',details.source,'',details.returnedRows,'SUCCESS',JSON.stringify(details));
+}
 function listKanwilApplications(filters){
   requireBackOfficeAccess_();const ss=kanwilRequireReady_(),sheets=kanwilSheets_(ss),f=filters||{};
   const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
@@ -454,7 +470,7 @@ function listKanwilApplications(filters){
     .map(batch=>String(batch.batch_id||'')));
   const h=kanwilHeader_(sheets.staging),allValues=sheets.staging.getDataRange().getValues();
   const values=allValues.length?[allValues[0],...allValues.slice(1).filter(row=>scopedBatchIds.has(String(row[h.batch_id]||'')))]:[];
-  if(values.length<2)return {ok:true,rows:[]};
+  if(values.length<2){kanwilAuditSensitiveReadV1_('KANWIL_STAGING',0,0,f);return {ok:true,rows:[]};}
   const files=kanwilRowsAsObjectsV1_(sheets.files).filter(file=>scopedBatchIds.has(String(file.batch_id||'')));
   const fileById=new Map(files.map(file=>[String(file.file_id||''),file]));
   const status=String(f.state||'').trim().toUpperCase(),limit=Math.min(200,Math.max(1,Number(f.limit)||100));
@@ -495,6 +511,7 @@ function listKanwilApplications(filters){
         sourceFileSha256:String(file.server_verified_sha256||file.source_file_sha256||''),
         createdBy:String(r[h.created_by]),createdAt:String(r[h.created_at])};
     });
+  kanwilAuditSensitiveReadV1_('KANWIL_STAGING',rows.length,rows.length,f);
   return {ok:true,rows};
 }
 function kanwilRowsAsObjectsV1_(sheet){
@@ -1075,9 +1092,11 @@ function getKanwilWorkspaceDataV1(filters){
     bulanan:Object.keys(monthlyCounts).sort().map(month=>({month,count:monthlyCounts[month]}))};
   const limit=Math.min(200,Math.max(1,Number(f.limit)||50));
   const page=Math.max(1,Number(f.page)||1),start=(page-1)*limit;
+  const pageRows=filtered.slice(start,start+limit);
+  kanwilAuditSensitiveReadV1_('KANWIL_RECORDS',pageRows.length,filtered.length,f);
   return {ok:true,contractVersion:'KANWIL_WORKSPACE_DATA_V1',
     totalRows:filtered.length,page,limit,totalPages:Math.max(1,Math.ceil(filtered.length/limit)),
-    rows:filtered.slice(start,start+limit),analytics,
+    rows:pageRows,analytics,
     period:{mode:periodMode,fromDate:from||null,toDate:to||null,dateBasis:'tanggal_permohonan'},
     source:'KANWIL_RECORDS',recordState:'COMMITTED',canonicalWrites:false};
 }
