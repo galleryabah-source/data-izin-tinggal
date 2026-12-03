@@ -592,7 +592,8 @@ function kanwilNationalityExportHtml(){
  html+='<table class="report-table"><colgroup><col class="col-no"><col class="col-country">'+categories.map(()=>'<col class="col-count">').join('')+'<col class="col-total"></colgroup><thead><tr>'+headers.map(x=>'<th>'+kanwilEscapeHtml(x)+'</th>').join('')+'</tr></thead><tbody>';
  rows.forEach((row,i)=>{html+='<tr><td class="number">'+(i+1)+'</td><td class="country">'+kanwilEscapeHtml(row.kebangsaan)+'</td>';categories.forEach(x=>{html+='<td class="number">'+Number(row.kategori&&row.kategori[x]||0).toLocaleString('id-ID')+'</td>';});html+='<td class="number strong">'+Number(row.jumlah||0).toLocaleString('id-ID')+'</td></tr>';});
  html+='</tbody><tfoot><tr><th colspan="2">TOTAL</th>'+categories.map(x=>'<th class="number">'+Number(total.kategori&&total.kategori[x]||0).toLocaleString('id-ID')+'</th>').join('')+'<th class="number">'+Number(total.jumlah||0).toLocaleString('id-ID')+'</th></tr></tfoot></table>';
- if(quality)html+='<p class="quality-note">'+kanwilEscapeHtml(quality)+'</p>';html+='<p class="report-footnote">Dicetak dari INTAL WEB APP · '+new Date().toLocaleString('id-ID')+'</p>';return html;
+ // Print/PDF output intentionally excludes the on-screen quality note and generated-attribution footer.
+ return html;
 }
 function kanwilNationalityCsv(){
  const {categories,rows,total,period}=kanwilNationalityExportData(),cells=[['STATISTIK PERMOHONAN ITAP BERDASARKAN KEBANGSAAN'],['Periode',period],['Basis tanggal','Tanggal Permohonan'],[],['No','Kebangsaan',...categories,'Jumlah']];
