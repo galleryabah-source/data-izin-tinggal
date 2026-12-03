@@ -123,6 +123,13 @@ for(const [name,policy] of Object.entries(manifest)){
     assert(!/\b(?:commitImport|appendAudit_|adminCreateUser|saveRunningText|deleteRunningText|closePeriod|reopenPeriod)\s*\(/.test(executableCode),'Public RPC does not reach known mutation services: '+name);
   }
   if(policy.access==='self_scope')assert(/\bgetCurrentUser_\s*\(/.test(executableCode),'Self-scope RPC resolves current principal: '+name);
+  if(policy.access==='workspace_uat'){
+    const root=funcs.get(name).body;
+    assert(root.indexOf('resolveWorkspaceUatPrincipal_')>=0&&root.indexOf('resolveWorkspaceUatPrincipal_')<root.indexOf('getWorkspaceUatSpreadsheet_'),'Workspace UAT identity/domain guard precedes UAT spreadsheet access');
+    assert(!/\b(?:getDb_|getCurrentUser_|requirePermission_|commitImport|appendAudit_|saveDailyDraft|submitDailyInput|commitKanwilApplication)\s*\(/.test(executableCode),'Workspace UAT RPC cannot reach canonical identity, storage, or mutation services');
+    const writePattern=/\.(?:appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/;
+    assert(!writePattern.test(executableCode),'Workspace UAT RPC call graph is read-only');
+  }
 }
 /* Guard dominance at the RPC boundary: auth must precede direct storage/service effects. */
 const directEffectPattern = /\b(?:getDb_|SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|appendAudit_|commitImport|ensureRunningTextSheet_|ensureDailyPermissionMigration_)\s*\(|\.(?:getDataRange|getRange|getSheetByName|getLastRow|getLastColumn|appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/g;
