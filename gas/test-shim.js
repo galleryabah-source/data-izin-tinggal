@@ -2325,8 +2325,8 @@ assert(kanwilNationalityNormalizer(' Türkiye ')==='TURKI'&&kanwilNationalityNor
 assert(kanwilNationalityNormalizer('TURKMENISTAN')==='TURKMENISTAN','Kanwil nationality normalization does not fuzzy-merge Turkmenistan into Turki');
 const kanwilNationalityAggregate=kanwilAnalytics.buildKanwilAggregateV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'},{kebangsaan:'Türkiye'},{kebangsaan:'TURKMENISTAN'}]);
 assert(kanwilNationalityAggregate.kebangsaan.length===2&&kanwilNationalityAggregate.kebangsaan.find(x=>x.label==='TURKI').count===3,'Kanwil aggregate merges OCR aliases and preserves other nationalities');
-const kanwilNationalityMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'}]);
-assert(kanwilNationalityMatrix.rows.length===1&&kanwilNationalityMatrix.rows[0].kebangsaan==='TURKI'&&kanwilNationalityMatrix.rows[0].jumlah===2,'Kanwil nationality matrix groups TURK and TURKI as one country');
+const kanwilNationalityAliasMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'}]);
+assert(kanwilNationalityAliasMatrix.rows.length===1&&kanwilNationalityAliasMatrix.rows[0].kebangsaan==='TURKI'&&kanwilNationalityAliasMatrix.rows[0].jumlah===2,'Kanwil nationality matrix groups TURK and TURKI as one country');
 const kanwilNationalityWorkspace=kanwilAnalytics.buildKanwilWorkspaceAnalyticsV1_([{record_state:'APPROVED',kebangsaan:'TURK'},{record_state:'COMMITTED',kebangsaan:'TURKI'}],{kebangsaan:'TURKI'});
 assert(kanwilNationalityWorkspace.approvedRecordCount===2,'Kanwil nationality filter includes OCR aliases');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(row[key])"),'Kanwil workspace distribution canonicalizes service labels before counting finalized records');
