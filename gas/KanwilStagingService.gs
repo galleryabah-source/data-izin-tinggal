@@ -107,10 +107,9 @@ function provisionKanwilStagingSchema_(stagingSpreadsheetId){
  * Protected by the same back-office guard as the internal provisioning helper.
  */
 /**
- * One-time owner activation for the explicitly supplied Kanwil storage targets.
- * Run from the Apps Script editor as an authorized back-office administrator.
- * It provisions the isolated spreadsheet, proves Drive write access with a
- * temporary file that is immediately trashed, and enables the feature flag last.
+ * Read-only owner preflight for the configured Kanwil storage targets.
+ * Confirms schema and Drive write access using a temporary file that is immediately
+ * trashed. It never changes Script Properties or enables the feature flag.
  */
 function verifyKanwilStorageTargetsV1(){
   requireBackOfficeAccess_();

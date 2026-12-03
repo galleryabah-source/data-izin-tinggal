@@ -19,6 +19,17 @@ function kanwilCanonicalServiceLabelV1_(value){
  if(/(^| )EXTEND( |$)/.test(token))return 'EXTEND';
  return token||'TIDAK DIKETAHUI';
 }
+function kanwilCanonicalNationalityLabelV1_(value){
+ const raw=String(value==null?'':value).normalize('NFKC').trim().replace(/[’']/g,'').replace(/[._-]+/g,' ').replace(/\\s+/g,' ').toLocaleUpperCase('id');
+ if(!raw)return 'TIDAK DIKETAHUI';
+ if(['TURK','TURKI','TURKEY','TÜRKIYE','TURKIYE','REPUBLIC OF TURKIYE','REPUBLIC OF TURKEY'].includes(raw))return 'TURKI';
+ return raw;
+}
+function kanwilCanonicalDimensionV1_(key,value){
+ if(key==='kebangsaan')return kanwilCanonicalNationalityLabelV1_(value);
+ if(key==='layanan')return kanwilCanonicalServiceLabelV1_(value);
+ return value;
+}
 function kanwilSafeDimension_(value){
   const s=String(value==null?'':value).trim();
   return s||'TIDAK DIKETAHUI';
@@ -44,7 +55,7 @@ function kanwilGroupCountV1_(rows,key){
   const counts=new Map();
   (Array.isArray(rows)?rows:[]).forEach(row=>{
     let raw=row&&row[key];
-    if(key==='layanan')raw=kanwilCanonicalServiceLabelV1_(raw);
+    raw=kanwilCanonicalDimensionV1_(key,raw);
     if(key==='kategori_produk'){
       const normalized=kanwilAnalyticsCanonicalItapCategoryV1_(row);
       if(!normalized)return;
@@ -94,7 +105,7 @@ function kanwilDistributionV1_(rows,key){
 }
 function kanwilCrossTabV1_(rows,rowKey,columnKey){
  const cells=new Map();
- (Array.isArray(rows)?rows:[]).forEach(r=>{const a=kanwilSafeDimension_(r&&r[rowKey]),b=kanwilSafeDimension_(r&&r[columnKey]),k=JSON.stringify([a,b]);cells.set(k,(cells.get(k)||0)+1);});
+ (Array.isArray(rows)?rows:[]).forEach(r=>{const a=kanwilSafeDimension_(kanwilCanonicalDimensionV1_(rowKey,r&&r[rowKey])),b=kanwilSafeDimension_(kanwilCanonicalDimensionV1_(columnKey,r&&r[columnKey])),k=JSON.stringify([a,b]);cells.set(k,(cells.get(k)||0)+1);});
  return Array.from(cells.entries()).map(([k,count])=>{const p=JSON.parse(k);return {row:p[0],column:p[1],count};}).sort((a,b)=>a.row.localeCompare(b.row,'id')||a.column.localeCompare(b.column,'id'));
 }
 function kanwilDateKey_(value){
@@ -119,7 +130,7 @@ function buildKanwilWorkspaceAnalyticsV1_(records,filters){
     if(from&&(!d||d<from))return false;
     if(to&&(!d||d>to))return false;
     return ['layanan','kategori_produk','jenis_produk','kebangsaan','tujuan','posisi_permohonan','status_permohonan']
-      .every(k=>!f[k]||String(r[k]||'')===String(f[k]));
+      .every(k=>!f[k]||kanwilCanonicalDimensionV1_(k,r[k])===kanwilCanonicalDimensionV1_(k,f[k]));
   });
   const base=buildKanwilAggregateV1_(rows);
   const daily=new Map();
@@ -150,8 +161,7 @@ function buildKanwilNationalityItapMatrixV1_(inputRows){
  const categories=['Alih status dari ITAS ke ITAP','Perpanjangan ITAP','ITAP eks ABG','ITAP eks WNI yang kehilangan kewarganegaraan'];
  const countries=new Map();let unclassifiedCount=0;
  (Array.isArray(inputRows)?inputRows:[]).forEach(row=>{
-  const rawCountry=String(row&&row.kebangsaan||'').normalize('NFKC').trim().replace(/\\s+/g,' ');
-  const country=rawCountry?rawCountry.toLocaleUpperCase('id'):'TIDAK DIISI';
+  const country=kanwilCanonicalNationalityLabelV1_(row&&row.kebangsaan);
   if(!countries.has(country))countries.set(country,{kebangsaan:country,kategori:Object.fromEntries(categories.map(label=>[label,0])),jumlah:0});
   const target=countries.get(country);target.jumlah++;
   const category=kanwilAnalyticsCanonicalItapCategoryV1_(row);

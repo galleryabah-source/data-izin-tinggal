@@ -1958,7 +1958,24 @@ assert(kanwilServiceSource.includes("reviewOnlyScreenshot:true"),'Kanwil screens
 assert(kanwilServiceSource.includes('source_data_row_count')&&kanwilServiceSource.includes('source_row_manifest_sha256')&&kanwilServiceSource.includes('source_evidence_status'),'Kanwil file schema stores source-row evidence and provenance status');
 assert(kanwilServiceSource.includes("'review_state','state','revision'"),'Kanwil staging schema persists the lifecycle state used by queue and review RPCs');
 const kanwilPersistenceSource=read('KanwilPersistenceService.gs');
-assert(kanwilPersistenceSource.includes("getProperty('KANWIL_OWNER_EMAILS')")&&kanwilPersistenceSource.includes("const codeOwners=['galleryabah@gmail.com']")&&kanwilPersistenceSource.includes('function kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER override requires the explicitly authorized owner identity or a configured Script Properties allowlist');
+assert(kanwilPersistenceSource.includes("getProperty('KANWIL_OWNER_EMAILS')")&&!kanwilPersistenceSource.includes('codeOwners')&&kanwilPersistenceSource.includes('function kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER override uses only the Script Properties allowlist; no privileged identity is embedded in source');
+const kanwilOwnerResolver=new Function('PropertiesService',kanwilPersistenceSource+'\nreturn kanwilIsExplicitOwnerV1_;')({
+ getScriptProperties:()=>({getProperty:()=> 'Owner@Example.gov.id; second.owner@example.gov.id'})
+});
+assert(kanwilOwnerResolver({email:'owner@example.gov.id'})&&kanwilOwnerResolver({email:'SECOND.OWNER@example.gov.id'}),'Kanwil owner allowlist normalizes configured addresses case-insensitively');
+assert(!kanwilOwnerResolver({email:'unlisted@example.gov.id'})&&!kanwilOwnerResolver({email:''}),'Kanwil owner-only actions fail closed for unlisted or empty identities');
+const kanwilSourceFileValidator=new Function(kanwilPersistenceSource+'\nreturn kanwilValidateSourceFileEnvelopeV1_;')();
+assert(kanwilSourceFileValidator('CSV','report.csv','text/csv',[65,44,66]).extension==='csv','Kanwil CSV intake accepts matching channel, extension, and MIME');
+assert(kanwilSourceFileValidator('EXCEL','report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',[0x50,0x4b,0x03,0x04]).extension==='xlsx','Kanwil XLSX intake checks the ZIP signature');
+assert(kanwilSourceFileValidator('SCREENSHOT','capture.png','image/png',[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]).extension==='png','Kanwil screenshot intake checks the PNG signature');
+let kanwilMimeMismatch=false;try{kanwilSourceFileValidator('SCREENSHOT','capture.png','image/jpeg',[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);}catch(e){kanwilMimeMismatch=/KANWIL_SOURCE_FILE_MIME_EXTENSION_MISMATCH/.test(e.message);}
+assert(kanwilMimeMismatch,'Kanwil server rejects MIME and extension mismatches');
+let kanwilSignatureMismatch=false;try{kanwilSourceFileValidator('EXCEL','report.xlsx','application/octet-stream',[0,1,2,3]);}catch(e){kanwilSignatureMismatch=/KANWIL_XLSX_SIGNATURE_INVALID/.test(e.message);}
+assert(kanwilSignatureMismatch,'Kanwil server rejects file signatures that do not match the declared extension');
+const kanwilCsvParity=new Function(kanwilPersistenceSource+'\nreturn kanwilAssertCsvRowsMatchV1_;')();
+assert(kanwilCsvParity([{sourceRowNumber:2,normalizedValues:{nomor_permohonan:'APP-1'}}],[{sourceRowNumber:2,normalizedValues:{nomor_permohonan:'APP-1'}}])===true,'Kanwil CSV server parser and browser parser must agree on normalized row content');
+let kanwilCsvParityMismatch=false;try{kanwilCsvParity([{sourceRowNumber:2,normalizedValues:{nomor_permohonan:'APP-1'}}],[{sourceRowNumber:2,normalizedValues:{nomor_permohonan:'APP-2'}}]);}catch(e){kanwilCsvParityMismatch=/KANWIL_BROWSER_SERVER_ROW_CONTENT_MISMATCH/.test(e.message);}
+assert(kanwilCsvParityMismatch,'Kanwil CSV intake blocks server/browser row-content drift');
 assert(kanwilPersistenceSource.includes("eventHeader.event_type]||'')==='OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSource.includes('const ownerOverrideCommit=kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER self-approval evidence is explicitly required for commit guard exception');
 assert(kanwilPersistenceSource.includes('const ownerOverride=isOwner;')&&kanwilPersistenceSource.includes("if(!isOwner&&revisionActor===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER')")&&kanwilPersistenceSource.includes("if(!isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_ORIGINAL_SUBMITTER')"),'Explicit owner may approve own or others committed-record revisions; separation of duties remains enforced for non-owner reviewers');
 assert(kanwilPersistenceSource.includes("'OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSource.includes("'OWNER_OVERRIDE_COMMIT'")&&kanwilPersistenceSource.includes("'[OWNER_OVERRIDE] '+why"),'Kanwil OWNER self-approval writes dedicated approval/commit events and reason marker to audit');
@@ -2076,6 +2093,10 @@ assert(kanwilStagingServiceSource.includes("actual.length===15")&&kanwilStagingS
 assert(kanwilDriveUploadSource.includes("getProperty('KANWIL_DRIVE_FOLDER_ID')")&&kanwilDriveUploadSource.includes('driveReady'),'Kanwil entry readiness requires an accessible configured Drive archive folder');
 assert(kanwilDriveUploadSource.includes('DriveApp.getFolderById(folderId)')&&kanwilDriveUploadSource.includes('folder.createFile(blob)'),'Kanwil import persists original files to the configured Drive folder');
 assert(kanwilDriveUploadSource.includes('KANWIL_SOURCE_FILE_HASH_MISMATCH')&&kanwilDriveUploadSource.includes('Utilities.base64Decode(base64)'),'Kanwil upload verifies uploaded bytes against the client SHA-256 before Drive storage');
+assert(kanwilDriveUploadSource.includes('kanwilValidateSourceFileEnvelopeV1_(channel,fileName,mime,bytes)'),'Kanwil upload validates channel, extension, MIME type, and file signature on the server');
+assert(kanwilDriveUploadSource.includes('kanwilVerifyCsvBlobV1_')&&kanwilDriveUploadSource.includes('kanwilAssertCsvRowsMatchV1_'),'CSV intake uses the server parser and blocks browser/server row-content mismatch');
+assert(kanwilDriveUploadSource.includes('SERVER_VERIFIED_CSV')&&kanwilDriveUploadSource.includes('CLIENT_ATTESTED'),'Kanwil evidence distinguishes server-verified CSV from client-attested spreadsheet imports');
+assert(kanwilDriveUploadSource.includes('driveFile.getBlob().getBytes()')&&kanwilDriveUploadSource.includes('KANWIL_DRIVE_ARCHIVE_READBACK_MISMATCH'),'Kanwil verifies archived Drive bytes by recomputing SHA-256 after storage');
 assert(kanwilDriveUploadSource.includes('driveFile.setTrashed(true)'),'Kanwil import compensates by trashing the uploaded Drive file if staging persistence fails');
 assert(kanwilDriveUploadSource.includes('KANWIL_DRIVE_FOLDER_ID'),'Kanwil Drive destination is read from a dedicated Script Property');
 assert(kanwilEntryHtml.includes('base64Data')&&kanwilEntryHtml.includes('Mengunggah file asli ke Google Drive'),'Kanwil UI uploads original file bytes to the server');
@@ -2089,6 +2110,9 @@ assert(kanwilStagingServiceSource.includes('probe.setTrashed(true)')&&kanwilStag
 assert(kanwilRpcManifestSource.includes("provisionKanwilStagingFromConfiguredId:{access:'protected',permission:'admin.config'}"),'Owner provisioning RPC is explicitly classified as admin.config protected');
 assert(kanwilRpcManifestSource.includes("verifyKanwilStorageTargetsV1:{access:'protected',permission:'admin.config'}"),'Kanwil storage preflight RPC is explicitly classified as admin.config protected');
 
+assert(kanwilPersistenceSource.includes('scopeConfigured')&&kanwilPersistenceSource.includes('const enabled=kanwilEntryEnabled_()&&readiness.ready&&driveReady&&scopeConfigured'),'Kanwil status cannot report enabled when the stable scope is missing');
+assert(kanwilPersistenceSource.includes('KANWIL_RECORD_SCOPE_MISMATCH')&&kanwilPersistenceSource.includes('kanwil_scope_id'),'Final Kanwil analytics fail closed if finalized records cross the configured scope');
+assert(kanwilPersistenceSource.includes('scopedBatchIds')&&kanwilPersistenceSource.includes('KANWIL_SCOPE_ID_NOT_CONFIGURED'),'Kanwil staging queue exposes only batches belonging to the configured scope');
 const kanwilBatchScopeResolver=new Function(kanwilPersistenceSource+'\nreturn kanwilResolveBatchScopeV1_;')();
 const kanwilBatchHeader={batch_id:0,kanwil_scope_id:1};
 assert(kanwilBatchScopeResolver([['batch_id','kanwil_scope_id'],['BATCH-1','KANWIL-JABAR']],kanwilBatchHeader,'BATCH-1','KANWIL-JABAR')==='KANWIL-JABAR','Kanwil finalization resolves scope from the persisted intake batch');
@@ -2269,6 +2293,13 @@ assert(kanwilServerParserMismatch,'Kanwil server verifier rejects browser/server
 let kanwilServerMalformedRejected=false;
 try{kanwilServerVerify({getBytes:()=>[1],getDataAsString:()=>kanwilCsvSource+'\n"unterminated'},null,null);}catch(e){kanwilServerMalformedRejected=/KANWIL_SERVER_CSV_PARSE_FAILED/.test(e.message);}
 assert(kanwilServerMalformedRejected,'Kanwil server verifier fails closed on malformed CSV source bytes');
+const kanwilSemicolonCsvSource=kanwilCsvHeader.map((field,index)=>index===5?'APP-SEMICOLON':'').join(';');
+const kanwilSemicolonParsed=kanwilPermitContract.parseKanwilPermitCsvV1(kanwilCsvHeader.join(';')+'\n'+kanwilSemicolonCsvSource,{delimiter:';'});
+const kanwilSemicolonText=kanwilCsvHeader.join(';')+'\n'+kanwilSemicolonCsvSource;
+const kanwilSemicolonBlob={getBytes:()=>Array.from(Buffer.from(kanwilSemicolonText,'utf8')).map(x=>x>127?x-256:x),getDataAsString:encoding=>{assert(encoding==='UTF-8','Semicolon CSV verifier decodes UTF-8');return kanwilSemicolonText;}};
+const kanwilSemicolonSha=kanwilCrypto.createHash('sha256').update(Buffer.from(kanwilSemicolonText,'utf8')).digest('hex');
+const kanwilSemicolonVerified=kanwilServerVerify(kanwilSemicolonBlob,kanwilSemicolonParsed.sourceEvidence,kanwilSemicolonSha);
+assert(kanwilSemicolonVerified.ok&&kanwilSemicolonVerified.delimiter===';','Kanwil server CSV verifier detects the same semicolon delimiter as the browser parser');
 
 // Kanwil OCR multiline header regression contract.
 const kanwilOcrRegression=require('../tests/KanwilOcrRegression.test.js');
@@ -2288,11 +2319,23 @@ assert(kanwilEntryHtml.includes('hasPaymentDateAnchor'),'Kanwil review UI displa
 
 const kanwilAnalyticsApi=kanwilPersistence.includes('function getKanwilWorkspaceDataV1(filters)')&&kanwilPersistence.includes("source:'KANWIL_RECORDS'")&&kanwilPersistence.includes("record_state:'COMMITTED'");
 assert(kanwilAnalyticsApi,'Kanwil workspace API reads finalized records and labels source/status');
+const kanwilNationalityNormalizer=new Function(kanwilPersistence+'\nreturn kanwilCanonicalNationalityLabelV1_;')();
+assert(kanwilNationalityNormalizer('TURK')==='TURKI'&&kanwilNationalityNormalizer('Turki')==='TURKI','Kanwil OCR alias TURK merges with canonical TURKI');
+assert(kanwilNationalityNormalizer(' Türkiye ')==='TURKI'&&kanwilNationalityNormalizer('TURKEY')==='TURKI','Kanwil common Turkish country-name variants merge into TURKI');
+assert(kanwilNationalityNormalizer('TURKMENISTAN')==='TURKMENISTAN','Kanwil nationality normalization does not fuzzy-merge Turkmenistan into Turki');
+const kanwilNationalityAggregate=kanwilAnalytics.buildKanwilAggregateV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'},{kebangsaan:'Türkiye'},{kebangsaan:'TURKMENISTAN'}]);
+assert(kanwilNationalityAggregate.kebangsaan.length===2&&kanwilNationalityAggregate.kebangsaan.find(x=>x.label==='TURKI').count===3,'Kanwil aggregate merges OCR aliases and preserves other nationalities');
+const kanwilNationalityAliasMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'}]);
+assert(kanwilNationalityAliasMatrix.rows.length===1&&kanwilNationalityAliasMatrix.rows[0].kebangsaan==='TURKI'&&kanwilNationalityAliasMatrix.rows[0].jumlah===2,'Kanwil nationality matrix groups TURK and TURKI as one country');
+const kanwilNationalityWorkspace=kanwilAnalytics.buildKanwilWorkspaceAnalyticsV1_([{record_state:'APPROVED',kebangsaan:'TURK'},{record_state:'COMMITTED',kebangsaan:'TURKI'}],{kebangsaan:'TURKI'});
+assert(kanwilNationalityWorkspace.approvedRecordCount===2,'Kanwil nationality filter includes OCR aliases');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(row[key])"),'Kanwil workspace distribution canonicalizes service labels before counting finalized records');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(f[key])"),'Kanwil workspace service filters use the same canonical service-label contract');
 const kanwilManifest=read('RpcManifest.js');
 assert(kanwilManifest.includes("getKanwilWorkspaceDataV1:{access:'protected',permission:'backoffice.access'}"),'Kanwil workspace analytics RPC is explicitly protected in manifest');
 assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis')&&kanwilEntryHtml.includes('<th>Aksi</th>'),'Kanwil workspace UI renders finalized records, KPI summary, and per-record actions');
+assert(kanwilEntryHtml.includes('function syncKanwilPeriodControls()')&&kanwilEntryHtml.includes("kpeYearWrap:mode==='YEAR'")&&kanwilEntryHtml.includes("kpeFromWrap:mode==='CUSTOM'")&&kanwilEntryHtml.includes('syncKanwilPeriodControls();'),'Kanwil period selector synchronizes year, month, and custom date controls on change and initial render');
+assert(kanwilEntryHtml.includes('.kpe [hidden]{display:none!important}'),'Kanwil period controls honor the hidden attribute despite host page CSS');
 assert(kanwilPersistence.includes('record_revision:Number(record.current_revision||0)'),'Kanwil workspace exposes the current revision number for optimistic record correction');
 assert(kanwilPersistence.includes('if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow])'),'Approved Kanwil correction updates the existing finalized record instead of creating a duplicate');
 assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
