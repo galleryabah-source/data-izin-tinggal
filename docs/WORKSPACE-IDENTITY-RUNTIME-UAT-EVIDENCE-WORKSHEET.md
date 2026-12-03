@@ -29,7 +29,7 @@ For each case, record the test account class/role only. Do not write personal em
 | WI-02 | Uppercase or padded email | Normalized lowercase identity | | No mutation | NOT RUN | |
 | WI-03 | Non-allowlisted domain | UNAUTHENTICATED | | No mutation | NOT RUN | |
 | WI-04 | Active-user email blank/unavailable | UNAUTHENTICATED | | No mutation | NOT RUN | |
-| WI-05 | Missing/empty allowed-domain policy | WORKSPACE_DOMAIN_POLICY_MISSING | | No mutation | NOT RUN | |
+| WI-05 | Missing/empty UAT allowed-domain policy | WORKSPACE_UAT_DOMAIN_POLICY_MISSING | | No mutation | NOT RUN | |
 | WI-06 | Malformed email | UNAUTHENTICATED | | No mutation | NOT RUN | |
 | WI-07 | Duplicate USERS mappings, including inactive duplicate | UNAUTHENTICATED | | No mutation | NOT RUN | |
 | WI-08 | No matching USERS row | UNAUTHENTICATED | | No mutation | NOT RUN | |
@@ -52,7 +52,8 @@ The probe must resolve the signed-in identity and UAT domain before opening stor
 | UAT probe opens only UAT spreadsheet | No fallback to canonical storage | NOT RUN | |
 | UAT spreadsheet access under USER_ACCESSING | Actual caller ACL behavior recorded | NOT RUN | |
 | Operator without UAT admin permission | Denied after reading only synthetic UAT USERS/PERMISSIONS fixtures; no success payload | NOT RUN | |
-| UAT spreadsheet missing/unshared | Fail closed; no canonical fallback | NOT RUN | |
+| UAT spreadsheet missing/unshared | UAT_STORAGE_UNAVAILABLE; no canonical fallback | NOT RUN | |
+| UAT USERS/PERMISSIONS fixture schema invalid | UAT_FIXTURE_SCHEMA_INVALID; no data returned | NOT RUN | |
 | Public TV routes | Allowlisted aggregate projection only | NOT RUN | |
 | Protected RPC guard | Server-side authorization before side effects | CI PASS / runtime NOT RUN | |
 
