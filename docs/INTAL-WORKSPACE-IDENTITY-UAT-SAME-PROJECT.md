@@ -24,7 +24,9 @@ Apps Script Script Properties are shared by deployments of the same project. The
 - Keep `INTAL_WORKSPACE_IDENTITY_ENFORCEMENT` unchanged for production until the release gate is approved.
 - Use a dedicated property such as `INTAL_WORKSPACE_UAT_SPREADSHEET_ID` for the UAT-only test spreadsheet. Never put that value in `SPREADSHEET_ID`.
 - Any UAT helper must read only the UAT-specific property and must never call canonical write/import/registry services.
-- UAT helper endpoints must require an authenticated Workspace principal, an allowlisted domain, an active USERS mapping, and a dedicated admin permission. They must fail closed if any prerequisite is missing.
+- UAT helper endpoints must require an authenticated Workspace principal, a UAT-allowlisted domain, an active USERS mapping in the UAT spreadsheet, and a dedicated UAT permission. They must fail closed if any prerequisite is missing.
+- The UAT helper must read `INTAL_WORKSPACE_UAT_SPREADSHEET_ID` and `INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS` directly and must not call canonical `getDb_()` or reuse canonical data services.
+- Do not toggle the project-wide `INTAL_WORKSPACE_IDENTITY_ENFORCEMENT` property during UAT.
 - Do not use a query parameter, client-supplied spreadsheet ID, or client-supplied role as an authorization or storage-selection mechanism.
 
 ## Controlled implementation sequence
@@ -46,8 +48,8 @@ No property or deployment setting is changed during this inventory.
 Implement a minimal, protected UAT probe in the existing project. The probe must:
 
 - Resolve identity only through `Session.getActiveUser().getEmail()`.
-- Normalize the email and validate it against `INTAL_WORKSPACE_ALLOWED_DOMAINS`.
-- Require exactly one active matching USERS row and the dedicated UAT permission.
+- Normalize the email and validate it against `INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS`.
+- Require exactly one active matching USERS row and the dedicated `workspace.uat.probe` permission.
 - Open only `INTAL_WORKSPACE_UAT_SPREADSHEET_ID`.
 - Return a minimal result: authenticated boolean, normalized principal (or masked principal in UI), role, allowed domain, UAT spreadsheet accessible boolean, and a correlation ID.
 - Never return spreadsheet IDs, sheet contents, secrets, password hashes, or raw user rows.
@@ -66,9 +68,9 @@ The existing Kanwil staging spreadsheet is not automatically the Workspace ident
 
 ### 4. Create a second deployment from the same project
 
-Create a test deployment from the existing Apps Script project with `USER_ACCESSING` and the narrowest supported access setting for the intended Workspace audience.
+Create a test deployment from the existing Apps Script project with `USER_ACCESSING` and the narrowest supported access setting for the intended Workspace audience. This deployment shares project-level Script Properties with production; therefore it must use only the dedicated UAT property and UAT-only probe described above. Do not toggle global enforcement or change canonical properties.
 
-Do not edit or replace the existing production deployment. Record the test deployment URL privately. Confirm the project ID is identical to production.
+Do not edit or replace the existing production deployment. Record the test deployment URL privately. Confirm the project ID is identical to production. Configure the deployment for `USER_ACCESSING` and the narrowest supported Workspace audience; do not edit the active production deployment.
 
 Because deployments share Script Properties, all UAT-specific configuration must use the dedicated UAT property and narrow helper described above.
 
