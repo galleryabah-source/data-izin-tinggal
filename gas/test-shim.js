@@ -2067,6 +2067,10 @@ function assertKanwilGuardBeforeEffects(source,name){
 const kanwilStagingServiceSource=read('KanwilStagingService.gs');
 const kanwilDriveUploadSource=read('KanwilPersistenceService.gs');
 const kanwilEntryHtml=read('KanwilEntry.html');
+const kanwilInlineScripts=[...kanwilEntryHtml.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match=>match[1]);
+assert(kanwilInlineScripts.length>=2,'Kanwil entry retains its application and read-only workspace scripts');
+kanwilInlineScripts.forEach((source,index)=>new vm.Script(source,{filename:'KanwilEntry.html:inline-script-'+(index+1)}));
+
 assert(kanwilStagingServiceSource.includes("'drive_file_id','drive_file_url','storage_status','server_verified_sha256'"),'Kanwil file schema records Drive object identity and server verification');
 assert(kanwilStagingServiceSource.includes("actual.length===15")&&kanwilStagingServiceSource.includes("'LEGACY_NOT_ARCHIVED'"),'Kanwil provisioning migrates legacy file metadata columns additively without misrepresenting historical files');
 assert(kanwilDriveUploadSource.includes("getProperty('KANWIL_DRIVE_FOLDER_ID')")&&kanwilDriveUploadSource.includes('driveReady'),'Kanwil entry readiness requires an accessible configured Drive archive folder');
