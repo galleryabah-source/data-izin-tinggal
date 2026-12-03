@@ -18,6 +18,7 @@ function getWorkspaceIdentityUatProbeV1(){
   }
   if(!spreadsheet)throw new Error('UAT_STORAGE_UNAVAILABLE');
 
+  try{
   const usersSheet=spreadsheet.getSheetByName('USERS');
   const permissionsSheet=spreadsheet.getSheetByName('PERMISSIONS');
   if(!usersSheet||!permissionsSheet)throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
@@ -49,6 +50,11 @@ function getWorkspaceIdentityUatProbeV1(){
     String(row[permissionIndex.permission]||'').trim()==='workspace.uat.probe'
   );
   if(!permitted)throw new Error('FORBIDDEN');
+  }catch(error){
+    const code=String(error&&error.message||'');
+    if(['UNAUTHENTICATED','FORBIDDEN','UAT_FIXTURE_SCHEMA_INVALID'].includes(code))throw error;
+    throw new Error('UAT_STORAGE_UNAVAILABLE');
+  }
 
   return {
     authenticated:true,
