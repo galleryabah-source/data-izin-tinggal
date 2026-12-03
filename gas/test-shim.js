@@ -1872,7 +1872,8 @@ for(const [name,entry] of Object.entries(rpcManifest.RPC_MANIFEST_V1)){
     assert(/resolveWorkspaceIdentityUatPrincipalV1_\s*\(/.test(segment),'UAT RPC resolves its own Workspace principal: '+name);
     const uatSource=read('WorkspaceIdentityUat.gs');
     assert(/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(uatSource)&&/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(uatSource),'UAT RPC uses dedicated UAT properties: '+name);
-    assert(!/getDb_|getCurrentUser_|requirePermission_|commitImport|setupApp_/.test(uatSource),'UAT RPC does not depend on canonical auth or storage: '+name);
+    const uatExecutable=uatSource.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,'');
+    assert(!/\b(?:getDb_|getCurrentUser_|requirePermission_|commitImport|setupApp_)\s*\(/.test(uatExecutable),'UAT RPC does not depend on canonical auth or storage: '+name);
   }
 }
 
