@@ -2525,7 +2525,7 @@ assert(importRollbackRangeConflict&&importRollbackRangeSheet.state.length===4,'R
 /* Imported text is denied when it can be interpreted as a spreadsheet formula. */
 const importFormulaSource=read('ImportService.gs');
 const importFormulaApi=new Function(importFormulaSource+'\nreturn {assertImportCellSafeV1_};')();
-['=1+1',' +SUM(A1:A2)','-1+1','@IMPORTXML("x")','\\uFEFF=HYPERLINK("x")'].forEach((value,index)=>{
+['=1+1',' +SUM(A1:A2)','-1+1','@IMPORTXML("x")','\uFEFF=HYPERLINK("x")'].forEach((value,index)=>{
   let rejected=false;
   try{importFormulaApi.assertImportCellSafeV1_(value,'field_'+index);}catch(e){rejected=String(e.message).indexOf('IMPORT_FORMULA_INJECTION_BLOCKED:')===0;}
   assert(rejected,'Import formula injection is rejected for payload '+index);
