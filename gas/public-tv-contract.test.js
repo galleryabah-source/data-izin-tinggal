@@ -89,3 +89,62 @@ for(const point of points.points){
   assert.equal(Object.hasOwn(point,'userId'),false);
 }
 console.log('Public TV projection contract passed: dashboard, map, narratives, manual running text, and GIS service points.');
+
+
+/* Public M-Paspor quota endpoint is an explicit, aggregate-only projection. */
+const quotaSource=fs.readFileSync(path.join(__dirname,'MpasporQuotaService.gs'),'utf8');
+const officeReferenceSource=fs.readFileSync(path.join(__dirname,'OfficeReferenceService.gs'),'utf8');
+const parseOfficeCoordinate=new Function(officeReferenceSource+'\\nreturn parseOfficeCoordinate_;')();
+function quotaApiWithReferences(overrides={}){
+  const quotaApi=new Function('getDb_','parseOfficeCoordinate_',quotaSource+
+    '\\nreturn {getPublicTvMpasporQuota,MPASPOR_QUOTA_SNAPSHOT};')(
+    ()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>{
+      const rows=[['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status']];
+      quotaApiSnapshot.offices.forEach((office,index)=>{
+        const patch=overrides[office.office]||{};
+        rows.push([
+          'office-'+index,office.office,patch.address||'Test address',
+          Object.hasOwn(patch,'latitude')?patch.latitude:-6.9,
+          Object.hasOwn(patch,'longitude')?patch.longitude:107.6,
+          'https://source.example.invalid/reference',
+          patch.status||'VERIFIED'
+        ]);
+      });
+      return rows;
+    }})})}),
+    parseOfficeCoordinate
+  );
+  const quotaApiSnapshot=quotaApi.MPASPOR_QUOTA_SNAPSHOT;
+  return quotaApi;
+}
+const quotaApi=quotaApiWithReferences();
+const publicQuota=quotaApi.getPublicTvMpasporQuota();
+assert.deepEqual(Object.keys(publicQuota).sort(),
+  ['datasetKey','period','periodLabel','totals','officeCount','offices','markers'].sort(),
+  'Public M-Paspor quota top-level response is an explicit allowlist');
+assert.equal(publicQuota.datasetKey,'PASSPORT_MPASPOR_QUOTA');
+assert.equal(publicQuota.period,'2026-10');
+assert.equal(publicQuota.officeCount,publicQuota.offices.length);
+assert.equal(publicQuota.officeCount,quotaApi.MPASPOR_QUOTA_SNAPSHOT.offices.length);
+for(const office of publicQuota.offices){
+  assert.deepEqual(Object.keys(office).sort(),['rank','kantor_imigrasi','mpaspor','overall','ratio'].sort(),
+    'Public M-Paspor office projection contains only approved aggregate fields');
+  assert.equal(Object.hasOwn(office,'email'),false);
+  assert.equal(Object.hasOwn(office,'rawRows'),false);
+}
+for(const marker of publicQuota.markers){
+  assert.deepEqual(Object.keys(marker).sort(),
+    ['office_key','kantor_imigrasi','address','latitude','longitude','source_url','quotaIndex','total','metricValue','rows'].sort(),
+    'Public M-Paspor marker projection has a stable, explicit field set');
+  assert.equal(typeof marker.latitude,'number');
+  assert.equal(typeof marker.longitude,'number');
+  assert(marker.latitude>=-90&&marker.latitude<=90&&marker.longitude>=-180&&marker.longitude<=180,
+    'Public M-Paspor markers contain only in-range coordinates');
+  assert.equal(Object.hasOwn(marker,'email'),false);
+  assert.equal(Object.hasOwn(marker,'userId'),false);
+  assert.equal(Object.hasOwn(marker,'rawRow'),false);
+}
+const invalidQuotaApi=quotaApiWithReferences({[quotaApi.MPASPOR_QUOTA_SNAPSHOT.offices[0].office]:{latitude:null}});
+assert.throws(()=>invalidQuotaApi.getPublicTvMpasporQuota(),/OFFICE_REFERENCE_MISSING_FOR_QUOTA/,
+  'Public M-Paspor quota fails closed when an office coordinate is missing');
+console.log('Public M-Paspor quota projection contract passed: aggregate-only office and marker fields, coordinate validity, and fail-closed readiness.');
