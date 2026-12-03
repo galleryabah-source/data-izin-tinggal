@@ -35,8 +35,8 @@ function normalizeInteger_(value,key){
 }
 function assertImportCellSafeV1_(value,key){
   if(typeof value!=='string')return;
-  const candidate=value.replace(/^[\\s\\uFEFF]+/,'');
-  if(/^[=+\\-@]/.test(candidate))throw new Error('IMPORT_FORMULA_INJECTION_BLOCKED: '+String(key||'cell'));
+  const candidate=value.replace(/^[\s\uFEFF]+/,'');
+  if(/^[=+\-@]/.test(candidate))throw new Error('IMPORT_FORMULA_INJECTION_BLOCKED: '+String(key||'cell'));
 }
 function validateRows_(schema,rows){
   if(rows.length>APP.MAX_IMPORT_ROWS)throw new Error('Maksimum '+APP.MAX_IMPORT_ROWS+' baris per import.');
