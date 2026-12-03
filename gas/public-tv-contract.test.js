@@ -94,10 +94,10 @@ console.log('Public TV projection contract passed: dashboard, map, narratives, m
 /* Public M-Paspor quota endpoint is an explicit, aggregate-only projection. */
 const quotaSource=fs.readFileSync(path.join(__dirname,'MpasporQuotaService.gs'),'utf8');
 const officeReferenceSource=fs.readFileSync(path.join(__dirname,'OfficeReferenceService.gs'),'utf8');
-const parseOfficeCoordinate=new Function(officeReferenceSource+'\\nreturn parseOfficeCoordinate_;')();
+const parseOfficeCoordinate=new Function(officeReferenceSource+'\nreturn parseOfficeCoordinate_;')();
 function quotaApiWithReferences(overrides={}){
   const quotaApi=new Function('getDb_','parseOfficeCoordinate_',quotaSource+
-    '\\nreturn {getPublicTvMpasporQuota,MPASPOR_QUOTA_SNAPSHOT};')(
+    '\nreturn {getPublicTvMpasporQuota,MPASPOR_QUOTA_SNAPSHOT};')(
     ()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>{
       const rows=[['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status']];
       quotaApiSnapshot.offices.forEach((office,index)=>{
