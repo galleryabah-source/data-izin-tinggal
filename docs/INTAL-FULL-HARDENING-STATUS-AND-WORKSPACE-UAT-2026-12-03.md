@@ -57,19 +57,20 @@ Current source behavior:
 
 The production project currently has a transitional identity path. Do not change production Script Properties or deployment access mode as part of testing.
 
-## 3. Critical isolation rule
+## 3. UAT isolation rule — same Apps Script project
 
-Apps Script Script Properties are scoped to the Apps Script project, not to an individual web-app deployment. Creating another deployment ID from the same project does **not** isolate identity enforcement settings.
+The approved architecture is the **existing Apps Script project with a second, non-production web-app deployment**. Do not create or clone a second Apps Script project.
 
-Runtime testing must use a separate Apps Script project with:
-- source copied from the exact reviewed commit;
-- its own Script Properties;
-- a dedicated synthetic staging spreadsheet and USERS/PERMISSIONS fixtures;
-- a separate web-app deployment and URL;
-- access restricted to designated Workspace test accounts;
-- no production OAuth credentials, production spreadsheet IDs, or production Script Properties.
+Script Properties are project-wide, so deployments do not have independent property stores. Isolation is achieved by strict namespacing and a narrow UAT-only call path, not by assuming deployment-specific properties:
 
-Do not enable Workspace enforcement in the production project to test a second deployment. A project-wide property would affect every deployment of that project.
+- Keep canonical `SPREADSHEET_ID` unchanged.
+- Use only `INTAL_WORKSPACE_UAT_SPREADSHEET_ID` for the UAT identity probe and its synthetic USERS/PERMISSIONS fixtures.
+- The UAT probe must open only the UAT spreadsheet; it must not call `getDb_()`, canonical import/registry services, Daily Input, Residence, Passport, Kanwil commit, or backup mutation paths.
+- The UAT probe must resolve the caller directly from `Session.getActiveUser().getEmail()`, validate the allowlisted domain, and check exactly one ACTIVE UAT USERS mapping plus the dedicated UAT permission.
+- Do not toggle `INTAL_WORKSPACE_IDENTITY_ENFORCEMENT` for UAT. That flag affects the shared project runtime and must remain at its recorded production value.
+- Do not change production `SPREADSHEET_ID`, production deployment access, or production ACLs during UAT.
+
+A separate deployment URL is not a separate security boundary for Script Properties. The UAT endpoint itself must enforce the dedicated property boundary and must fail closed if the UAT property, domain policy, identity, mapping, or permission is missing.
 
 ## 4. Deployment modes to evaluate in the isolated project
 
@@ -82,16 +83,17 @@ Google documents that `User.getEmail()` can be blank in some execution contexts,
 - https://developers.google.com/apps-script/guides/web
 - https://developers.google.com/apps-script/manifest/web-app-api-executable
 
-## 5. Staging configuration
+## 5. UAT configuration
 
-Configure only in the isolated Apps Script project:
-- `SPREADSHEET_ID`: staging database spreadsheet.
-- `INTAL_WORKSPACE_IDENTITY_ENFORCEMENT`: `true`.
-- `INTAL_WORKSPACE_ALLOWED_DOMAINS`: exact approved Workspace domains.
-- `DAILY_INPUT_GUARD_V1.enabled`: `false`.
-- Omit `DAILY_STAGING_SPREADSHEET_ID` unless Daily Input staging is separately authorized and in scope.
+Configure only the dedicated UAT resources within the existing Apps Script project:
+- Keep canonical `SPREADSHEET_ID` unchanged and do not point it at staging.
+- Set `INTAL_WORKSPACE_UAT_SPREADSHEET_ID` to the dedicated synthetic UAT spreadsheet.
+- Use the existing approved `INTAL_WORKSPACE_ALLOWED_DOMAINS` policy only after confirming its current value; do not print the value in logs.
+- Do not change `INTAL_WORKSPACE_IDENTITY_ENFORCEMENT` for UAT.
+- Keep `DAILY_INPUT_GUARD_V1.enabled` unchanged; Daily Input is outside this UAT.
+- Do not set or change `DAILY_STAGING_SPREADSHEET_ID` as part of Workspace identity UAT.
 
-Use synthetic users and minimum test data. Never copy production password hashes, personal details, or sensitive records into fixtures.
+The UAT helper must use only the UAT-specific spreadsheet property and synthetic USERS/PERMISSIONS fixtures. Use minimum test data. Never copy production password hashes, personal details, or sensitive records into fixtures.
 
 ## 6. Runtime identity and authorization matrix
 
@@ -144,12 +146,13 @@ Never publish passwords, OAuth grants, access tokens, private email addresses, f
 ## 9. Production release decision
 
 Workspace identity remains **BLOCKED** until:
-- WI-01 through WI-16 pass in the isolated project;
+- WI-01 through WI-16 pass against the isolated UAT spreadsheet through the second deployment of the existing Apps Script project;
 - identity visibility is proven for the intended execution mode;
 - duplicate and inactive identity mappings fail closed;
 - backing spreadsheet access is approved for least privilege;
 - public TV remains anonymous/read-only without exposing protected RPCs;
 - an independent reviewer checks the exact tested commit and evidence;
+- the UAT probe's static call graph proves it cannot reach canonical storage or mutation services;
 - production Script Properties, canonical deployment settings, and storage ACLs are verified unchanged.
 
 Do not change production execution mode, public access mode, Workspace enforcement flag, Drive/Spreadsheet ACLs, or Daily Input gates as part of this runbook.
