@@ -762,6 +762,26 @@ initializeKanwilPersistence();
    .withFailureHandler(error=>{if(id===request)showError(error);})
    .getKanwilWorkspaceDataV1(filters());
  }
+ // Bind export controls from this isolated bootstrap as well. Capture phase prevents
+ // an earlier partially initialized handler from swallowing the click silently.
+ function bindExport(id,handler,label){
+  const button=$(id);if(!button||button.dataset.exportRuntimeBound==='1')return;
+  button.dataset.exportRuntimeBound='1';
+  button.addEventListener('click',event=>{
+   event.preventDefault();event.stopImmediatePropagation();
+   try{
+    if(typeof kanwilWorkspaceLastResult!=='undefined'&&kanwilWorkspaceLastResult)kanwilWorkspaceLastResult=kanwilWorkspaceLastResult;
+    if(typeof handler!=='function')throw new Error('Fungsi '+label+' tidak tersedia. Muat ulang aplikasi.');
+    handler();
+   }catch(error){
+    const message=error&&error.message?error.message:String(error);
+    text('kpeWorkspaceStatus','Gagal menyiapkan '+label+': '+message);
+    console.error('[INTAL Kanwil export]',label,error);
+   }
+  },true);
+ }
+ bindExport('kpeDownloadNationalityPdf',typeof downloadKanwilNationalityPdf==='function'?downloadKanwilNationalityPdf:null,'PDF');
+ bindExport('kpeDownloadNationalityExcel',typeof downloadKanwilNationalityExcel==='function'?downloadKanwilNationalityExcel:null,'Excel');
  const apply=$('kpeApplyWorkspaceFilters'),refresh=$('kpeRefreshWorkspace');
  if(apply&&!apply.dataset.readonlyBound){apply.dataset.readonlyBound='1';apply.addEventListener('click',load);}
  if(refresh&&!refresh.dataset.readonlyBound){refresh.dataset.readonlyBound='1';refresh.addEventListener('click',load);}
