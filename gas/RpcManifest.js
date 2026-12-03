@@ -94,6 +94,7 @@ const RPC_MANIFEST_V1=Object.freeze({
   getPublicTvPassportServiceYoYContext:{access:'public_read_only',permission:null},
   getPublicTvPassportOfficeYoYContext:{access:'public_read_only',permission:null},
   getPublicTvServicePoints:{access:'public_read_only',permission:null},
+  getWorkspaceIdentityUatProbeV1:{access:'uat_protected',permission:'workspace.uat.probe'},
   hasPermission:{access:'self_scope',permission:null},
   getMyPermissions:{access:'self_scope',permission:null},
   listGoogleSourceSheets:{access:'protected',permission:'dataset.import'},
