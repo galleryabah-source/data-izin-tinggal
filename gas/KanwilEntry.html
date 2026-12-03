@@ -598,7 +598,7 @@ function kanwilNationalityExportHtml(){
 function kanwilNationalityCsv(){
  const {categories,rows,total,period}=kanwilNationalityExportData(),cells=[['STATISTIK PERMOHONAN ITAP BERDASARKAN KEBANGSAAN'],['Periode',period],['Basis tanggal','Tanggal Permohonan'],[],['No','Kebangsaan',...categories,'Jumlah']];
  rows.forEach((row,i)=>cells.push([i+1,row.kebangsaan,...categories.map(x=>Number(row.kategori&&row.kategori[x]||0)),Number(row.jumlah||0)]));cells.push(['','TOTAL',...categories.map(x=>Number(total.kategori&&total.kategori[x]||0)),Number(total.jumlah||0)]);
- return '\ufeff'+cells.map(row=>row.map(value=>'"'+String(value==null?'':value).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ return '\ufeff'+cells.map(row=>row.map(value=>'"'+String(kanwilSafeCsvCellV1_(value)==null?'':kanwilSafeCsvCellV1_(value)).replace(/"/g,'""')+'"').join(',')).join('\r\n');
 }
 function downloadKanwilNationalityExcel(){
  if(!kanwilWorkspaceLastResult||!kanwilWorkspaceLastResult.analytics){$('kpeWorkspaceStatus').textContent='Data statistik belum siap. Muat ulang data sebelum mengunduh Excel.';return;}
