@@ -145,7 +145,7 @@ Never publish passwords, OAuth grants, access tokens, private email addresses, f
 
 ## 9. Production release decision
 
-Workspace identity remains **BLOCKED** until:
+Workspace identity remains **BLOCKED** until the same-project UAT deployment has been exercised without changing project-wide production properties, the canonical deployment, or canonical storage, and until:
 - WI-01 through WI-16 pass against the UAT-only probe and permission fixtures through the second deployment of the existing Apps Script project;
 - identity visibility is proven for the intended execution mode;
 - duplicate and inactive identity mappings fail closed;
