@@ -18,6 +18,7 @@ function getWorkspaceIdentityUatProbeV1(){
   }
   if(!spreadsheet)throw new Error('UAT_STORAGE_UNAVAILABLE');
 
+  let role='';
   try{
   const usersSheet=spreadsheet.getSheetByName('USERS');
   const permissionsSheet=spreadsheet.getSheetByName('PERMISSIONS');
@@ -35,7 +36,7 @@ function getWorkspaceIdentityUatProbeV1(){
   if(matches.length!==1)throw new Error('UNAUTHENTICATED');
   const user=matches[0];
   if(String(user[userIndex.status]||'').trim().toUpperCase()!=='ACTIVE')throw new Error('UNAUTHENTICATED');
-  const role=String(user[userIndex.role]||'').trim().toUpperCase();
+  role=String(user[userIndex.role]||'').trim().toUpperCase();
   if(!role)throw new Error('UNAUTHENTICATED');
 
   const permissions=permissionsSheet.getDataRange().getValues();
