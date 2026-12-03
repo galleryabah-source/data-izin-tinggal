@@ -2335,6 +2335,9 @@ assert(kanwilAnalytics.kanwilDateKey_('2026-11-04')==='2026-11-04','Kanwil analy
 assert(kanwilAnalytics.kanwilDateKey_('not-a-date')===null,'Kanwil analytics date parser rejects invalid dates');
 assert(kanwilAnalytics.kanwilCanonicalNationalityLabelV1_('  TURK   REPUBLIC  ')==='TURK REPUBLIC','Kanwil nationality canonicalizer collapses repeated whitespace');
 assert(kanwilAnalytics.kanwilCanonicalNationalityLabelV1_('  TURK  ')==='TURKI','Kanwil nationality canonicalizer trims and maps OCR alias');
+assert(kanwilAnalytics.kanwilSafeCsvCellV1_('=HYPERLINK("https://example.invalid")')===" '=HYPERLINK(\"https://example.invalid\")".trimStart(),'Kanwil CSV export neutralizes formula-leading text');
+assert(kanwilAnalytics.kanwilSafeCsvCellV1_('  +SUM(1,1)')==="'  +SUM(1,1)",'Kanwil CSV export neutralizes whitespace-prefixed formulas');
+assert(kanwilAnalytics.kanwilSafeCsvCellV1_('Indonesia')==='Indonesia'&&kanwilAnalytics.kanwilSafeCsvCellV1_(123)===123,'Kanwil CSV export preserves safe labels and numeric cells');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(row[key])"),'Kanwil workspace distribution canonicalizes service labels before counting finalized records');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(f[key])"),'Kanwil workspace service filters use the same canonical service-label contract');
 const kanwilManifest=read('RpcManifest.js');
