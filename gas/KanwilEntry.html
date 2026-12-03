@@ -634,8 +634,6 @@ function downloadKanwilNationalityPdf(){
 }
 $('kpeDownloadNationalityExcel').addEventListener('click',downloadKanwilNationalityExcel);
 $('kpeDownloadNationalityPdf').addEventListener('click',downloadKanwilNationalityPdf);
-// Explicit bridge from the private Kanwil IIFE to the isolated workspace bootstrap.
-window.kanwilExportApi={pdf:downloadKanwilNationalityPdf,excel:downloadKanwilNationalityExcel};
 $('kpePeriodMode').addEventListener('change',()=>{const mode=$('kpePeriodMode').value;$('kpeMonthWrap').hidden=mode!=='MONTH';$('kpeYearWrap').hidden=mode!=='YEAR';$('kpeFromWrap').hidden=mode!=='CUSTOM';$('kpeToWrap').hidden=mode!=='CUSTOM';});
 function renderKanwilWorkspace(result){
  kanwilWorkspaceLastResult=result||{};
@@ -764,28 +762,7 @@ initializeKanwilPersistence();
    .withFailureHandler(error=>{if(id===request)showError(error);})
    .getKanwilWorkspaceDataV1(filters());
  }
- // Bind export controls from this isolated bootstrap as well. Capture phase prevents
- // an earlier partially initialized handler from swallowing the click silently.
- function bindExport(id,handler,label){
-  const button=$(id);if(!button||button.dataset.exportRuntimeBound==='1')return;
-  button.dataset.exportRuntimeBound='1';
-  button.addEventListener('click',event=>{
-   event.preventDefault();event.stopImmediatePropagation();
-   try{
-    if(typeof kanwilWorkspaceLastResult!=='undefined'&&kanwilWorkspaceLastResult)kanwilWorkspaceLastResult=kanwilWorkspaceLastResult;
-    const api=window.kanwilExportApi||{};
-    const action=label==='PDF'?api.pdf:api.excel;
-    if(typeof action!=='function')throw new Error('API ekspor '+label+' belum terinisialisasi. Muat ulang aplikasi.');
-    action();
-   }catch(error){
-    const message=error&&error.message?error.message:String(error);
-    text('kpeWorkspaceStatus','Gagal menyiapkan '+label+': '+message);
-    console.error('[INTAL Kanwil export]',label,error);
-   }
-  },true);
- }
- bindExport('kpeDownloadNationalityPdf',true,'PDF');
- bindExport('kpeDownloadNationalityExcel',true,'Excel');
+ // Export controls are bound in the owning Kanwil IIFE above; do not intercept clicks here.
  const apply=$('kpeApplyWorkspaceFilters'),refresh=$('kpeRefreshWorkspace');
  if(apply&&!apply.dataset.readonlyBound){apply.dataset.readonlyBound='1';apply.addEventListener('click',load);}
  if(refresh&&!refresh.dataset.readonlyBound){refresh.dataset.readonlyBound='1';refresh.addEventListener('click',load);}
