@@ -2319,7 +2319,7 @@ assert(kanwilEntryHtml.includes('hasPaymentDateAnchor'),'Kanwil review UI displa
 
 const kanwilAnalyticsApi=kanwilPersistence.includes('function getKanwilWorkspaceDataV1(filters)')&&kanwilPersistence.includes("source:'KANWIL_RECORDS'")&&kanwilPersistence.includes("record_state:'COMMITTED'");
 assert(kanwilAnalyticsApi,'Kanwil workspace API reads finalized records and labels source/status');
-const kanwilNationalityNormalizer=new Function(kanwilPersistence+'\\nreturn kanwilCanonicalNationalityLabelV1_;')();
+const kanwilNationalityNormalizer=new Function(kanwilPersistence+'\nreturn kanwilCanonicalNationalityLabelV1_;')();
 assert(kanwilNationalityNormalizer('TURK')==='TURKI'&&kanwilNationalityNormalizer('Turki')==='TURKI','Kanwil OCR alias TURK merges with canonical TURKI');
 assert(kanwilNationalityNormalizer(' Türkiye ')==='TURKI'&&kanwilNationalityNormalizer('TURKEY')==='TURKI','Kanwil common Turkish country-name variants merge into TURKI');
 assert(kanwilNationalityNormalizer('TURKMENISTAN')==='TURKMENISTAN','Kanwil nationality normalization does not fuzzy-merge Turkmenistan into Turki');
