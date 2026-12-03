@@ -2494,3 +2494,30 @@ assert(tvMapClientSource.includes("typeof m.latitude!=='number'")&&tvMapClientSo
 assert(tvMobileClientSource.includes("typeof p.latitude==='number'")&&tvMobileClientSource.includes("typeof p.longitude==='number'") ,'INTAL TV Mobile excludes service points without verified numeric coordinates');
 assert(tvMobileClientSource.includes("const lat=p.latitude,lng=p.longitude;if(typeof lat!=='number'") ,'INTAL TV Mobile skips null GIS markers instead of placing them at 0,0');
 assert(workspaceMapClientSource.includes("if(typeof m.latitude!=='number'")&&workspaceMapClientSource.includes("typeof m.longitude!=='number'"),'Back-office GIS skips null coordinates instead of coercing them to 0,0');
+
+/* Canonical import rollback contract: remove only the exact tail rows owned by the failed batch. */
+const importRollbackSource=read('ImportService.gs');
+assert(importRollbackSource.includes(",'PENDING',check.errors.slice(0,10)")&&importRollbackSource.includes("auditCommitted?'IMPORT_ROLLBACK':'IMPORT_COMMIT_FAILED'"),'Canonical import records a pending batch and a compensating failure/rollback audit');
+assert(importRollbackSource.includes('IMPORT_COMMIT_RECONCILIATION_REQUIRED:')&&importRollbackSource.includes('IMPORT_COMMIT_FAILED_ROLLED_BACK:'),'Canonical import distinguishes reconciled rollback from operator-required reconciliation');
+const importRollbackApi=new Function('SpreadsheetApp',importRollbackSource+'\\nreturn rollbackImportRowsV1_;')({flush:()=>{}});
+function importRollbackSheet(initialRows){
+  const state=initialRows.map(row=>row.slice());
+  return {
+    state,
+    getLastRow:()=>state.length,
+    getRange:(start,column,count,width)=>({getValues:()=>state.slice(start-1,start-1+count).map(row=>row.slice(column-1,column-1+width))}),
+    deleteRows:(start,count)=>state.splice(start-1,count)
+  };
+}
+const importRollbackExpected=[['2026-01','KANIM A',1,1],['2026-02','KANIM B',2,2]];
+const importRollbackOkSheet=importRollbackSheet([['periode','kantor_imigrasi','measure','total'],...importRollbackExpected]);
+const importRollbackResult=importRollbackApi(importRollbackOkSheet,2,importRollbackExpected);
+assert(importRollbackResult.ok&&importRollbackResult.removedRows===2&&importRollbackOkSheet.state.length===1,'Failed import rollback removes the exact rows written by its batch');
+const importRollbackMismatchSheet=importRollbackSheet([['periode','kantor_imigrasi','measure','total'],['2026-01','OTHER OFFICE',1,1]]);
+let importRollbackMismatch=false;
+try{importRollbackApi(importRollbackMismatchSheet,2,[importRollbackExpected[0]]);}catch(e){importRollbackMismatch=e.message==='IMPORT_ROLLBACK_DATA_MISMATCH';}
+assert(importRollbackMismatch&&importRollbackMismatchSheet.state.length===2,'Rollback refuses to delete rows when the tail no longer matches the failed batch');
+const importRollbackRangeSheet=importRollbackSheet([['periode','kantor_imigrasi','measure','total'],...importRollbackExpected,['2026-03','KANIM C',3,3]]);
+let importRollbackRangeConflict=false;
+try{importRollbackApi(importRollbackRangeSheet,2,importRollbackExpected);}catch(e){importRollbackRangeConflict=e.message==='IMPORT_ROLLBACK_RANGE_CHANGED';}
+assert(importRollbackRangeConflict&&importRollbackRangeSheet.state.length===4,'Rollback refuses to delete rows beyond its exact batch range');
