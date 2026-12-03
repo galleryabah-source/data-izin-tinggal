@@ -2319,6 +2319,16 @@ assert(kanwilEntryHtml.includes('hasPaymentDateAnchor'),'Kanwil review UI displa
 
 const kanwilAnalyticsApi=kanwilPersistence.includes('function getKanwilWorkspaceDataV1(filters)')&&kanwilPersistence.includes("source:'KANWIL_RECORDS'")&&kanwilPersistence.includes("record_state:'COMMITTED'");
 assert(kanwilAnalyticsApi,'Kanwil workspace API reads finalized records and labels source/status');
+const kanwilNationalityNormalizer=new Function(kanwilPersistence+'\\nreturn kanwilCanonicalNationalityLabelV1_;')();
+assert(kanwilNationalityNormalizer('TURK')==='TURKI'&&kanwilNationalityNormalizer('Turki')==='TURKI','Kanwil OCR alias TURK merges with canonical TURKI');
+assert(kanwilNationalityNormalizer(' Türkiye ')==='TURKI'&&kanwilNationalityNormalizer('TURKEY')==='TURKI','Kanwil common Turkish country-name variants merge into TURKI');
+assert(kanwilNationalityNormalizer('TURKMENISTAN')==='TURKMENISTAN','Kanwil nationality normalization does not fuzzy-merge Turkmenistan into Turki');
+const kanwilNationalityAggregate=kanwilAnalytics.buildKanwilAggregateV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'},{kebangsaan:'Türkiye'},{kebangsaan:'TURKMENISTAN'}]);
+assert(kanwilNationalityAggregate.kebangsaan.length===2&&kanwilNationalityAggregate.kebangsaan.find(x=>x.label==='TURKI').count===3,'Kanwil aggregate merges OCR aliases and preserves other nationalities');
+const kanwilNationalityMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'}]);
+assert(kanwilNationalityMatrix.rows.length===1&&kanwilNationalityMatrix.rows[0].kebangsaan==='TURKI'&&kanwilNationalityMatrix.rows[0].jumlah===2,'Kanwil nationality matrix groups TURK and TURKI as one country');
+const kanwilNationalityWorkspace=kanwilAnalytics.buildKanwilWorkspaceAnalyticsV1_([{record_state:'APPROVED',kebangsaan:'TURK'},{record_state:'COMMITTED',kebangsaan:'TURKI'}],{kebangsaan:'TURKI'});
+assert(kanwilNationalityWorkspace.approvedRecordCount===2,'Kanwil nationality filter includes OCR aliases');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(row[key])"),'Kanwil workspace distribution canonicalizes service labels before counting finalized records');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(f[key])"),'Kanwil workspace service filters use the same canonical service-label contract');
 const kanwilManifest=read('RpcManifest.js');
