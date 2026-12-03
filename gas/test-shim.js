@@ -2499,7 +2499,7 @@ assert(workspaceMapClientSource.includes("if(typeof m.latitude!=='number'")&&wor
 const importRollbackSource=read('ImportService.gs');
 assert(importRollbackSource.includes(",'PENDING',check.errors.slice(0,10)")&&importRollbackSource.includes("auditCommitted?'IMPORT_ROLLBACK':'IMPORT_COMMIT_FAILED'"),'Canonical import records a pending batch and a compensating failure/rollback audit');
 assert(importRollbackSource.includes('IMPORT_COMMIT_RECONCILIATION_REQUIRED:')&&importRollbackSource.includes('IMPORT_COMMIT_FAILED_ROLLED_BACK:'),'Canonical import distinguishes reconciled rollback from operator-required reconciliation');
-const importRollbackApi=new Function('SpreadsheetApp',importRollbackSource+'\\nreturn rollbackImportRowsV1_;')({flush:()=>{}});
+const importRollbackApi=new Function('SpreadsheetApp',importRollbackSource+'\nreturn rollbackImportRowsV1_;')({flush:()=>{}});
 function importRollbackSheet(initialRows){
   const state=initialRows.map(row=>row.slice());
   return {
