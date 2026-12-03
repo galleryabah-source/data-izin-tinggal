@@ -2211,13 +2211,13 @@ assert(!kanwilAnalytics.KANWIL_TV_FORBIDDEN_FIELDS_V1.some(key=>Object.prototype
 assert(kanwilTv.jumlahLayanan.length===2&&kanwilTv.kategoriProduk.length===2&&kanwilTv.kebangsaan.length===2,'Kanwil TV projection includes aggregate dimensions only');
 assert(kanwilAnalytics.KANWIL_TV_ALLOWED_DIMENSIONS_V1.includes('kebangsaan'),'Nationality is an approved aggregate dimension');
 const kanwilWorkspaceRows=[
- {...kanwilSampleRows[0],record_state:'APPROVED',tanggal_permohonan:'2026-11-04'},
+ {...kanwilSampleRows[0],record_state:'COMMITTED',tanggal_permohonan:'2026-11-04'},
  {...kanwilSampleRows[1],record_state:'COMMITTED',tanggal_permohonan:'2026-11-04'},
  {...kanwilSampleRows[2],record_state:'REVIEW_REQUIRED',tanggal_permohonan:'2026-11-05'},
- {...kanwilSampleRows[2],record_state:'APPROVED',tanggal_permohonan:'2026-11-06',nomor_permohonan:''}
+ {...kanwilSampleRows[2],record_state:'COMMITTED',tanggal_permohonan:'2026-11-06',nomor_permohonan:''}
 ];
 const kanwilWorkspace=kanwilAnalytics.buildKanwilWorkspaceAnalyticsV1_(kanwilWorkspaceRows,{});
-assert(kanwilWorkspace.approvedRecordCount===3,'Kanwil workspace analytics excludes pending and review-only records');
+assert(kanwilWorkspace.committedRecordCount===3,'Kanwil workspace analytics excludes pending and review-only records');
 assert(kanwilWorkspace.harian.length===2&&kanwilWorkspace.harian[0].date==='2026-11-04','Kanwil workspace analytics builds daily trend on application date');
 assert(kanwilWorkspace.bulanan.length===1&&kanwilWorkspace.bulanan[0].month==='2026-11','Kanwil workspace analytics builds monthly trend');
 assert(kanwilWorkspace.kualitasData.missingRequiredFields.nomor_permohonan===1,'Kanwil workspace analytics detects missing application numbers');
@@ -2328,7 +2328,12 @@ assert(kanwilNationalityAggregate.kebangsaan.length===2&&kanwilNationalityAggreg
 const kanwilNationalityAliasMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'}]);
 assert(kanwilNationalityAliasMatrix.rows.length===1&&kanwilNationalityAliasMatrix.rows[0].kebangsaan==='TURKI'&&kanwilNationalityAliasMatrix.rows[0].jumlah===2,'Kanwil nationality matrix groups TURK and TURKI as one country');
 const kanwilNationalityWorkspace=kanwilAnalytics.buildKanwilWorkspaceAnalyticsV1_([{record_state:'APPROVED',kebangsaan:'TURK'},{record_state:'COMMITTED',kebangsaan:'TURKI'}],{kebangsaan:'TURKI'});
-assert(kanwilNationalityWorkspace.approvedRecordCount===2,'Kanwil nationality filter includes OCR aliases');
+assert(kanwilNationalityWorkspace.committedRecordCount===1,'Kanwil nationality filter includes only committed records');
+assert(kanwilAnalytics.kanwilCommittedRowsV1_([{record_state:'APPROVED'},{record_state:'COMMITTED'},{record_state:'REVIEW_REQUIRED'}]).length===1,'Kanwil analytics excludes approved-but-not-committed and pending records');
+assert(kanwilAnalytics.kanwilDateKey_('2026-11-04')==='2026-11-04','Kanwil analytics date parser recognizes ISO dates');
+assert(kanwilAnalytics.kanwilDateKey_('not-a-date')===null,'Kanwil analytics date parser rejects invalid dates');
+assert(kanwilAnalytics.kanwilCanonicalNationalityLabelV1_('  TURK   REPUBLIC  ')==='TURK REPUBLIC','Kanwil nationality canonicalizer collapses repeated whitespace');
+assert(kanwilAnalytics.kanwilCanonicalNationalityLabelV1_('  TURK  ')==='TURKI','Kanwil nationality canonicalizer trims and maps OCR alias');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(row[key])"),'Kanwil workspace distribution canonicalizes service labels before counting finalized records');
 assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(f[key])"),'Kanwil workspace service filters use the same canonical service-label contract');
 const kanwilManifest=read('RpcManifest.js');
