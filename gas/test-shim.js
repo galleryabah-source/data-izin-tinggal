@@ -2441,8 +2441,8 @@ const backupFinalizerSource=read('BackupService.gs');
 const passportBackupFinalizerSource=read('PassportGovernanceService.gs');
 assert(backupFinalizerSource.indexOf("appendAudit_('BACKUP_SNAPSHOT_FINALIZE'")<backupFinalizerSource.indexOf("setSnapshotManifestStatusV1_(x.manifest,'COMPLETE')"),'Snapshot manifest cannot become COMPLETE before final audit succeeds');
 assert(backupFinalizerSource.includes("['status','AUDIT_PENDING']")&&backupFinalizerSource.includes('finalizeSnapshotCreationV1_({manifest,backupId'),'Residence snapshots remain unverified until audit finalization');
-assert((passportBackupFinalizerSource.match(/\\['status','AUDIT_PENDING'\\]/g)||[]).length===2,'Both Passport snapshot creators start in AUDIT_PENDING');
-assert((passportBackupFinalizerSource.match(/finalizeSnapshotCreationV1_\\(/g)||[]).length===2,'Both Passport snapshot creators use the shared audit finalizer');
+assert((passportBackupFinalizerSource.match(/\['status','AUDIT_PENDING'\]/g)||[]).length===2,'Both Passport snapshot creators start in AUDIT_PENDING');
+assert((passportBackupFinalizerSource.match(/finalizeSnapshotCreationV1_\(/g)||[]).length===2,'Both Passport snapshot creators use the shared audit finalizer');
 function snapshotFinalizeFixture(options){
   const state=[['key','value'],['status','AUDIT_PENDING']],auditEvents=[];
   let trashed=false;
