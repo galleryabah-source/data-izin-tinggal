@@ -1,12 +1,9 @@
 /**
  * Server-side CSV source verifier foundation.
  *
- * This is a private helper, not an RPC and not a Drive uploader. It accepts a
- * Blob that has already been obtained by a trusted server-side upload/archive
- * workflow. The current browser intake does not call it and does not upload the
- * original file, so existing CLIENT_ATTESTED records remain client-attested.
- *
- * XLSX and image/OCR sources are deliberately unsupported here.
+ * This is a private helper, not an RPC or Drive uploader. The protected Kanwil
+ * intake passes the received CSV Blob here before staging writes. XLSX and
+ * image/OCR sources remain outside this parser and retain their own evidence status.
  */
 function kanwilVerifyCsvBlobV1_(sourceBlob,browserEvidence,browserSha256){
   if(!sourceBlob||typeof sourceBlob.getBytes!=='function'||typeof sourceBlob.getDataAsString!=='function')
