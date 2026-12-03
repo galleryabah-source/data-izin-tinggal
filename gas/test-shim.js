@@ -138,6 +138,20 @@ let wrongWorkspaceDomain=false;
 try{workspaceIdentity('admin@gmail.com',{INTAL_WORKSPACE_IDENTITY_ENFORCEMENT:'true',INTAL_WORKSPACE_ALLOWED_DOMAINS:'example.gov.id'}).getWorkspaceIdentityV1_();}catch(e){wrongWorkspaceDomain=String(e.message)==='UNAUTHENTICATED';}
 assert(wrongWorkspaceDomain,'Workspace identity rejects non-allowlisted domain');
 
+let malformedWorkspaceIdentity=false;
+try{workspaceIdentity('admin@@example.gov.id',{INTAL_WORKSPACE_IDENTITY_ENFORCEMENT:'true',INTAL_WORKSPACE_ALLOWED_DOMAINS:'example.gov.id'}).getWorkspaceIdentityV1_();}catch(e){malformedWorkspaceIdentity=String(e.message)==='UNAUTHENTICATED';}
+assert(malformedWorkspaceIdentity,'Workspace identity rejects multiple @ separators');
+let malformedWorkspaceDomain=false;
+try{workspaceIdentity('admin@example..gov.id',{INTAL_WORKSPACE_IDENTITY_ENFORCEMENT:'true',INTAL_WORKSPACE_ALLOWED_DOMAINS:'example.gov.id'}).getWorkspaceIdentityV1_();}catch(e){malformedWorkspaceDomain=String(e.message)==='UNAUTHENTICATED';}
+assert(malformedWorkspaceDomain,'Workspace identity rejects malformed domain labels');
+let malformedWorkspaceLocal=false;
+try{workspaceIdentity('admin..user@example.gov.id',{INTAL_WORKSPACE_IDENTITY_ENFORCEMENT:'true',INTAL_WORKSPACE_ALLOWED_DOMAINS:'example.gov.id'}).getWorkspaceIdentityV1_();}catch(e){malformedWorkspaceLocal=String(e.message)==='UNAUTHENTICATED';}
+assert(malformedWorkspaceLocal,'Workspace identity rejects malformed local-part separators');
+let malformedWorkspacePolicy=false;
+try{workspaceIdentity('admin@example.gov.id',{INTAL_WORKSPACE_IDENTITY_ENFORCEMENT:'true',INTAL_WORKSPACE_ALLOWED_DOMAINS:'example..gov.id'}).getWorkspaceIdentityV1_();}catch(e){malformedWorkspacePolicy=String(e.message)==='WORKSPACE_DOMAIN_POLICY_INVALID';}
+assert(malformedWorkspacePolicy,'Workspace identity rejects malformed allowed-domain policy');
+
+
 
 const periodClosingCode=read('PeriodClosingService.gs');
 assert(periodClosingCode.includes('if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(period))'),'Period closing accepts only valid YYYY-MM calendar months');
