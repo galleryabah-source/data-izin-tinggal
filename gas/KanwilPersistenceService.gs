@@ -799,7 +799,7 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
     const {r:row,i:index}=matches[0],state=String(row[h.state]||''),currentRevision=Number(row[h.revision]||0);
     if(currentRevision!==expected)throw new Error('KANWIL_REVISION_CONFLICT');
     const currentPayloadForCorrection=(()=>{try{return JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(error){return {};}})();
-    const correctableIncomplete=state==='REVIEW_REQUIRED'&&kanwilOperationalCompletenessErrorsV1_(currentPayloadForCorrection).length>0;
+    const correctableReviewRequired=state==='REVIEW_REQUIRED';
     const requestedRecordId=String(sourceRecordId||'').trim();
     let committedRecordIndex=-1,committedRecordHeader=null;
     if(state==='COMMITTED'){
@@ -811,7 +811,7 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
       if(Number(recordMatches[0].record[committedRecordHeader.current_revision]||0)!==expected||String(recordMatches[0].record[committedRecordHeader.current_payload_sha256]||'')!==String(row[h.payload_sha256]||''))throw new Error('KANWIL_COMMITTED_RECORD_REVISION_CONFLICT');
     }
     const committedCorrection=state==='COMMITTED'&&committedRecordIndex>0;
-    if(!['REJECTED','VALIDATION_REQUIRED'].includes(state)&&!correctableIncomplete&&!committedCorrection)throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED');
+    if(!['REJECTED','VALIDATION_REQUIRED'].includes(state)&&!correctableReviewRequired&&!committedCorrection)throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED');
     if(String(row[h.created_by]||'').toLowerCase()!==String(user.email||'').toLowerCase()&&!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_REVISION_ACTOR_NOT_ORIGINAL_SUBMITTER');
     const raw=kanwilLoosePayloadV1_(payload&&payload.values?payload.values:payload||{});
     let normalized=raw,errors=[];
