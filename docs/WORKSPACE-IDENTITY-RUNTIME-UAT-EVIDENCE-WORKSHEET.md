@@ -44,11 +44,14 @@ For each case, record the test account class/role only. Do not write personal em
 
 ## Storage and access checks
 
+The probe must resolve the signed-in identity and UAT domain before opening storage. The dedicated permission is necessarily evaluated from the synthetic UAT PERMISSIONS fixture after the UAT spreadsheet is opened; therefore, the denied operator test must verify that only synthetic UAT fixtures were read, no result payload was returned, and no state was changed. It must not be described as denial before spreadsheet open.
+
+
 | Check | Expected | Result | Evidence |
 |---|---|---|---|
 | UAT probe opens only UAT spreadsheet | No fallback to canonical storage | NOT RUN | |
 | UAT spreadsheet access under USER_ACCESSING | Actual caller ACL behavior recorded | NOT RUN | |
-| Operator without UAT admin permission | Denied before spreadsheet open | NOT RUN | |
+| Operator without UAT admin permission | Denied after reading only synthetic UAT USERS/PERMISSIONS fixtures; no success payload | NOT RUN | |
 | UAT spreadsheet missing/unshared | Fail closed; no canonical fallback | NOT RUN | |
 | Public TV routes | Allowlisted aggregate projection only | NOT RUN | |
 | Protected RPC guard | Server-side authorization before side effects | CI PASS / runtime NOT RUN | |
