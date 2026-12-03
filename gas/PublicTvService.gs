@@ -65,6 +65,11 @@ function sanitizePublicTvDashboard_(d){
 }
 
 function sanitizePublicTvMap_(m){
+  const coordinate_=(value,min,max)=>{
+    if(value===null||value===undefined||String(value).trim()==='')return null;
+    const number=Number(value);
+    return Number.isFinite(number)&&number>=min&&number<=max?number:null;
+  };
   return {
     datasetKey:String(m.datasetKey||''),
     rowCount:Number(m.rowCount||0),
@@ -76,8 +81,8 @@ function sanitizePublicTvMap_(m){
     },
     markers:(m.markers||[]).map(x=>({
       kantor_imigrasi:String(x.kantor_imigrasi||''),
-      latitude:Number(x.latitude),
-      longitude:Number(x.longitude),
+      latitude:coordinate_(x.latitude,-90,90),
+      longitude:coordinate_(x.longitude,-180,180),
       total:Number(x.total||0),
       metricValue:Number(x.metricValue||0),
       rows:Number(x.rows||0)
