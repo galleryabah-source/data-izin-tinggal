@@ -2336,6 +2336,7 @@ assert(kanwilManifest.includes("getKanwilWorkspaceDataV1:{access:'protected',per
 assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis')&&kanwilEntryHtml.includes('<th>Aksi</th>'),'Kanwil workspace UI renders finalized records, KPI summary, and per-record actions');
 assert(kanwilEntryHtml.includes('function syncKanwilPeriodControls()')&&kanwilEntryHtml.includes("kpeYearWrap:mode==='YEAR'")&&kanwilEntryHtml.includes("kpeFromWrap:mode==='CUSTOM'")&&kanwilEntryHtml.includes('syncKanwilPeriodControls();'),'Kanwil period selector synchronizes year, month, and custom date controls on change and initial render');
 assert(kanwilEntryHtml.includes('.kpe [hidden]{display:none!important}'),'Kanwil period controls honor the hidden attribute despite host page CSS');
+assert(kanwilEntryHtml.includes('Print/PDF output intentionally excludes the on-screen quality note and generated-attribution footer.')&&!kanwilEntryHtml.includes("html+='<p class=\"report-footnote\">Dicetak dari INTAL WEB APP"),'Kanwil PDF print output excludes quality note and generated-attribution footer');
 assert(kanwilPersistence.includes("!/^\\d{4}-\\d{2}$/.test(month)"),'Kanwil MONTH filter accepts canonical YYYY-MM input');
 assert(kanwilPersistence.includes("!/^\\d{4}$/.test(year)"),'Kanwil YEAR filter accepts four-digit year input');
 assert(kanwilPersistence.includes('record_revision:Number(record.current_revision||0)'),'Kanwil workspace exposes the current revision number for optimistic record correction');
