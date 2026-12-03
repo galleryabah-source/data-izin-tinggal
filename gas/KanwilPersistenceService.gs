@@ -25,6 +25,8 @@ function kanwilRequireReady_(){
  */
 function kanwilRequireFinalRecordsReadReadyV1_(){
   const id=kanwilStagingSpreadsheetId_();
+  const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
+  if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
   const ss=SpreadsheetApp.openById(id);
   if(!ss||String(ss.getId())!==id)throw new Error('KANWIL_RECORDS_STORAGE_IDENTITY_MISMATCH');
   const sheet=ss.getSheetByName('KANWIL_RECORDS');
@@ -32,7 +34,14 @@ function kanwilRequireFinalRecordsReadReadyV1_(){
   const expected=KANWIL_STAGING_SHEETS_V1.records;
   const actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getValues()[0].map(String);
   if(actual.length!==expected.length||actual.join('|')!==expected.join('|'))throw new Error('KANWIL_RECORDS_SCHEMA_MISMATCH');
-  return {spreadsheet:ss,records:sheet};
+  const scopeIndex=actual.indexOf('kanwil_scope_id');
+  if(scopeIndex<0)throw new Error('KANWIL_RECORDS_SCOPE_COLUMN_MISSING');
+  if(sheet.getLastRow()>1){
+    const rows=sheet.getRange(2,1,sheet.getLastRow()-1,actual.length).getValues();
+    if(rows.some(row=>String(row[scopeIndex]||'').trim()!==scope))
+      throw new Error('KANWIL_RECORD_SCOPE_MISMATCH');
+  }
+  return {spreadsheet:ss,records:sheet,scopeId:scope};
 }
 function kanwilSheets_(ss){
   const out={};
@@ -80,6 +89,61 @@ function kanwilHashV1_(value){
   const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(value),Utilities.Charset.UTF_8);
   return bytes.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');
 }
+function kanwilSha256BytesV1_(bytes){
+  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes);
+  return digest.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');
+}
+function kanwilHasByteSignatureV1_(bytes,signature){
+  return Array.isArray(bytes)&&bytes.length>=signature.length&&signature.every((value,index)=>(Number(bytes[index])&255)===value);
+}
+function kanwilValidateSourceFileEnvelopeV1_(channel,fileName,mime,bytes){
+  const sourceChannel=String(channel||'').toUpperCase();
+  const name=String(fileName||'').trim();
+  const extension=(name.split('.').pop()||'').toLowerCase();
+  const contentType=String(mime||'application/octet-stream').split(';')[0].trim().toLowerCase();
+  const extensions={
+    CSV:['csv'],EXCEL:['xlsx','xls'],
+    SCREENSHOT:['png','jpg','jpeg'],CAMERA_PHOTO:['png','jpg','jpeg']
+  };
+  if(!extensions[sourceChannel]||!extensions[sourceChannel].includes(extension))
+    throw new Error('KANWIL_SOURCE_FILE_CHANNEL_EXTENSION_MISMATCH');
+  const mimeAllowlist={
+    csv:['text/csv','text/plain','application/vnd.ms-excel','application/octet-stream'],
+    xlsx:['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/octet-stream','application/zip'],
+    xls:['application/vnd.ms-excel','application/octet-stream'],
+    png:['image/png','application/octet-stream'],
+    jpg:['image/jpeg','image/jpg','application/octet-stream'],
+    jpeg:['image/jpeg','image/jpg','application/octet-stream']
+  };
+  if(!mimeAllowlist[extension].includes(contentType))
+    throw new Error('KANWIL_SOURCE_FILE_MIME_EXTENSION_MISMATCH');
+  if(!Array.isArray(bytes)||!bytes.length)throw new Error('KANWIL_SOURCE_FILE_BYTES_REQUIRED');
+  if(extension==='xlsx'&&!kanwilHasByteSignatureV1_(bytes,[0x50,0x4b,0x03,0x04]))
+    throw new Error('KANWIL_XLSX_SIGNATURE_INVALID');
+  if(extension==='xls'&&!kanwilHasByteSignatureV1_(bytes,[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]))
+    throw new Error('KANWIL_XLS_SIGNATURE_INVALID');
+  if(extension==='png'&&!kanwilHasByteSignatureV1_(bytes,[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))
+    throw new Error('KANWIL_PNG_SIGNATURE_INVALID');
+  if((extension==='jpg'||extension==='jpeg')&&!kanwilHasByteSignatureV1_(bytes,[0xff,0xd8,0xff]))
+    throw new Error('KANWIL_JPEG_SIGNATURE_INVALID');
+  if(extension==='csv'&&bytes.some(value=>(Number(value)&255)===0))
+    throw new Error('KANWIL_CSV_BINARY_CONTENT_REJECTED');
+  return {extension,contentType};
+}
+function kanwilAssertCsvRowsMatchV1_(clientRows,serverRows){
+  if(!Array.isArray(clientRows)||!Array.isArray(serverRows)||clientRows.length!==serverRows.length)
+    throw new Error('KANWIL_BROWSER_SERVER_ROW_COUNT_MISMATCH');
+  clientRows.forEach((client,index)=>{
+    const server=serverRows[index]||{};
+    if(Number(client&&client.sourceRowNumber)!==Number(server.sourceRowNumber))
+      throw new Error('KANWIL_BROWSER_SERVER_ROW_NUMBER_MISMATCH');
+    const clientValues=kanwilLoosePayloadV1_(client&&(client.normalizedValues||client.values||client.rawValues)||{});
+    const serverValues=kanwilLoosePayloadV1_(server.normalizedValues||{});
+    if(JSON.stringify(clientValues)!==JSON.stringify(serverValues))
+      throw new Error('KANWIL_BROWSER_SERVER_ROW_CONTENT_MISMATCH');
+  });
+  return true;
+}
 function kanwilBuildExistingIdempotencyIndexV1_(rows,keyIndex,hashIndex){
   const index=new Map();
   (rows||[]).forEach(row=>{
@@ -117,20 +181,21 @@ function kanwilIsExplicitOwnerV1_(user){
   const email=String(user&&user.email||'').trim().toLowerCase();
   if(!email)return false;
   const configured=String(PropertiesService.getScriptProperties().getProperty('KANWIL_OWNER_EMAILS')||'').trim();
-  const configuredOwners=configured.split(/[;,\\s]+/).map(value=>value.trim().toLowerCase()).filter(Boolean);
-  // Explicit owner authorization supplied by the project owner; Script Properties may extend this allowlist.
-  const codeOwners=['galleryabah@gmail.com'];
-  return codeOwners.includes(email)||configuredOwners.includes(email);
+  const configuredOwners=configured.split(/[;,\s]+/).map(value=>value.trim().toLowerCase()).filter(Boolean);
+  // Privileged owner identities are configuration, never embedded in source code.
+  return configuredOwners.includes(email);
 }
 function getKanwilEntryStatus(){
   requireBackOfficeAccess_();
   const readiness=kanwilStagingReadinessV1_();
-  const folderId=String(PropertiesService.getScriptProperties().getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
+  const props=PropertiesService.getScriptProperties();
+  const folderId=String(props.getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
+  const scopeConfigured=!!String(props.getProperty('KANWIL_SCOPE_ID')||'').trim();
   let driveReady=false;
   if(folderId){try{const folder=DriveApp.getFolderById(folderId);driveReady=!!folder&&String(folder.getId())===folderId;}catch(error){}}
-  const enabled=kanwilEntryEnabled_()&&readiness.ready&&driveReady;
-  const reason=!readiness.ready?readiness.reason:(!driveReady?'DRIVE_FOLDER_NOT_READY':(kanwilEntryEnabled_()?'READY':'FEATURE_FLAG_OFF'));
-  return {enabled,configured:readiness.ready,driveConfigured:driveReady,reason,
+  const enabled=kanwilEntryEnabled_()&&readiness.ready&&driveReady&&scopeConfigured;
+  const reason=!readiness.ready?readiness.reason:(!scopeConfigured?'KANWIL_SCOPE_ID_NOT_CONFIGURED':(!driveReady?'DRIVE_FOLDER_NOT_READY':(kanwilEntryEnabled_()?'READY':'FEATURE_FLAG_OFF')));
+  return {enabled,configured:readiness.ready,driveConfigured:driveReady,scopeConfigured,reason,
     writeMode:'ISOLATED_KANWIL_STAGING',canonicalWrites:false};
 }
 function saveKanwilApplication(payload){
@@ -184,23 +249,21 @@ function saveKanwilImportBatch(payload){
   const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),x=payload&&typeof payload==='object'?payload:{};
   const source=x.sourceFile&&typeof x.sourceFile==='object'?x.sourceFile:{},channel=String(x.sourceChannel||'').toUpperCase();
   if(!['CSV','EXCEL','SCREENSHOT','CAMERA_PHOTO'].includes(channel))throw new Error('KANWIL_SOURCE_CHANNEL_INVALID');
-  const fileName=kanwilSafeCellTextV1_(String(source.name||'').replace(/[\\/\\\\]/g,'_').slice(0,255));
+  const fileName=kanwilSafeCellTextV1_(String(source.name||'').replace(/[\/\\]/g,'_').slice(0,255));
   const clientSha=String(source.sha256||'').toLowerCase(),size=Number(source.size||0),mime=kanwilSafeCellTextV1_(String(source.mime||'application/octet-stream').slice(0,120));
   if(!fileName||! /^[a-f0-9]{64}$/.test(clientSha))throw new Error('KANWIL_SOURCE_FILE_METADATA_INVALID');
-  // Base64 crosses google.script.run as text; cap raw bytes to keep RPC payload bounded.
   if(!Number.isSafeInteger(size)||size<1||size>10*1024*1024)throw new Error('KANWIL_SOURCE_FILE_SIZE_INVALID');
   const base64=String(source.base64Data||'');
   if(!base64||base64.length>14*1024*1024||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))throw new Error('KANWIL_SOURCE_FILE_BYTES_REQUIRED');
   const bytes=Utilities.base64Decode(base64);
   if(bytes.length!==size)throw new Error('KANWIL_SOURCE_FILE_SIZE_MISMATCH');
-  const shaBytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes);
-  const sha=shaBytes.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');
+  kanwilValidateSourceFileEnvelopeV1_(channel,fileName,mime,bytes);
+  const sha=kanwilSha256BytesV1_(bytes);
   if(sha!==clientSha)throw new Error('KANWIL_SOURCE_FILE_HASH_MISMATCH');
-  const folderId=String(PropertiesService.getScriptProperties().getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
+  const records=Array.isArray(x.records)?x.records:[];  const folderId=String(PropertiesService.getScriptProperties().getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
   if(!folderId)throw new Error('KANWIL_DRIVE_FOLDER_NOT_CONFIGURED');
   const folder=DriveApp.getFolderById(folderId);
   if(!folder||folder.getId()!==folderId)throw new Error('KANWIL_DRIVE_FOLDER_IDENTITY_MISMATCH');
-  const records=Array.isArray(x.records)?x.records:[];
   if(!records.length||records.length>500)throw new Error('KANWIL_IMPORT_ROW_LIMIT');
   const sourceEvidence=x.sourceEvidence&&typeof x.sourceEvidence==='object'?x.sourceEvidence:{};
   const tabularSource=channel==='CSV'||channel==='EXCEL';
@@ -218,6 +281,11 @@ function saveKanwilImportBatch(payload){
       if(Number(sourceEvidence.sourceRowNumbers[index])!==Number(row.sourceRowNumber))
         throw new Error('KANWIL_SOURCE_ROW_MANIFEST_MISMATCH');
     });
+  }
+  let serverCsvVerification=null;
+  if(channel==='CSV'){
+    serverCsvVerification=kanwilVerifyCsvBlobV1_(Utilities.newBlob(bytes,mime,fileName),sourceEvidence,clientSha);
+    kanwilAssertCsvRowsMatchV1_(records,serverCsvVerification.records);
   }
   const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
   if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
@@ -328,8 +396,9 @@ function saveKanwilImportBatch(payload){
     };
     const batchRow=KANWIL_STAGING_SHEETS_V1.batches.map(k=>batchValues[k]??'');
     const sourceRowNumbers=records.map((record,index)=>Number(record&&record.sourceRowNumber!==undefined?record.sourceRowNumber:index+1));
-    const sourceDataRowCount=tabularSource?Number(sourceEvidence.sourceDataRowCount):null;
-    const sourceEvidenceStatus=tabularSource?'CLIENT_ATTESTED':'UNAVAILABLE';
+    const effectiveSourceEvidence=serverCsvVerification?serverCsvVerification.sourceEvidence:sourceEvidence;
+    const sourceDataRowCount=tabularSource?Number(effectiveSourceEvidence.sourceDataRowCount):null;
+    const sourceEvidenceStatus=serverCsvVerification?'SERVER_VERIFIED_CSV':(tabularSource?'CLIENT_ATTESTED':'UNAVAILABLE');
     const sourceRowManifestSha256=kanwilHashV1_({fileSha256:sha,parserVersion,sourceDataRowCount,
       parsedRecordCount:records.length,sourceRowNumbers});
     const fileValues={file_id:fileId,batch_id:batchId,source_filename:fileName,source_file_sha256:sha,
@@ -337,7 +406,7 @@ function saveKanwilImportBatch(payload){
       source_data_row_count:sourceDataRowCount===null?'':sourceDataRowCount,parsed_record_count:records.length,
       source_row_manifest_sha256:sourceRowManifestSha256,source_evidence_status:sourceEvidenceStatus,
       parser_version:parserVersion,processing_state:'PARSED',drive_file_id:'',drive_file_url:'',storage_status:'PENDING',
-      server_verified_sha256:sha,created_by:user.email,created_at:now};
+      server_verified_sha256:'',created_by:user.email,created_at:now};
     const fileRow=KANWIL_STAGING_SHEETS_V1.files.map(k=>fileValues[k]??'');
     const checkpoint=kanwilCheckpointV1_(sheets,['batches','files','staging','events','audit']);
     let driveFile=null;
@@ -345,6 +414,10 @@ function saveKanwilImportBatch(payload){
       const blob=Utilities.newBlob(bytes,mime,fileName);
       driveFile=folder.createFile(blob);
       if(!driveFile||!driveFile.getId())throw new Error('KANWIL_DRIVE_FILE_CREATE_FAILED');
+      const archivedBytes=driveFile.getBlob().getBytes();
+      const archivedSha=kanwilSha256BytesV1_(archivedBytes);
+      if(archivedBytes.length!==size||archivedSha!==sha)throw new Error('KANWIL_DRIVE_ARCHIVE_READBACK_MISMATCH');
+      fileValues.server_verified_sha256=archivedSha;
       fileValues.drive_file_id=driveFile.getId();
       fileValues.drive_file_url=driveFile.getUrl();
       fileValues.storage_status='STORED';
@@ -373,8 +446,16 @@ function kanwilLoosePayloadV1_(input){
 
 function listKanwilApplications(filters){
   requireBackOfficeAccess_();const ss=kanwilRequireReady_(),sheets=kanwilSheets_(ss),f=filters||{};
-  const values=sheets.staging.getDataRange().getValues();if(values.length<2)return {ok:true,rows:[]};
-  const h=kanwilHeader_(sheets.staging),files=kanwilRowsAsObjectsV1_(sheets.files),fileById=new Map(files.map(file=>[String(file.file_id||''),file]));
+  const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
+  if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
+  const scopedBatchIds=new Set(kanwilRowsAsObjectsV1_(sheets.batches)
+    .filter(batch=>String(batch.kanwil_scope_id||'').trim()===scope)
+    .map(batch=>String(batch.batch_id||'')));
+  const h=kanwilHeader_(sheets.staging),allValues=sheets.staging.getDataRange().getValues();
+  const values=allValues.length?[allValues[0],...allValues.slice(1).filter(row=>scopedBatchIds.has(String(row[h.batch_id]||'')))]:[];
+  if(values.length<2)return {ok:true,rows:[]};
+  const files=kanwilRowsAsObjectsV1_(sheets.files).filter(file=>scopedBatchIds.has(String(file.batch_id||'')));
+  const fileById=new Map(files.map(file=>[String(file.file_id||''),file]));
   const status=String(f.state||'').trim().toUpperCase(),limit=Math.min(200,Math.max(1,Number(f.limit)||100));
   const rows=values.slice(1).filter(r=>r[h.staging_id]&&(status?String(r[h.state]).toUpperCase()===status:!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())))
     .slice(-limit).reverse().map(r=>{
