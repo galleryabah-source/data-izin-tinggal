@@ -57,6 +57,12 @@ const tvHtml=fs.readFileSync(path.join(__dirname,'tv.html'),'utf8');
 const tvScriptMatch=tvHtml.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
 assert(!!tvScriptMatch,'INTAL TV HTML contains a script block');
 try{new Function(tvScriptMatch[1]);}catch(e){throw new Error('TEST FAILED: INTAL TV script syntax: '+e.message);}
+const workspaceStatusDoc=fs.readFileSync(path.join(__dirname,'..','docs','INTAL-FULL-HARDENING-STATUS-AND-WORKSPACE-UAT-2026-12-03.md'),'utf8');
+const workspaceSameProjectDoc=fs.readFileSync(path.join(__dirname,'..','docs','INTAL-WORKSPACE-IDENTITY-UAT-SAME-PROJECT.md'),'utf8');
+assert(workspaceStatusDoc.includes('existing Apps Script project with a second, non-production web-app deployment'),'Workspace UAT uses the existing project and a separate deployment');
+assert(!workspaceStatusDoc.includes('Runtime testing must use a separate Apps Script project'),'Workspace UAT documentation does not mandate a conflicting second project');
+assert(workspaceStatusDoc.includes('INTAL_WORKSPACE_UAT_SPREADSHEET_ID')&&workspaceStatusDoc.includes('Do not toggle'),'UAT storage and global enforcement properties are explicitly isolated');
+assert(workspaceSameProjectDoc.includes('must not call canonical `getDb_()`')&&workspaceSameProjectDoc.includes('Do not toggle the project-wide'),'Same-project UAT probe cannot reuse canonical storage or change global enforcement');
 const authCode=read('Auth.gs');
 assert(authCode.includes('function bootstrapAdmin_(')&&!authCode.includes('function bootstrapAdmin('),'bootstrap admin bootstrap is private to Apps Script editor and not callable from google.script.run');
 const SHEETS={USERS:'USERS',PERMISSIONS:'PERMISSIONS'};
