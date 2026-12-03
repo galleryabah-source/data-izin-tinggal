@@ -66,7 +66,8 @@ function sanitizePublicTvDashboard_(d){
 
 function sanitizePublicTvMap_(m){
   const coordinate_=(value,min,max)=>{
-    if(value===null||value===undefined||String(value).trim()==='')return null;
+    if(value===null||value===undefined||(typeof value!=='number'&&typeof value!=='string'))return null;
+    if(typeof value==='string'&&value.trim()==='')return null;
     const number=Number(value);
     return Number.isFinite(number)&&number>=min&&number<=max?number:null;
   };
