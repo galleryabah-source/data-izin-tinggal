@@ -33,6 +33,11 @@ function normalizeInteger_(value,key){
   const s=String(value===null||value===undefined?'':value).trim();if(s==='')throw new Error(key+' wajib diisi.');
   const n=Number(s.replace(/,/g,''));if(!Number.isFinite(n)||!Number.isInteger(n)||n<0)throw new Error(key+' harus bilangan bulat >= 0.');return n;
 }
+function assertImportCellSafeV1_(value,key){
+  if(typeof value!=='string')return;
+  const candidate=value.replace(/^[\\s\\uFEFF]+/,'');
+  if(/^[=+\\-@]/.test(candidate))throw new Error('IMPORT_FORMULA_INJECTION_BLOCKED: '+String(key||'cell'));
+}
 function validateRows_(schema,rows){
   if(rows.length>APP.MAX_IMPORT_ROWS)throw new Error('Maksimum '+APP.MAX_IMPORT_ROWS+' baris per import.');
   const errors=[],valid=[],duplicateRows=[];
@@ -57,6 +62,7 @@ function validateRows_(schema,rows){
   rows.forEach((r,n)=>{
     const rowNumber=n+2;if(r.length!==inputColumns.length){errors.push({row:rowNumber,error:'Jumlah kolom tidak sesuai'});return;}
     try{
+      r.forEach((value,index)=>assertImportCellSafeV1_(value,inputColumns[index]));
       let out;
       if(contract){
         out=contract.columns.map(key=>{
