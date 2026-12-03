@@ -2190,6 +2190,22 @@ const kanwilServiceVariantRows=[
 ];
 const kanwilServiceVariantCounts=kanwilAnalytics.buildKanwilAggregateV1_(kanwilServiceVariantRows).jumlahLayanan;
 assert(kanwilServiceVariantCounts.length===2&&kanwilServiceVariantCounts.find(x=>x.label==='CONVERSION').count===5&&kanwilServiceVariantCounts.find(x=>x.label==='EXTEND').count===1,'Kanwil service analytics merges punctuation, separator, case, and OCR annotation variants into canonical service labels');
+const kanwilProductTypeRows=[
+ {jenis_produk:'V2-2D21-P)-E31'},{jenis_produk:'V2-2D21-PJ-E31'},
+ {jenis_produk:'[TASITAP_SPOUSE'},{jenis_produk:'ITASITAP_SPOUSE'},
+ {jenis_produk:'[TASITAP_SPOUSEIDN'},{jenis_produk:'ITASITAP_SPOUSEIDN'},
+ {jenis_produk:'ITASITAPSY_CHILD'},{jenis_produk:'ITASITAPSY CHILD'},
+ {jenis_produk:'ITASITAP_EMPLOYMENT ~~'},{jenis_produk:'ITASITAP_EMPLOYMENT'},
+ {jenis_produk:'ITASITAP_RETIREMENT ~~'},{jenis_produk:'ITASITAP_RETIREMENT'}
+];
+const kanwilProductTypeCounts=kanwilAnalytics.buildKanwilAggregateV1_(kanwilProductTypeRows).jenisProduk;
+assert(kanwilProductTypeCounts.length===6,'Kanwil product type aliases collapse into six canonical product types');
+assert(kanwilProductTypeCounts.find(x=>x.label==='V2-2D21-PJ-E31').count===2,'Kanwil product type fixes V2-2D21-P)-E31 OCR typo');
+assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_SPOUSE').count===2,'Kanwil product type removes erroneous leading bracket from spouse alias');
+assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_SPOUSEIDN').count===2,'Kanwil product type removes erroneous leading bracket from spouse IDN alias');
+assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAPSY CHILD').count===2,'Kanwil product type normalizes child separator');
+assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_EMPLOYMENT').count===2,'Kanwil product type removes trailing OCR tildes from employment');
+assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_RETIREMENT').count===2,'Kanwil product type removes trailing OCR tildes from retirement');
 const kanwilAggregate=kanwilAnalytics.buildKanwilAggregateV1_(kanwilSampleRows);
 assert(kanwilAggregate.totalPermohonan===3,'Kanwil aggregate counts application records');
 assert(kanwilAggregate.jumlahLayanan.find(x=>x.label==='CONVERSION').count===2,'Kanwil aggregate groups service counts');
