@@ -5,12 +5,16 @@ function workspaceIdentityEnforcementEnabledV1_(){
 function getWorkspaceIdentityV1_(){
   const email=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
   if(!email)throw new Error('UNAUTHENTICATED');
+  const emailParts=email.split('@'),local=emailParts[0]||'',domain=emailParts[1]||'';
+  const domainPattern=/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))+$/;
+  const localPattern=/^[a-z0-9.!#$%&'*+\/= ?^_`{|}~-]+$/.source.replace(' ','');
+  if(emailParts.length!==2||!local||!domain||!new RegExp(localPattern).test(local)||local.startsWith('.')||local.endsWith('.')||local.includes('..')||!domainPattern.test(domain))
+    throw new Error('UNAUTHENTICATED');
   const rawDomains=String(PropertiesService.getScriptProperties().getProperty('INTAL_WORKSPACE_ALLOWED_DOMAINS')||'').trim();
-  const domains=rawDomains.split(/[;,\s]+/).map(x=>x.trim().toLowerCase().replace(/^@/,'')).filter(Boolean);
-  if(!domains.length)throw new Error('WORKSPACE_DOMAIN_POLICY_MISSING');
-  const at=email.lastIndexOf('@');
-  const domain=at>0?email.slice(at+1):'';
-  if(!domain||!domains.includes(domain))throw new Error('UNAUTHENTICATED');
+  const configuredDomains=rawDomains.split(/[;,\s]+/).map(x=>x.trim().toLowerCase().replace(/^@/,'')).filter(Boolean);
+  if(!configuredDomains.length)throw new Error('WORKSPACE_DOMAIN_POLICY_MISSING');
+  if(configuredDomains.some(x=>!domainPattern.test(x)))throw new Error('WORKSPACE_DOMAIN_POLICY_INVALID');
+  if(!configuredDomains.includes(domain))throw new Error('UNAUTHENTICATED');
   return {email,domain,provider:'GOOGLE_WORKSPACE'};
 }
 function getCurrentIdentity_(){
