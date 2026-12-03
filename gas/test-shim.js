@@ -2412,3 +2412,85 @@ assert(kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_APPROVE'"
 assert(kanwilPersistenceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())"),'Rejected and owner-cancelled Kanwil submissions are excluded from the active queue but retained in staging/audit');
 assert(kanwilPageSource.includes('Lihat riwayat penolakan')&&kanwilPageSource.includes("state:kanwilShowRejected?'REJECTED':''"),'Kanwil UI separates active requests from retained rejection history');
 assert(kanwilPageSource.includes('berhasil masuk KANWIL_RECORDS')&&kanwilPageSource.includes('loadKanwilWorkspace();'),'Kanwil approval confirms final record creation and refreshes final table and analytics');
+
+
+/* P0 GIS coordinate validation: blank/null and out-of-range values never coerce to 0,0. */
+const officeCoordinateSource=read('OfficeReferenceService.gs');
+const officeCoordinateApi=new Function(officeCoordinateSource+'\nreturn {parseOfficeCoordinate_};')();
+assert(officeCoordinateApi.parseOfficeCoordinate_(null,-90,90)===null,'Null latitude remains null');
+assert(officeCoordinateApi.parseOfficeCoordinate_('',-180,180)===null,'Blank longitude remains null');
+assert(officeCoordinateApi.parseOfficeCoordinate_('not-a-coordinate',-90,90)===null,'Malformed coordinate remains null');
+assert(officeCoordinateApi.parseOfficeCoordinate_(91,-90,90)===null,'Out-of-range latitude is rejected');
+assert(officeCoordinateApi.parseOfficeCoordinate_(181,-180,180)===null,'Out-of-range longitude is rejected');
+assert(officeCoordinateApi.parseOfficeCoordinate_(-6.9,-90,90)===-6.9,'Valid latitude is preserved');
+assert(officeCoordinateApi.parseOfficeCoordinate_(0,-180,180)===0,'Equator/prime-meridian zero remains a valid numeric coordinate');
+assert(officeCoordinateApi.parseOfficeCoordinate_(false,-90,90)===null,'Boolean values cannot masquerade as zero coordinates');
+const publicTvCoordinateSource=read('PublicTvService.gs');
+const publicTvCoordinateApi=new Function(publicTvCoordinateSource+'\nreturn {sanitizePublicTvMap_};')();
+const publicMapCoordinates=publicTvCoordinateApi.sanitizePublicTvMap_({markers:[
+  {kantor_imigrasi:'NULL',latitude:null,longitude:'',total:0,metricValue:0,rows:0},
+  {kantor_imigrasi:'INVALID',latitude:91,longitude:181,total:0,metricValue:0,rows:0},
+  {kantor_imigrasi:'VALID',latitude:-6.9,longitude:107.6,total:1,metricValue:1,rows:1}
+]});
+assert(publicMapCoordinates.markers[0].latitude===null&&publicMapCoordinates.markers[0].longitude===null,'Public TV preserves missing coordinates as null');
+assert(publicMapCoordinates.markers[1].latitude===null&&publicMapCoordinates.markers[1].longitude===null,'Public TV rejects out-of-range coordinates');
+assert(publicMapCoordinates.markers[2].latitude===-6.9&&publicMapCoordinates.markers[2].longitude===107.6,'Public TV preserves valid coordinates');
+
+/* P0 backup finalization: no snapshot is COMPLETE before durable final audit. */
+const backupFinalizerSource=read('BackupService.gs');
+const passportBackupFinalizerSource=read('PassportGovernanceService.gs');
+assert(backupFinalizerSource.indexOf("appendAudit_('BACKUP_SNAPSHOT_FINALIZE'")<backupFinalizerSource.indexOf("setSnapshotManifestStatusV1_(x.manifest,'COMPLETE')"),'Snapshot manifest cannot become COMPLETE before final audit succeeds');
+assert(backupFinalizerSource.includes("['status','AUDIT_PENDING']")&&backupFinalizerSource.includes('finalizeSnapshotCreationV1_({manifest,backupId'),'Residence snapshots remain unverified until audit finalization');
+assert((passportBackupFinalizerSource.match(/\['status','AUDIT_PENDING'\]/g)||[]).length===2,'Both Passport snapshot creators start in AUDIT_PENDING');
+assert((passportBackupFinalizerSource.match(/finalizeSnapshotCreationV1_\(/g)||[]).length===2,'Both Passport snapshot creators use the shared audit finalizer');
+function snapshotFinalizeFixture(options){
+  const state=[['key','value'],['status','AUDIT_PENDING']],auditEvents=[];
+  let trashed=false;
+  const manifest={
+    getDataRange:()=>({getValues:()=>state}),
+    getRange:(row,column)=>({setValue:value=>{
+      if(options&&options.failComplete&&value==='COMPLETE')throw new Error('MANIFEST_FINALIZE_FAILED');
+      state[row-1][column-1]=value;
+    }})
+  };
+  const api=new Function('appendAudit_','DriveApp','SpreadsheetApp',backupFinalizerSource+'\nreturn finalizeSnapshotCreationV1_;')(
+    (action,dataset,snapshot,count,status,details)=>{
+      auditEvents.push({action,status,details,manifestStatus:state[1][1]});
+      if(options&&options.failAudit&&action==='BACKUP_SNAPSHOT_CREATE')throw new Error('AUDIT_WRITE_FAILED');
+      if(options&&options.failFinalAudit&&action==='BACKUP_SNAPSHOT_FINALIZE'&&status==='SUCCESS')throw new Error('FINAL_AUDIT_WRITE_FAILED');
+    },
+    {getFileById:()=>({setTrashed:()=>{if(options&&options.failTrash)throw new Error('TRASH_FAILED');trashed=true;}})},
+    {flush:()=>{}}
+  );
+  return {run:()=>api({manifest,backupId:'snapshot-test-id',datasetKey:'TEST',snapshotId:'snapshot-id',rowCount:1,details:{}}),state,trashed:()=>trashed,auditEvents};
+}
+const snapshotFinalizeOk=snapshotFinalizeFixture({});
+snapshotFinalizeOk.run();
+assert(snapshotFinalizeOk.state[1][1]==='COMPLETE'&&!snapshotFinalizeOk.trashed(),'Snapshot completes only after creation and finalization audit events succeed');
+assert(snapshotFinalizeOk.auditEvents[0].status==='PENDING_FINALIZATION'&&snapshotFinalizeOk.auditEvents[1].status==='SUCCESS','Snapshot audit distinguishes prepared creation from completed finalization');
+assert(snapshotFinalizeOk.auditEvents[1].manifestStatus==='FINALIZING','Finalization audit is written while manifest remains non-COMPLETE');
+const snapshotAuditFailure=snapshotFinalizeFixture({failAudit:true});
+let snapshotAuditRollback=false;try{snapshotAuditFailure.run();}catch(e){snapshotAuditRollback=e.message==='SNAPSHOT_AUDIT_FAILED_ROLLED_BACK';}
+assert(snapshotAuditRollback&&snapshotAuditFailure.trashed()&&snapshotAuditFailure.state[1][1]==='AUDIT_FAILED_RECONCILIATION_REQUIRED','Creation audit failure invalidates and trashes the artifact');
+const snapshotAuditOrphan=snapshotFinalizeFixture({failAudit:true,failTrash:true});
+let snapshotReconciliationRequired=false;try{snapshotAuditOrphan.run();}catch(e){snapshotReconciliationRequired=e.message==='SNAPSHOT_AUDIT_FAILED_RECONCILIATION_REQUIRED:snapshot-test-id';}
+assert(snapshotReconciliationRequired&&!snapshotAuditOrphan.trashed()&&snapshotAuditOrphan.state[1][1]==='AUDIT_FAILED_RECONCILIATION_REQUIRED','Failed cleanup returns an explicit reconciliation identity');
+const snapshotManifestFailure=snapshotFinalizeFixture({failComplete:true});
+let snapshotFinalizeRollback=false;try{snapshotManifestFailure.run();}catch(e){snapshotFinalizeRollback=e.message==='SNAPSHOT_FINALIZE_FAILED_ROLLED_BACK';}
+assert(snapshotFinalizeRollback&&snapshotManifestFailure.trashed()&&snapshotManifestFailure.state[1][1]==='FINALIZATION_FAILED_RECONCILIATION_REQUIRED','Manifest finalization failure invalidates and rolls back the artifact');
+const snapshotFinalAuditFailure=snapshotFinalizeFixture({failFinalAudit:true});
+let snapshotFinalAuditRollback=false;try{snapshotFinalAuditFailure.run();}catch(e){snapshotFinalAuditRollback=e.message==='SNAPSHOT_FINAL_AUDIT_FAILED_ROLLED_BACK';}
+assert(snapshotFinalAuditRollback&&snapshotFinalAuditFailure.trashed()&&snapshotFinalAuditFailure.state[1][1]==='FINAL_AUDIT_FAILED_RECONCILIATION_REQUIRED','Final audit failure invalidates and rolls back the artifact');
+const snapshotFinalAuditOrphan=snapshotFinalizeFixture({failFinalAudit:true,failTrash:true});
+let snapshotFinalAuditReconciliation=false;try{snapshotFinalAuditOrphan.run();}catch(e){snapshotFinalAuditReconciliation=e.message==='SNAPSHOT_FINAL_AUDIT_FAILED_RECONCILIATION_REQUIRED:snapshot-test-id';}
+assert(snapshotFinalAuditReconciliation&&!snapshotFinalAuditOrphan.trashed()&&snapshotFinalAuditOrphan.state[1][1]==='FINAL_AUDIT_FAILED_RECONCILIATION_REQUIRED','Final audit and cleanup failures expose a reconciliation identity');
+
+/* Browser GIS renderers must not turn null coordinates back into 0,0. */
+const tvMapClientSource=read('tv.html');
+const tvMobileClientSource=read('tv-mobile.html');
+const workspaceMapClientSource=read('index.html');
+assert(tvMapClientSource.includes('function validMapCoordinate(value,min,max)')&&tvMapClientSource.includes('value===null||(typeof value===\'number\''),'INTAL TV accepts explicitly missing coordinates without numeric coercion');
+assert(tvMapClientSource.includes("typeof m.latitude!=='number'")&&tvMapClientSource.includes('const lat=m.latitude,lng=m.longitude'),'INTAL TV skips invalid map markers without Number(null) coercion');
+assert(tvMobileClientSource.includes("typeof p.latitude==='number'")&&tvMobileClientSource.includes("typeof p.longitude==='number'") ,'INTAL TV Mobile excludes service points without verified numeric coordinates');
+assert(tvMobileClientSource.includes("const lat=p.latitude,lng=p.longitude;if(typeof lat!=='number'") ,'INTAL TV Mobile skips null GIS markers instead of placing them at 0,0');
+assert(workspaceMapClientSource.includes("if(typeof m.latitude!=='number'")&&workspaceMapClientSource.includes("typeof m.longitude!=='number'"),'Back-office GIS skips null coordinates instead of coercing them to 0,0');
