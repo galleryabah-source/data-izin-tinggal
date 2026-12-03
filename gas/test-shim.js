@@ -2424,6 +2424,7 @@ assert(officeCoordinateApi.parseOfficeCoordinate_(91,-90,90)===null,'Out-of-rang
 assert(officeCoordinateApi.parseOfficeCoordinate_(181,-180,180)===null,'Out-of-range longitude is rejected');
 assert(officeCoordinateApi.parseOfficeCoordinate_(-6.9,-90,90)===-6.9,'Valid latitude is preserved');
 assert(officeCoordinateApi.parseOfficeCoordinate_(0,-180,180)===0,'Equator/prime-meridian zero remains a valid numeric coordinate');
+assert(officeCoordinateApi.parseOfficeCoordinate_(false,-90,90)===null,'Boolean values cannot masquerade as zero coordinates');
 const publicTvCoordinateSource=read('PublicTvService.gs');
 const publicTvCoordinateApi=new Function(publicTvCoordinateSource+'\nreturn {sanitizePublicTvMap_};')();
 const publicMapCoordinates=publicTvCoordinateApi.sanitizePublicTvMap_({markers:[
