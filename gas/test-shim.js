@@ -61,8 +61,8 @@ const workspaceStatusDoc=fs.readFileSync(path.join(__dirname,'..','docs','INTAL-
 const workspaceSameProjectDoc=fs.readFileSync(path.join(__dirname,'..','docs','INTAL-WORKSPACE-IDENTITY-UAT-SAME-PROJECT.md'),'utf8');
 assert(workspaceStatusDoc.includes('existing Apps Script project with a second, non-production web-app deployment'),'Workspace UAT uses the existing project and a separate deployment');
 assert(!workspaceStatusDoc.includes('Runtime testing must use a separate Apps Script project'),'Workspace UAT documentation does not mandate a conflicting second project');
-assert(workspaceStatusDoc.includes('INTAL_WORKSPACE_UAT_SPREADSHEET_ID')&&workspaceStatusDoc.includes('Do not toggle'),'UAT storage and global enforcement properties are explicitly isolated');
-assert(workspaceSameProjectDoc.includes('must not call canonical `getDb_()`')&&workspaceSameProjectDoc.includes('Do not toggle the project-wide'),'Same-project UAT probe cannot reuse canonical storage or change global enforcement');
+assert(workspaceStatusDoc.includes('INTAL_WORKSPACE_UAT_SPREADSHEET_ID')&&workspaceStatusDoc.includes('INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS')&&workspaceStatusDoc.includes('Do not toggle'),'UAT storage, domain policy, and global enforcement properties are explicitly isolated');
+assert(workspaceSameProjectDoc.includes('must not call canonical `getDb_()`')&&workspaceSameProjectDoc.includes('Do not toggle the project-wide')&&workspaceSameProjectDoc.includes('`workspace.uat.probe`'),'Same-project UAT probe cannot reuse canonical storage, change global enforcement, or omit its dedicated permission');
 const authCode=read('Auth.gs');
 assert(authCode.includes('function bootstrapAdmin_(')&&!authCode.includes('function bootstrapAdmin('),'bootstrap admin bootstrap is private to Apps Script editor and not callable from google.script.run');
 const SHEETS={USERS:'USERS',PERMISSIONS:'PERMISSIONS'};
