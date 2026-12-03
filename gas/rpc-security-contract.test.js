@@ -123,6 +123,13 @@ for(const [name,policy] of Object.entries(manifest)){
     assert(!/\b(?:commitImport|appendAudit_|adminCreateUser|saveRunningText|deleteRunningText|closePeriod|reopenPeriod)\s*\(/.test(executableCode),'Public RPC does not reach known mutation services: '+name);
   }
   if(policy.access==='self_scope')assert(/\bgetCurrentUser_\s*\(/.test(executableCode),'Self-scope RPC resolves current principal: '+name);
+  if(policy.access==='uat_protected'){
+    assert(/\brequireWorkspaceIdentityUatPrincipalV1_\s*\(/.test(executableCode)||/\bresolveWorkspaceIdentityUatPrincipalV1_\s*\(/.test(executableCode),'UAT RPC resolves Workspace identity independently: '+name);
+    assert(/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(code),'UAT RPC uses dedicated UAT storage property: '+name);
+    assert(/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(code),'UAT RPC uses dedicated UAT domain property: '+name);
+    assert(!/\b(?:getDb_|getCurrentUser_|requirePermission_|commitImport|adminCreateUser|saveRunningText|deleteRunningText|closePeriod|reopenPeriod|setupApp_)\s*\(/.test(executableCode),'UAT RPC does not reach canonical auth or mutation services: '+name);
+    assert(!/\.(?:appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/.test(executableCode),'UAT RPC has no write operations: '+name);
+  }
 }
 /* Guard dominance at the RPC boundary: auth must precede direct storage/service effects. */
 const directEffectPattern = /\b(?:getDb_|SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|appendAudit_|commitImport|ensureRunningTextSheet_|ensureDailyPermissionMigration_)\s*\(|\.(?:getDataRange|getRange|getSheetByName|getLastRow|getLastColumn|appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/g;
