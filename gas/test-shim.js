@@ -211,7 +211,7 @@ assert(configPerf.includes('READ_CACHE_TTL_SEC=10'),'Backend read cache TTL is e
 assert(configPerf.includes('function readCacheKey_'),'Backend read cache keys are namespaced');
 assert(configPerf.includes("const READ_CACHE_GENERATION_KEY='INTAL_READ_CACHE_GENERATION'"),'Read cache has explicit data generation namespace');
 assert(configPerf.includes("function bumpReadCacheGeneration_()"),'Read cache generation can be advanced after canonical writes');
-assert(read('ImportService.gs').includes('const cacheGeneration=bumpReadCacheGeneration_();'),'Canonical import advances read cache generation');
+assert(read('ImportService.gs').includes('cacheGeneration=bumpReadCacheGeneration_();'),'Canonical import advances read cache generation');
 assert(read('ImportService.gs').includes('SpreadsheetApp.flush();'),'Canonical import flushes spreadsheet writes before release');
 const verification=read('VerificationService.gs');
 const passportGovernance=read('PassportGovernanceService.gs');
