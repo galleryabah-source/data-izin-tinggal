@@ -72,10 +72,10 @@ Script Properties are project-wide, so deployments do not have independent prope
 
 A separate deployment URL is not a separate security boundary for Script Properties. The UAT endpoint itself must enforce the dedicated property boundary and must fail closed if the UAT property, domain policy, identity, mapping, or permission is missing.
 
-## 4. Deployment modes to evaluate in the isolated project
+## 4. Deployment modes to evaluate in the UAT deployment
 
 1. **Owner-executed, domain-restricted:** `USER_DEPLOYING` with access restricted to the Workspace domain. Verify whether `Session.getActiveUser().getEmail()` is consistently available to intended domain users and denied/blank for external identities.
-2. **Accessing-user execution (diagnostic only):** `USER_ACCESSING` with access restricted to the Workspace domain. Verify identity visibility, OAuth consent, and actual caller permissions on the staging spreadsheet. Do not assume this mode is suitable for production: each caller may require direct access to the backing spreadsheet.
+2. **Accessing-user execution (diagnostic only):** `USER_ACCESSING` with access restricted to the Workspace domain. Verify identity visibility, OAuth consent, and actual caller permissions on the UAT spreadsheet. Do not assume this mode is suitable for production: each caller may require direct access to the backing spreadsheet.
 3. **Anonymous public TV:** test public read-only routes separately. Confirm only declared aggregate/map/service-point projections are returned and protected RPCs remain denied.
 
 Google documents that `User.getEmail()` can be blank in some execution contexts, including web apps running as the developer. Treat this as a runtime behavior to verify, not an assumption:
@@ -88,7 +88,7 @@ Google documents that `User.getEmail()` can be blank in some execution contexts,
 Configure only the dedicated UAT resources within the existing Apps Script project:
 - Keep canonical `SPREADSHEET_ID` unchanged and do not point it at staging.
 - Set `INTAL_WORKSPACE_UAT_SPREADSHEET_ID` to the dedicated synthetic UAT spreadsheet.
-- Use the existing approved `INTAL_WORKSPACE_ALLOWED_DOMAINS` policy only after confirming its current value; do not print the value in logs.
+- Set `INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS` to the exact approved test domain(s); do not reuse or change the production domain property and do not print values in logs.
 - Do not change `INTAL_WORKSPACE_IDENTITY_ENFORCEMENT` for UAT.
 - Keep `DAILY_INPUT_GUARD_V1.enabled` unchanged; Daily Input is outside this UAT.
 - Do not set or change `DAILY_STAGING_SPREADSHEET_ID` as part of Workspace identity UAT.
@@ -103,7 +103,7 @@ The UAT helper must use only the UAT-specific spreadsheet property and synthetic
 | WI-02 | Uppercase or padded identity email | Trimmed lowercase identity |
 | WI-03 | User outside allowed domain | `UNAUTHENTICATED` |
 | WI-04 | Active-user email blank/unavailable | `UNAUTHENTICATED`; blank USERS row cannot authenticate |
-| WI-05 | Allowed-domain property missing/empty | `WORKSPACE_DOMAIN_POLICY_MISSING` |
+| WI-05 | UAT allowed-domain property missing/empty | `WORKSPACE_DOMAIN_POLICY_MISSING` |
 | WI-06 | Malformed email without valid domain | `UNAUTHENTICATED` |
 | WI-07 | Duplicate USERS mappings, including inactive duplicate | `UNAUTHENTICATED` |
 | WI-08 | No matching USERS row | `UNAUTHENTICATED` |
@@ -133,7 +133,7 @@ For every negative case, verify both the denial and absence of state changes. Hi
 
 For each WI case record:
 - exact commit SHA;
-- isolated Apps Script project and deployment identifiers (no secrets);
+- existing Apps Script project identity confirmation and UAT deployment identifier (no secrets);
 - deployment mode and audience;
 - test case ID and synthetic account role;
 - RPC name and required permission;
@@ -146,7 +146,7 @@ Never publish passwords, OAuth grants, access tokens, private email addresses, f
 ## 9. Production release decision
 
 Workspace identity remains **BLOCKED** until:
-- WI-01 through WI-16 pass against the isolated UAT spreadsheet through the second deployment of the existing Apps Script project;
+- WI-01 through WI-16 pass against the UAT-only probe and permission fixtures through the second deployment of the existing Apps Script project;
 - identity visibility is proven for the intended execution mode;
 - duplicate and inactive identity mappings fail closed;
 - backing spreadsheet access is approved for least privilege;
