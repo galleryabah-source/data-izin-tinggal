@@ -2067,7 +2067,7 @@ function assertKanwilGuardBeforeEffects(source,name){
 const kanwilStagingServiceSource=read('KanwilStagingService.gs');
 const kanwilDriveUploadSource=read('KanwilPersistenceService.gs');
 const kanwilEntryHtml=read('KanwilEntry.html');
-const kanwilInlineScripts=[...kanwilEntryHtml.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match=>match[1]);
+const kanwilInlineScripts=kanwilEntryHtml.split('<script>').slice(1).map(segment=>segment.split('</script>')[0]);
 assert(kanwilInlineScripts.length>=2,'Kanwil entry retains its application and read-only workspace scripts');
 kanwilInlineScripts.forEach((source,index)=>new vm.Script(source,{filename:'KanwilEntry.html:inline-script-'+(index+1)}));
 
