@@ -25,9 +25,27 @@ function kanwilCanonicalNationalityLabelV1_(value){
  if(['TURK','TURKI','TURKEY','TÜRKIYE','TURKIYE','REPUBLIC OF TURKIYE','REPUBLIC OF TURKEY'].includes(raw))return 'TURKI';
  return raw;
 }
+function kanwilCanonicalProductTypeLabelV1_(value){
+ const raw=String(value==null?'':value).normalize('NFKC').toUpperCase().trim();
+ if(!raw)return 'TIDAK DIKETAHUI';
+ const compact=raw.replace(/[^A-Z0-9]+/g,'');
+ const aliases={
+  'V22D21PE31':'V2-2D21-PJ-E31',
+  'TASITAPSPOUSE':'ITASITAP_SPOUSE',
+  'ITASITAPSPOUSE':'ITASITAP_SPOUSE',
+  'TASITAPSPOUSEIDN':'ITASITAP_SPOUSEIDN',
+  'ITASITAPSPOUSEIDN':'ITASITAP_SPOUSEIDN',
+  'ITASITAPSYCHILD':'ITASITAPSY CHILD',
+  'ITASITAPEMPLOYMENT':'ITASITAP_EMPLOYMENT',
+  'ITASITAPRETIREMENT':'ITASITAP_RETIREMENT'
+ };
+ if(aliases[compact])return aliases[compact];
+ return raw.replace(/^[\\[({]+/,'').replace(/[~\\s]+$/g,'').replace(/\\s+/g,' ').trim();
+}
 function kanwilCanonicalDimensionV1_(key,value){
  if(key==='kebangsaan')return kanwilCanonicalNationalityLabelV1_(value);
  if(key==='layanan')return kanwilCanonicalServiceLabelV1_(value);
+ if(key==='jenis_produk')return kanwilCanonicalProductTypeLabelV1_(value);
  return value;
 }
 function kanwilSafeDimension_(value){
