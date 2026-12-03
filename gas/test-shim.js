@@ -2323,6 +2323,7 @@ const kanwilNationalityNormalizer=new Function(kanwilPersistence+'\nreturn kanwi
 assert(kanwilNationalityNormalizer('TURK')==='TURKI'&&kanwilNationalityNormalizer('Turki')==='TURKI','Kanwil OCR alias TURK merges with canonical TURKI');
 assert(kanwilNationalityNormalizer(' Türkiye ')==='TURKI'&&kanwilNationalityNormalizer('TURKEY')==='TURKI','Kanwil common Turkish country-name variants merge into TURKI');
 assert(kanwilNationalityNormalizer('TURKMENISTAN')==='TURKMENISTAN','Kanwil nationality normalization does not fuzzy-merge Turkmenistan into Turki');
+assert(kanwilNationalityNormalizer('  TURK   REPUBLIC  ')==='TURK REPUBLIC','Kanwil server nationality normalization collapses repeated whitespace');
 const kanwilNationalityAggregate=kanwilAnalytics.buildKanwilAggregateV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'},{kebangsaan:'Türkiye'},{kebangsaan:'TURKMENISTAN'}]);
 assert(kanwilNationalityAggregate.kebangsaan.length===2&&kanwilNationalityAggregate.kebangsaan.find(x=>x.label==='TURKI').count===3,'Kanwil aggregate merges OCR aliases and preserves other nationalities');
 const kanwilNationalityAliasMatrix=kanwilAnalytics.buildKanwilNationalityItapMatrixV1_([{kebangsaan:'TURK'},{kebangsaan:'TURKI'}]);
