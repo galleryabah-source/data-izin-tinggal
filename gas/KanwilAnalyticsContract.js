@@ -20,7 +20,7 @@ function kanwilCanonicalServiceLabelV1_(value){
  return token||'TIDAK DIKETAHUI';
 }
 function kanwilCanonicalNationalityLabelV1_(value){
- const raw=String(value==null?'':value).normalize('NFKC').trim().replace(/[’']/g,'').replace(/[._-]+/g,' ').replace(/\\s+/g,' ').toLocaleUpperCase('id');
+ const raw=String(value==null?'':value).normalize('NFKC').trim().replace(/[’']/g,'').replace(/[._-]+/g,' ').replace(/\s+/g,' ').toLocaleUpperCase('id');
  if(!raw)return 'TIDAK DIKETAHUI';
  if(['TURK','TURKI','TURKEY','TÜRKIYE','TURKIYE','REPUBLIC OF TURKIYE','REPUBLIC OF TURKEY'].includes(raw))return 'TURKI';
  return raw;
@@ -111,21 +111,21 @@ function kanwilCrossTabV1_(rows,rowKey,columnKey){
 function kanwilDateKey_(value){
   const raw=String(value==null?'':value).trim();
   if(!raw)return null;
-  const m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if(m)return m[1]+'-'+m[2]+'-'+m[3];
   const d=new Date(raw);
   return Number.isNaN(d.getTime())?null:d.toISOString().slice(0,10);
 }
-function kanwilApprovedRowsV1_(records){
+function kanwilCommittedRowsV1_(records){
   return (Array.isArray(records)?records:[]).filter(r=>
-    r&&['APPROVED','COMMITTED'].includes(String(r.record_state||'').toUpperCase())
+    r&&String(r.record_state||'').trim().toUpperCase()==='COMMITTED'
   );
 }
 function buildKanwilWorkspaceAnalyticsV1_(records,filters){
   const f=filters||{};
   const from=kanwilDateKey_(f.fromDate),to=kanwilDateKey_(f.toDate);
-  const approved=kanwilApprovedRowsV1_(records);
-  const rows=approved.filter(r=>{
+  const committed=kanwilCommittedRowsV1_(records);
+  const rows=committed.filter(r=>{
     const d=kanwilDateKey_(r.tanggal_permohonan);
     if(from&&(!d||d<from))return false;
     if(to&&(!d||d>to))return false;
@@ -145,7 +145,7 @@ function buildKanwilWorkspaceAnalyticsV1_(records,filters){
   return {
     contractVersion:'KANWIL_WORKSPACE_ANALYTICS_V1',
     dateBasis:'tanggal_permohonan',
-    approvedRecordCount:rows.length,
+    committedRecordCount:rows.length,
     totalPermohonan:base.totalPermohonan,
     jumlahLayanan:kanwilDistributionV1_(rows,'layanan'),kategoriProduk:kanwilDistributionV1_(rows,'kategori_produk'),
     jenisProduk:kanwilDistributionV1_(rows,'jenis_produk'),kebangsaan:kanwilDistributionV1_(rows,'kebangsaan'),tujuan:kanwilDistributionV1_(rows,'tujuan'),
@@ -175,5 +175,5 @@ function buildKanwilNationalityItapMatrixV1_(inputRows){
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={
  KANWIL_TV_FORBIDDEN_FIELDS_V1,KANWIL_TV_ALLOWED_DIMENSIONS_V1,
- buildKanwilAggregateV1_,projectKanwilTvAggregateV1_,kanwilApprovedRowsV1_,buildKanwilWorkspaceAnalyticsV1_,kanwilDistributionV1_,kanwilCrossTabV1_,buildKanwilNationalityItapMatrixV1_
+ buildKanwilAggregateV1_,projectKanwilTvAggregateV1_,kanwilApprovedRowsV1_,buildKanwilWorkspaceAnalyticsV1_,kanwilCommittedRowsV1_,kanwilDateKey_,kanwilCanonicalNationalityLabelV1_,kanwilDistributionV1_,kanwilCrossTabV1_,buildKanwilNationalityItapMatrixV1_
 };
