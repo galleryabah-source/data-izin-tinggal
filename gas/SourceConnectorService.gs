@@ -49,12 +49,25 @@ function getConfiguredGoogleSource_(datasetKey){
   return source;
 }
 
+function openGoogleSourceSpreadsheet_(spreadsheetId){
+  try{
+    return SpreadsheetApp.openById(spreadsheetId);
+  }catch(error){
+    const message=String(error&&error.message||error||'').toLowerCase();
+    const accessLike=/permission|access|not found|does not exist|invalid|illegal spreadsheet|spreadsheet id|key/.test(message);
+    if(accessLike){
+      throw new Error('GOOGLE_SOURCE_UNAVAILABLE: Google Spreadsheet tidak dapat dibuka oleh akun eksekusi aplikasi. Periksa kembali ID/URL, pastikan file benar-benar Google Spreadsheet, dan berikan akses minimal Viewer kepada akun yang menjalankan Web App. ID sudah lolos pemeriksaan format; masalah kemungkinan berada pada file atau hak akses. Detail teknis: '+String(error&&error.message||error).slice(0,240));
+    }
+    throw error;
+  }
+}
+
 function listGoogleSourceSheets(payload){
   requirePermission_('dataset.import');
   const p=payload||{},datasetKey=String(p.datasetKey||'').trim();
   const configured=getConfiguredGoogleSource_(datasetKey);
   const spreadsheetId=normalizeGoogleSpreadsheetId_(p.spreadsheetId||configured.spreadsheetId);
-  const ss=SpreadsheetApp.openById(spreadsheetId);
+  const ss=openGoogleSourceSpreadsheet_(spreadsheetId);
   return {ok:true,datasetKey,spreadsheetId,spreadsheetName:ss.getName(),sheets:ss.getSheets().map(sh=>({name:sh.getName(),rows:sh.getLastRow(),columns:sh.getLastColumn()}))};
 }
 
@@ -96,7 +109,7 @@ function readGoogleSourceMatrix_(payload){
   const spreadsheetId=normalizeGoogleSpreadsheetId_(p.spreadsheetId||configured.spreadsheetId);
   const sheetName=String(p.sheetName||'').trim();
   if(!sheetName)throw new Error('Sheet sumber wajib dipilih.');
-  const ss=SpreadsheetApp.openById(spreadsheetId),sh=ss.getSheetByName(sheetName);
+  const ss=openGoogleSourceSpreadsheet_(spreadsheetId),sh=ss.getSheetByName(sheetName);
   if(!sh)throw new Error('SOURCE_SHEET_NOT_FOUND: '+sheetName);
   const maxRows=Math.min(APP.MAX_IMPORT_ROWS+20,Math.max(20,Number(p.maxRows)||APP.MAX_IMPORT_ROWS+20));
   const maxColumns=Math.min(100,Math.max(1,Number(p.maxColumns)||100));
