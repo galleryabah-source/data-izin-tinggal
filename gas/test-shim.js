@@ -1830,8 +1830,9 @@ assert(unclassified.length===0,'RPC manifest blocks unclassified callable declar
 assert(stale.length===0,'RPC manifest contains stale declarations: '+stale.join(', '));
 assert(rpcManifest.getRpcManifestEntryV1('notARealRpc')===null,'Unknown RPC names fail closed in manifest lookup');
 Object.entries(rpcManifest.RPC_MANIFEST_V1).forEach(([name,entry])=>{
-  assert(['protected','public_read_only','self_scope','web_entrypoint','stateless_validation'].includes(entry.access),'RPC manifest access class is explicit: '+name);
+  assert(['protected','public_read_only','self_scope','web_entrypoint','stateless_validation','uat_protected'].includes(entry.access),'RPC manifest access class is explicit: '+name);
   if(entry.access==='protected')assert(!!entry.permission,'Protected RPC has a required permission: '+name);
+  else if(entry.access==='uat_protected')assert(entry.permission==='workspace.uat.probe','UAT-protected RPC has the dedicated UAT permission: '+name);
   else assert(entry.permission===null,'Non-protected RPC has no fabricated permission: '+name);
 });
 
@@ -1867,6 +1868,11 @@ for(const [name,entry] of Object.entries(rpcManifest.RPC_MANIFEST_V1)){
     assert(!/requirePermission_\s*\(/.test(segment),'Public read-only RPC has no permission guard: '+name);
   }else if(entry.access==='self_scope'){
     assert(/getCurrentUser_\s*\(/.test(segment),'Self-scope RPC resolves current user: '+name);
+  }else if(entry.access==='uat_protected'){
+    assert(/resolveWorkspaceIdentityUatPrincipalV1_\s*\(/.test(segment),'UAT RPC resolves its own Workspace principal: '+name);
+    const uatSource=read('WorkspaceIdentityUat.gs');
+    assert(/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(uatSource)&&/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(uatSource),'UAT RPC uses dedicated UAT properties: '+name);
+    assert(!/getDb_|getCurrentUser_|requirePermission_|commitImport|setupApp_/.test(uatSource),'UAT RPC does not depend on canonical auth or storage: '+name);
   }
 }
 
