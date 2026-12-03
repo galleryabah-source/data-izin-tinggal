@@ -3,8 +3,18 @@ name: Deploy Google Apps Script
 on:
   push:
     branches: [main]
+    paths:
+      - 'gas/**'
+      - '.github/workflows/deploy-gas.yml'
+      - 'package.json'
+      - 'package-lock.json'
   pull_request:
     branches: [main]
+    paths:
+      - 'gas/**'
+      - '.github/workflows/deploy-gas.yml'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 
 permissions:
@@ -24,15 +34,40 @@ jobs:
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      deployable_changes: ${{ steps.detect.outputs.deployable_changes }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect deployable Apps Script source changes
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "push" ] || [ -z "$EVENT_BEFORE" ] || [ "$EVENT_BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "deployable_changes=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed_files="$(git diff --name-only "$EVENT_BEFORE" "$EVENT_SHA")"
+          deployable=false
+          while IFS= read -r file; do
+            case "$file" in
+              gas/test-shim.js|gas/*.test.js) ;;
+              gas/*) deployable=true ;;
+            esac
+          done <<< "$changed_files"
+          echo "Deployable Apps Script source changes: $deployable"
+          echo "deployable_changes=$deployable" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm test
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.validate.outputs.deployable_changes == 'true'
     needs: validate
     runs-on: ubuntu-24.04
     environment: production
@@ -65,6 +100,23 @@ jobs:
           fi
           grep -Fxq 'test-shim.js' .claspignore
           grep -Fxq '*.test.js' .claspignore
+
+      - name: Check Apps Script version capacity
+        working-directory: gas
+        run: |
+          set -euo pipefail
+          versions="$(clasp versions)"
+          printf '%s\n' "$versions"
+          count="$(printf '%s\n' "$versions" | awk '/^[[:space:]]*[0-9]+[[:space:]]*-/ { n++ } END { print n+0 }')"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Unable to parse clasp versions output; refusing to push or deploy."
+            exit 1
+          fi
+          echo "Apps Script versions currently retained: $count / 200"
+          if [ "$count" -ge 200 ]; then
+            echo "::error title=Apps Script version limit reached::Retain and delete obsolete versions only after owner-approved rollback review, then rerun deployment."
+            exit 1
+          fi
 
       - name: Push Apps Script source
         working-directory: gas
