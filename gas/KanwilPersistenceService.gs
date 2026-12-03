@@ -1043,11 +1043,11 @@ function getKanwilWorkspaceDataV1(filters){
   let from='',to='';
   if(periodMode==='ALL'){}
   else if(periodMode==='MONTH'){
-    const month=String(f.periodMonth||'');if(!/^\\d{4}-\\d{2}$/.test(month))throw new Error('KANWIL_PERIOD_MONTH_INVALID');
+    const month=String(f.periodMonth||'');if(!/^\d{4}-\d{2}$/.test(month))throw new Error('KANWIL_PERIOD_MONTH_INVALID');
     const [year,monthNumber]=month.split('-').map(Number);if(monthNumber<1||monthNumber>12)throw new Error('KANWIL_PERIOD_MONTH_INVALID');
     from=month+'-01';to=year+'-'+String(monthNumber).padStart(2,'0')+'-'+String(new Date(Date.UTC(year,monthNumber,0)).getUTCDate()).padStart(2,'0');
   }else if(periodMode==='YEAR'){
-    const year=String(f.periodYear||'');if(!/^\\d{4}$/.test(year))throw new Error('KANWIL_PERIOD_YEAR_INVALID');from=year+'-01-01';to=year+'-12-31';
+    const year=String(f.periodYear||'');if(!/^\d{4}$/.test(year))throw new Error('KANWIL_PERIOD_YEAR_INVALID');from=year+'-01-01';to=year+'-12-31';
   }else if(periodMode==='CUSTOM'){
     from=kanwilDateKey_(f.fromDate);to=kanwilDateKey_(f.toDate);if(from&&to&&from>to)throw new Error('KANWIL_PERIOD_RANGE_INVALID');
   }else throw new Error('KANWIL_PERIOD_MODE_INVALID');
