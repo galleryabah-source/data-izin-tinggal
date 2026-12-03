@@ -2336,6 +2336,8 @@ assert(kanwilManifest.includes("getKanwilWorkspaceDataV1:{access:'protected',per
 assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis')&&kanwilEntryHtml.includes('<th>Aksi</th>'),'Kanwil workspace UI renders finalized records, KPI summary, and per-record actions');
 assert(kanwilEntryHtml.includes('function syncKanwilPeriodControls()')&&kanwilEntryHtml.includes("kpeYearWrap:mode==='YEAR'")&&kanwilEntryHtml.includes("kpeFromWrap:mode==='CUSTOM'")&&kanwilEntryHtml.includes('syncKanwilPeriodControls();'),'Kanwil period selector synchronizes year, month, and custom date controls on change and initial render');
 assert(kanwilEntryHtml.includes('.kpe [hidden]{display:none!important}'),'Kanwil period controls honor the hidden attribute despite host page CSS');
+assert(kanwilPersistence.includes("!/^\\d{4}-\\d{2}$/.test(month)"),'Kanwil MONTH filter accepts canonical YYYY-MM input');
+assert(kanwilPersistence.includes("!/^\\d{4}$/.test(year)"),'Kanwil YEAR filter accepts four-digit year input');
 assert(kanwilPersistence.includes('record_revision:Number(record.current_revision||0)'),'Kanwil workspace exposes the current revision number for optimistic record correction');
 assert(kanwilPersistence.includes('if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow])'),'Approved Kanwil correction updates the existing finalized record instead of creating a duplicate');
 assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
