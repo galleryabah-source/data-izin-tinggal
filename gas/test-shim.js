@@ -2521,3 +2521,14 @@ const importRollbackRangeSheet=importRollbackSheet([['periode','kantor_imigrasi'
 let importRollbackRangeConflict=false;
 try{importRollbackApi(importRollbackRangeSheet,2,importRollbackExpected);}catch(e){importRollbackRangeConflict=e.message==='IMPORT_ROLLBACK_RANGE_CHANGED';}
 assert(importRollbackRangeConflict&&importRollbackRangeSheet.state.length===4,'Rollback refuses to delete rows beyond its exact batch range');
+
+/* Imported text is denied when it can be interpreted as a spreadsheet formula. */
+const importFormulaSource=read('ImportService.gs');
+const importFormulaApi=new Function(importFormulaSource+'\\nreturn {assertImportCellSafeV1_};')();
+['=1+1',' +SUM(A1:A2)','-1+1','@IMPORTXML("x")','\\uFEFF=HYPERLINK("x")'].forEach((value,index)=>{
+  let rejected=false;
+  try{importFormulaApi.assertImportCellSafeV1_(value,'field_'+index);}catch(e){rejected=String(e.message).indexOf('IMPORT_FORMULA_INJECTION_BLOCKED:')===0;}
+  assert(rejected,'Import formula injection is rejected for payload '+index);
+});
+assert(importFormulaApi.assertImportCellSafeV1_('KANTOR IMIGRASI KELAS I TPI BANDUNG','kantor_imigrasi')===undefined,'Ordinary imported text remains unchanged');
+assert(importFormulaApi.assertImportCellSafeV1_(-1,'numeric_value')===undefined,'Numeric values are not mistaken for formula text');
