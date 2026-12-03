@@ -2484,3 +2484,13 @@ assert(snapshotFinalAuditRollback&&snapshotFinalAuditFailure.trashed()&&snapshot
 const snapshotFinalAuditOrphan=snapshotFinalizeFixture({failFinalAudit:true,failTrash:true});
 let snapshotFinalAuditReconciliation=false;try{snapshotFinalAuditOrphan.run();}catch(e){snapshotFinalAuditReconciliation=e.message==='SNAPSHOT_FINAL_AUDIT_FAILED_RECONCILIATION_REQUIRED:snapshot-test-id';}
 assert(snapshotFinalAuditReconciliation&&!snapshotFinalAuditOrphan.trashed()&&snapshotFinalAuditOrphan.state[1][1]==='FINAL_AUDIT_FAILED_RECONCILIATION_REQUIRED','Final audit and cleanup failures expose a reconciliation identity');
+
+/* Browser GIS renderers must not turn null coordinates back into 0,0. */
+const tvMapClientSource=read('tv.html');
+const tvMobileClientSource=read('tv-mobile.html');
+const workspaceMapClientSource=read('index.html');
+assert(tvMapClientSource.includes('function validMapCoordinate(value,min,max)')&&tvMapClientSource.includes('value===null||(typeof value===\'number\''),'INTAL TV accepts explicitly missing coordinates without numeric coercion');
+assert(tvMapClientSource.includes("typeof m.latitude!=='number'")&&tvMapClientSource.includes('const lat=m.latitude,lng=m.longitude'),'INTAL TV skips invalid map markers without Number(null) coercion');
+assert(tvMobileClientSource.includes("typeof p.latitude==='number'")&&tvMobileClientSource.includes("typeof p.longitude==='number'") ,'INTAL TV Mobile excludes service points without verified numeric coordinates');
+assert(tvMobileClientSource.includes("const lat=p.latitude,lng=p.longitude;if(typeof lat!=='number'") ,'INTAL TV Mobile skips null GIS markers instead of placing them at 0,0');
+assert(workspaceMapClientSource.includes("if(typeof m.latitude!=='number'")&&workspaceMapClientSource.includes("typeof m.longitude!=='number'"),'Back-office GIS skips null coordinates instead of coercing them to 0,0');
