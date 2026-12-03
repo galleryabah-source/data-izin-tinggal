@@ -6,7 +6,7 @@ rows plus file metadata/checksum are sent to the dedicated Kanwil staging store.
 -->
 <section id="kanwilEntryPrototype" class="kpe">
 <style>
-.kpe{font:14px/1.5 system-ui,sans-serif;color:#172b45;background:#f5f8fc;border:1px solid #dbe4ef;border-radius:14px;padding:18px;max-width:1180px;margin:18px auto}.kpe h2{margin:0;font-size:22px}.kpe .muted{color:#64748b}.kpe .notice{background:#fff7e8;border:1px solid #f2d29b;border-radius:8px;padding:10px;margin:12px 0}.kpe button,.kpe label.pick{border:0;border-radius:8px;padding:9px 13px;background:#1769e0;color:#fff;font-weight:700;cursor:pointer}.kpe button:disabled{opacity:.5}.kpe .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.kpe input[type=file]{max-width:100%}.kpe table{border-collapse:collapse;width:100%;font-size:12px;background:#fff}.kpe th,.kpe td{padding:7px;border:1px solid #dbe4ef;text-align:left;vertical-align:top}.kpe th{background:#eaf0f7;position:sticky;top:0}.kpe .tablewrap{max-height:480px;overflow:auto;margin-top:12px}.kpe pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #dbe4ef;padding:10px;border-radius:8px;max-height:220px;overflow:auto}.kpe .status{margin-top:10px;color:#334155}.kpe .progress{height:6px;background:#e2e8f0;border-radius:9px;overflow:hidden;margin:10px 0}.kpe .progress span{display:block;height:100%;width:0;background:#1769e0}@media(max-width:600px){.kpe{padding:12px}.kpe h2{font-size:19px}}
+.kpe{font:14px/1.5 system-ui,sans-serif;color:#172b45;background:#f5f8fc;border:1px solid #dbe4ef;border-radius:14px;padding:18px;max-width:1180px;margin:18px auto}.kpe [hidden]{display:none!important}.kpe .kpe-period-toolbar label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.kpe .kpe-period-toolbar input,.kpe .kpe-period-toolbar select{min-width:0;max-width:100%}.kpe h2{margin:0;font-size:22px}.kpe .muted{color:#64748b}.kpe .notice{background:#fff7e8;border:1px solid #f2d29b;border-radius:8px;padding:10px;margin:12px 0}.kpe button,.kpe label.pick{border:0;border-radius:8px;padding:9px 13px;background:#1769e0;color:#fff;font-weight:700;cursor:pointer}.kpe button:disabled{opacity:.5}.kpe .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.kpe input[type=file]{max-width:100%}.kpe table{border-collapse:collapse;width:100%;font-size:12px;background:#fff}.kpe th,.kpe td{padding:7px;border:1px solid #dbe4ef;text-align:left;vertical-align:top}.kpe th{background:#eaf0f7;position:sticky;top:0}.kpe .tablewrap{max-height:480px;overflow:auto;margin-top:12px}.kpe pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #dbe4ef;padding:10px;border-radius:8px;max-height:220px;overflow:auto}.kpe .status{margin-top:10px;color:#334155}.kpe .progress{height:6px;background:#e2e8f0;border-radius:9px;overflow:hidden;margin:10px 0}.kpe .progress span{display:block;height:100%;width:0;background:#1769e0}@media(max-width:600px){.kpe{padding:12px}.kpe h2{font-size:19px}}
 .kpe #kpeQueueTable{border-collapse:separate;border-spacing:0}.kpe #kpeQueueTable thead tr.kpe-queue-actions th{position:sticky;top:0;z-index:5;background:#f5f8fc;padding:8px}.kpe #kpeQueueTable thead tr:not(.kpe-queue-actions) th{top:48px;z-index:4}.kpe #kpeQueueTable .kpe-queue-actions .toolbar{justify-content:flex-start}</style>
 <header><h2>Kanwil Permit — Input & Review Lokal</h2><div class="muted">Excel · CSV · Screenshot · Foto · Kontrak 17 kolom</div></header>
 <div class="notice"><b>Modul Input Layanan Kanwil.</b> Jalur upload server-side mengarsipkan file asli ke folder Drive Kanwil dan memverifikasi SHA-256 di server. Operasi hanya dapat digunakan setelah spreadsheet staging, folder Drive, izin akses, dan feature flag lolos pemeriksaan. OCR gambar saat ini berjalan lokal di browser; hasil ekstraksi wajib diperiksa operator. Data tidak menulis ke dataset bulanan kanonik.</div>
@@ -634,7 +634,17 @@ function downloadKanwilNationalityPdf(){
 }
 $('kpeDownloadNationalityExcel').addEventListener('click',downloadKanwilNationalityExcel);
 $('kpeDownloadNationalityPdf').addEventListener('click',downloadKanwilNationalityPdf);
-$('kpePeriodMode').addEventListener('change',()=>{const mode=$('kpePeriodMode').value;$('kpeMonthWrap').hidden=mode!=='MONTH';$('kpeYearWrap').hidden=mode!=='YEAR';$('kpeFromWrap').hidden=mode!=='CUSTOM';$('kpeToWrap').hidden=mode!=='CUSTOM';});
+function syncKanwilPeriodControls(){
+ const mode=$('kpePeriodMode').value;
+ const visibility={kpeMonthWrap:mode==='MONTH',kpeYearWrap:mode==='YEAR',kpeFromWrap:mode==='CUSTOM',kpeToWrap:mode==='CUSTOM'};
+ Object.entries(visibility).forEach(([id,visible])=>{
+  const el=$(id);if(!el)return;
+  el.hidden=!visible;
+  if(visible)el.removeAttribute('hidden');else el.setAttribute('hidden','');
+ });
+}
+$('kpePeriodMode').addEventListener('change',syncKanwilPeriodControls);
+syncKanwilPeriodControls();
 function renderKanwilWorkspace(result){
  kanwilWorkspaceLastResult=result||{};
  const a=result.analytics||{};
