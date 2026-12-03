@@ -20,8 +20,8 @@ function createProbe(options={}){
   },options.properties||{});
   const state={opened:[],writes:0};
   const sheets={
-    USERS:{getDataRange:()=>({getValues:()=>options.users||baseUsers})},
-    PERMISSIONS:{getDataRange:()=>({getValues:()=>options.permissions||basePermissions})}
+    USERS:{getDataRange:()=>{if(options.readError==='USERS')throw new Error('private read detail');return {getValues:()=>options.users||baseUsers};}},
+    PERMISSIONS:{getDataRange:()=>{if(options.readError==='PERMISSIONS')throw new Error('private read detail');return {getValues:()=>options.permissions||basePermissions};}}
   };
   const spreadsheet={getSheetByName:name=>sheets[name]||null};
   const context={
@@ -63,5 +63,7 @@ assert.deepEqual(rejects({users:[...baseUsers,...[baseUsers[1]]]},'UNAUTHENTICAT
 assert.deepEqual(rejects({users:[baseUsers[0],['u-1','test@agency.go.id','Synthetic Admin','ADMIN','INACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({permissions:[['role','permission']]},'FORBIDDEN').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({storageError:true},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({readError:'USERS'},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({readError:'PERMISSIONS'},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
 assert.throws(()=>createProbe({email:'not-an-email'}).probe(),/UNAUTHENTICATED/);
 console.log('Workspace identity UAT probe contract passed: UAT-only storage, domain and identity fail-closed behavior, exact mapping, dedicated permission, and read-only response.');
