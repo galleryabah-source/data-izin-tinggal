@@ -260,7 +260,8 @@ function saveKanwilImportBatch(payload){
   kanwilValidateSourceFileEnvelopeV1_(channel,fileName,mime,bytes);
   const sha=kanwilSha256BytesV1_(bytes);
   if(sha!==clientSha)throw new Error('KANWIL_SOURCE_FILE_HASH_MISMATCH');
-  const records=Array.isArray(x.records)?x.records:[];  const folderId=String(PropertiesService.getScriptProperties().getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
+  const records=Array.isArray(x.records)?x.records:[];
+  const folderId=String(PropertiesService.getScriptProperties().getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
   if(!folderId)throw new Error('KANWIL_DRIVE_FOLDER_NOT_CONFIGURED');
   const folder=DriveApp.getFolderById(folderId);
   if(!folder||folder.getId()!==folderId)throw new Error('KANWIL_DRIVE_FOLDER_IDENTITY_MISMATCH');
