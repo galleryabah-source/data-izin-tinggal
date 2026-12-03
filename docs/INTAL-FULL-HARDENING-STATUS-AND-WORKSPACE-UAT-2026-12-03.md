@@ -33,9 +33,15 @@ Included changes:
 
 PR #351: https://github.com/galleryabah-source/data-izin-tinggal/pull/351
 
-The PR introduces a PENDING-to-SUCCESS import journal transition, exact-tail rollback, registry row-count reconciliation, cache invalidation, compensating audit, explicit reconciliation-required outcomes, and formula-injection rejection for imported text.
+- Merged into main: commit `1a1c2dcdaac58700bc2028b5fb0cdbf0a6726ea8`.
+- Repository tests and RPC Security Contract: SUCCESS.
+- Canonical Apps Script immutable version: **330**.
+- Production deployment workflow: Run ID `47074523852`, SUCCESS.
+- Deployment evidence artifact: `deployment-evidence-47074523852`.
 
-Do not merge or deploy this PR until its exact head passes both repository test workflows. Do not treat a PENDING or RECONCILIATION_REQUIRED batch as successful.
+The implementation adds a PENDING-to-SUCCESS import journal transition, exact-tail rollback, registry row-count reconciliation, cache invalidation, compensating audit, explicit reconciliation-required outcomes, and formula-injection rejection for imported text.
+
+Do not treat a PENDING or RECONCILIATION_REQUIRED batch as successful. The repository tests cover the rollback helper and validation boundaries; live import failure-injection and recovery remain separate runtime acceptance tests.
 
 ## 2. Workspace identity runtime gate
 
