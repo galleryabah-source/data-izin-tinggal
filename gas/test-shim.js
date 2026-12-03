@@ -211,7 +211,7 @@ assert(configPerf.includes('READ_CACHE_TTL_SEC=10'),'Backend read cache TTL is e
 assert(configPerf.includes('function readCacheKey_'),'Backend read cache keys are namespaced');
 assert(configPerf.includes("const READ_CACHE_GENERATION_KEY='INTAL_READ_CACHE_GENERATION'"),'Read cache has explicit data generation namespace');
 assert(configPerf.includes("function bumpReadCacheGeneration_()"),'Read cache generation can be advanced after canonical writes');
-assert(read('ImportService.gs').includes('const cacheGeneration=bumpReadCacheGeneration_();'),'Canonical import advances read cache generation');
+assert(read('ImportService.gs').includes('cacheGeneration=bumpReadCacheGeneration_();'),'Canonical import advances read cache generation');
 assert(read('ImportService.gs').includes('SpreadsheetApp.flush();'),'Canonical import flushes spreadsheet writes before release');
 const verification=read('VerificationService.gs');
 const passportGovernance=read('PassportGovernanceService.gs');
@@ -2494,3 +2494,41 @@ assert(tvMapClientSource.includes("typeof m.latitude!=='number'")&&tvMapClientSo
 assert(tvMobileClientSource.includes("typeof p.latitude==='number'")&&tvMobileClientSource.includes("typeof p.longitude==='number'") ,'INTAL TV Mobile excludes service points without verified numeric coordinates');
 assert(tvMobileClientSource.includes("const lat=p.latitude,lng=p.longitude;if(typeof lat!=='number'") ,'INTAL TV Mobile skips null GIS markers instead of placing them at 0,0');
 assert(workspaceMapClientSource.includes("if(typeof m.latitude!=='number'")&&workspaceMapClientSource.includes("typeof m.longitude!=='number'"),'Back-office GIS skips null coordinates instead of coercing them to 0,0');
+
+/* Canonical import rollback contract: remove only the exact tail rows owned by the failed batch. */
+const importRollbackSource=read('ImportService.gs');
+assert(importRollbackSource.includes(",'PENDING',check.errors.slice(0,10)")&&importRollbackSource.includes("auditCommitted?'IMPORT_ROLLBACK':'IMPORT_COMMIT_FAILED'"),'Canonical import records a pending batch and a compensating failure/rollback audit');
+assert(importRollbackSource.includes('IMPORT_COMMIT_RECONCILIATION_REQUIRED:')&&importRollbackSource.includes('IMPORT_COMMIT_FAILED_ROLLED_BACK:'),'Canonical import distinguishes reconciled rollback from operator-required reconciliation');
+const importRollbackApi=new Function('SpreadsheetApp',importRollbackSource+'\nreturn rollbackImportRowsV1_;')({flush:()=>{}});
+function importRollbackSheet(initialRows){
+  const state=initialRows.map(row=>row.slice());
+  return {
+    state,
+    getLastRow:()=>state.length,
+    getRange:(start,column,count,width)=>({getValues:()=>state.slice(start-1,start-1+count).map(row=>row.slice(column-1,column-1+width))}),
+    deleteRows:(start,count)=>state.splice(start-1,count)
+  };
+}
+const importRollbackExpected=[['2026-01','KANIM A',1,1],['2026-02','KANIM B',2,2]];
+const importRollbackOkSheet=importRollbackSheet([['periode','kantor_imigrasi','measure','total'],...importRollbackExpected]);
+const importRollbackResult=importRollbackApi(importRollbackOkSheet,2,importRollbackExpected);
+assert(importRollbackResult.ok&&importRollbackResult.removedRows===2&&importRollbackOkSheet.state.length===1,'Failed import rollback removes the exact rows written by its batch');
+const importRollbackMismatchSheet=importRollbackSheet([['periode','kantor_imigrasi','measure','total'],['2026-01','OTHER OFFICE',1,1]]);
+let importRollbackMismatch=false;
+try{importRollbackApi(importRollbackMismatchSheet,2,[importRollbackExpected[0]]);}catch(e){importRollbackMismatch=e.message==='IMPORT_ROLLBACK_DATA_MISMATCH';}
+assert(importRollbackMismatch&&importRollbackMismatchSheet.state.length===2,'Rollback refuses to delete rows when the tail no longer matches the failed batch');
+const importRollbackRangeSheet=importRollbackSheet([['periode','kantor_imigrasi','measure','total'],...importRollbackExpected,['2026-03','KANIM C',3,3]]);
+let importRollbackRangeConflict=false;
+try{importRollbackApi(importRollbackRangeSheet,2,importRollbackExpected);}catch(e){importRollbackRangeConflict=e.message==='IMPORT_ROLLBACK_RANGE_CHANGED';}
+assert(importRollbackRangeConflict&&importRollbackRangeSheet.state.length===4,'Rollback refuses to delete rows beyond its exact batch range');
+
+/* Imported text is denied when it can be interpreted as a spreadsheet formula. */
+const importFormulaSource=read('ImportService.gs');
+const importFormulaApi=new Function(importFormulaSource+'\nreturn {assertImportCellSafeV1_};')();
+['=1+1',' +SUM(A1:A2)','-1+1','@IMPORTXML("x")','\uFEFF=HYPERLINK("x")'].forEach((value,index)=>{
+  let rejected=false;
+  try{importFormulaApi.assertImportCellSafeV1_(value,'field_'+index);}catch(e){rejected=String(e.message).indexOf('IMPORT_FORMULA_INJECTION_BLOCKED:')===0;}
+  assert(rejected,'Import formula injection is rejected for payload '+index);
+});
+assert(importFormulaApi.assertImportCellSafeV1_('KANTOR IMIGRASI KELAS I TPI BANDUNG','kantor_imigrasi')===undefined,'Ordinary imported text remains unchanged');
+assert(importFormulaApi.assertImportCellSafeV1_(-1,'numeric_value')===undefined,'Numeric values are not mistaken for formula text');

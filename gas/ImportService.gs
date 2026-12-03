@@ -33,6 +33,11 @@ function normalizeInteger_(value,key){
   const s=String(value===null||value===undefined?'':value).trim();if(s==='')throw new Error(key+' wajib diisi.');
   const n=Number(s.replace(/,/g,''));if(!Number.isFinite(n)||!Number.isInteger(n)||n<0)throw new Error(key+' harus bilangan bulat >= 0.');return n;
 }
+function assertImportCellSafeV1_(value,key){
+  if(typeof value!=='string')return;
+  const candidate=value.replace(/^[\s\uFEFF]+/,'');
+  if(/^[=+\-@]/.test(candidate))throw new Error('IMPORT_FORMULA_INJECTION_BLOCKED: '+String(key||'cell'));
+}
 function validateRows_(schema,rows){
   if(rows.length>APP.MAX_IMPORT_ROWS)throw new Error('Maksimum '+APP.MAX_IMPORT_ROWS+' baris per import.');
   const errors=[],valid=[],duplicateRows=[];
@@ -57,6 +62,7 @@ function validateRows_(schema,rows){
   rows.forEach((r,n)=>{
     const rowNumber=n+2;if(r.length!==inputColumns.length){errors.push({row:rowNumber,error:'Jumlah kolom tidak sesuai'});return;}
     try{
+      r.forEach((value,index)=>assertImportCellSafeV1_(value,inputColumns[index]));
       let out;
       if(contract){
         out=contract.columns.map(key=>{
@@ -88,21 +94,71 @@ function previewImport(pastedText){
   const schema=detectSchema_(matrix[0]),check=validateRows_(schema,matrix.slice(1)),dataset=getDatasetBySignature_(schema.signature);
   return {ok:true,dataset:dataset||{datasetKey:schema.datasetKey,sheetName:APP.SHEET_PREFIX+schema.datasetKey,columns:schema.columns,rowCount:0},schema,preview:check.valid.slice(0,20),validRows:check.valid.length,rejectedRows:check.errors.length,duplicates:check.duplicates,errors:check.errors.slice(0,50),actor:user.email};
 }
+function rollbackImportRowsV1_(sheet,start,expectedRows){
+  const rows=Array.isArray(expectedRows)?expectedRows:[];
+  if(!sheet||!Number.isInteger(start)||start<2||!rows.length||!Array.isArray(rows[0])||!rows[0].length)
+    throw new Error('IMPORT_ROLLBACK_INPUT_INVALID');
+  const lastRow=sheet.getLastRow();
+  if(lastRow<start)return {ok:true,removedRows:0};
+  if(lastRow>start+rows.length-1)throw new Error('IMPORT_ROLLBACK_RANGE_CHANGED');
+  const actualCount=lastRow-start+1;
+  const actual=sheet.getRange(start,1,actualCount,rows[0].length).getValues();
+  const expected=rows.slice(0,actualCount);
+  if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error('IMPORT_ROLLBACK_DATA_MISMATCH');
+  sheet.deleteRows(start,actualCount);
+  SpreadsheetApp.flush();
+  return {ok:true,removedRows:actualCount};
+}
+
 function commitImport(pastedText){
   const user=requirePermission_('dataset.import'),matrix=parseDelimited_(pastedText);if(matrix.length<2)throw new Error('Header dan minimal satu baris data diperlukan.');
   const schema=detectSchema_(matrix[0]),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
-    // Validation and dataset creation must occur under the same script lock as the write.
-    // This prevents two concurrent commits from both passing the business-key check.
+    // Validation and dataset creation stay under the same script lock as the write.
     const check=validateRows_(schema,matrix.slice(1));if(!check.valid.length)throw new Error('Tidak ada baris valid untuk diimpor.');
     if(DATASET_CONTRACTS[schema.contractKey||''])assertPeriodsOpenForImport_(schema.contractKey,check.valid);
     const dataset=ensureDataset_(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName),batchId=Utilities.getUuid();
-    const start=sh.getLastRow()+1;sh.getRange(start,1,check.valid.length,schema.columns.length).setValues(check.valid);
-    dataset.rowCount=sh.getLastRow()-1;updateDatasetRowCount_(dataset);
-    const cacheGeneration=bumpReadCacheGeneration_();
-    getDb_().getSheetByName(SHEETS.IMPORT_LOG).appendRow([batchId,nowIso_(),user.email,dataset.datasetKey,schema.contractVersion||'1',matrix.length-1,check.valid.length,check.errors.length,check.duplicates,'SUCCESS',check.errors.slice(0,10).map(x=>x.error).join('; ')]);
-    appendAudit_('IMPORT_COMMIT',dataset.datasetKey,batchId,check.valid.length,'SUCCESS',JSON.stringify({rejected:check.errors.length,duplicates:check.duplicates,contractVersion:schema.contractVersion,cacheGeneration}));
-    SpreadsheetApp.flush();
-    return {ok:true,batchId,datasetKey:dataset.datasetKey,inserted:check.valid.length,rejected:check.errors.length,duplicates:check.duplicates,rowCount:dataset.rowCount,cacheGeneration};
+    const start=sh.getLastRow()+1,importLog=getDb_().getSheetByName(SHEETS.IMPORT_LOG);
+    const logHeader=importLog.getRange(1,1,1,importLog.getLastColumn()).getValues()[0].map(String);
+    const statusIndex=logHeader.indexOf('status'),errorIndex=logHeader.indexOf('error_summary');
+    if(statusIndex<0||errorIndex<0)throw new Error('IMPORT_LOG_SCHEMA_INVALID');
+    let logRow=0,writeAttempted=false,auditCommitted=false,cacheGeneration=null;
+    try{
+      logRow=importLog.getLastRow()+1;
+      importLog.appendRow([batchId,nowIso_(),user.email,dataset.datasetKey,schema.contractVersion||'1',matrix.length-1,check.valid.length,check.errors.length,check.duplicates,'PENDING',check.errors.slice(0,10).map(x=>x.error).join('; ')]);
+      writeAttempted=true;
+      sh.getRange(start,1,check.valid.length,schema.columns.length).setValues(check.valid);
+      dataset.rowCount=sh.getLastRow()-1;updateDatasetRowCount_(dataset);
+      cacheGeneration=bumpReadCacheGeneration_();
+      appendAudit_('IMPORT_COMMIT',dataset.datasetKey,batchId,check.valid.length,'SUCCESS',JSON.stringify({rejected:check.errors.length,duplicates:check.duplicates,contractVersion:schema.contractVersion,cacheGeneration}));
+      auditCommitted=true;
+      importLog.getRange(logRow,statusIndex+1).setValue('SUCCESS');
+      SpreadsheetApp.flush();
+      return {ok:true,batchId,datasetKey:dataset.datasetKey,inserted:check.valid.length,rejected:check.errors.length,duplicates:check.duplicates,rowCount:dataset.rowCount,cacheGeneration};
+    }catch(commitError){
+      const recovery=[];
+      let rollbackComplete=true;
+      if(writeAttempted){
+        try{rollbackImportRowsV1_(sh,start,check.valid);}
+        catch(rollbackError){rollbackComplete=false;recovery.push('DATA_ROLLBACK:'+String(rollbackError&&rollbackError.message||rollbackError));}
+        try{dataset.rowCount=Math.max(0,sh.getLastRow()-1);updateDatasetRowCount_(dataset);}
+        catch(registryError){rollbackComplete=false;recovery.push('REGISTRY_RECONCILIATION:'+String(registryError&&registryError.message||registryError));}
+        try{bumpReadCacheGeneration_();}
+        catch(cacheError){rollbackComplete=false;recovery.push('CACHE_INVALIDATION:'+String(cacheError&&cacheError.message||cacheError));}
+      }
+      try{
+        appendAudit_(auditCommitted?'IMPORT_ROLLBACK':'IMPORT_COMMIT_FAILED',dataset.datasetKey,batchId,check.valid.length,rollbackComplete?'SUCCESS':'FAILED',
+          JSON.stringify({reason:String(commitError&&commitError.message||commitError),auditCommitted,rollbackComplete,recovery}));
+      }catch(auditError){rollbackComplete=false;recovery.push('FAILURE_AUDIT:'+String(auditError&&auditError.message||auditError));}
+      if(logRow&&importLog.getLastRow()>=logRow){
+        try{
+          importLog.getRange(logRow,statusIndex+1).setValue(rollbackComplete?'FAILED':'RECONCILIATION_REQUIRED');
+          importLog.getRange(logRow,errorIndex+1).setValue([String(commitError&&commitError.message||commitError)].concat(recovery).join('; ').slice(0,2000));
+          SpreadsheetApp.flush();
+        }catch(logError){rollbackComplete=false;recovery.push('IMPORT_LOG_RECONCILIATION:'+String(logError&&logError.message||logError));}
+      }
+      if(!rollbackComplete)throw new Error('IMPORT_COMMIT_RECONCILIATION_REQUIRED:'+batchId+':'+recovery.join('|'));
+      throw new Error('IMPORT_COMMIT_FAILED_ROLLED_BACK:'+batchId+':'+String(commitError&&commitError.message||commitError));
+    }
   }finally{lock.releaseLock();}
 }
