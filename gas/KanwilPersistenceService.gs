@@ -1021,7 +1021,7 @@ function commitKanwilApplication(stagingId,reason){
  * Reads only finalized KANWIL_RECORDS; never touches canonical datasets.
  */
 function kanwilCanonicalNationalityLabelV1_(value){
-  const raw=String(value==null?'':value).normalize('NFKC').trim().replace(/[’']/g,'').replace(/[._-]+/g,' ').replace(/\\s+/g,' ').toLocaleUpperCase('id');
+  const raw=String(value==null?'':value).normalize('NFKC').trim().replace(/[’']/g,'').replace(/[._-]+/g,' ').replace(/\s+/g,' ').toLocaleUpperCase('id');
   if(!raw)return 'Tidak diisi';
   if(['TURK','TURKI','TURKEY','TÜRKIYE','TURKIYE','REPUBLIC OF TURKIYE','REPUBLIC OF TURKEY'].includes(raw))return 'TURKI';
   return raw;
