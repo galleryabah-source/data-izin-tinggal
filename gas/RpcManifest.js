@@ -84,6 +84,7 @@ const RPC_MANIFEST_V1=Object.freeze({
   closePeriod:{access:'protected',permission:'admin.config'},
   reopenPeriod:{access:'protected',permission:'admin.config'},
   getProductionEvidenceCenterV1:{access:'protected',permission:'audit.read'},
+  getWorkspaceUatIdentityProbeV1:{access:'workspace_uat',permission:'workspace.uat.probe'},
   getPublicTvResidenceDashboard:{access:'public_read_only',permission:null},
   getPublicTvPassportDashboard:{access:'public_read_only',permission:null},
   getPublicTvResidenceMap:{access:'public_read_only',permission:null},
