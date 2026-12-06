@@ -101,8 +101,8 @@ function createResidencePermitSnapshot(){
   if(values.length&&values[0].length){dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);}
   const manifest=backup.insertSheet('SNAPSHOT_MANIFEST');
   manifest.getRange(1,1,1,2).setValues([['key','value']]);
-  manifest.getRange(2,1,10,2).setValues([
-    ['snapshot_id',snapshotId],['created_at',timestamp],['dataset_key',datasetKey],['schema_version','1'],
+  manifest.getRange(2,1,11,2).setValues([
+    ['snapshot_id',snapshotId],['backup_spreadsheet_id',backupId],['created_at',timestamp],['dataset_key',datasetKey],['schema_version','1'],
     ['schema_signature',String(reg[ri.schema_signature]||'')],['source_spreadsheet_id',source.getId()],
     ['source_sheet',sheetName],['row_count',rowCount],['content_sha256',checksum],['status','AUDIT_PENDING']
   ]);
@@ -165,7 +165,7 @@ function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
   const snapshotChecksum=sha256Hex_(snapshotCsv);
   const snapshotRowCount=Math.max(0,snapshotValues.length-1);
   const issues=[];
-  if(manifestMap.snapshot_id!==snapshotId)issues.push('Manifest snapshot_id tidak cocok dengan file yang diminta.');
+  if(manifestMap.backup_spreadsheet_id!==snapshotId)issues.push('Manifest backup_spreadsheet_id tidak cocok dengan file yang diminta.');
   if(manifestMap.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(manifestMap.dataset_key!==datasetKey)issues.push('Manifest dataset_key berbeda.');
   if(manifestMap.schema_version!=='1')issues.push('Manifest schema_version bukan 1.');
