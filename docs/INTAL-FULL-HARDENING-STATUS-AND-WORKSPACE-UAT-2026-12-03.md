@@ -4,6 +4,66 @@
 **Purpose:** Record hardening evidence, release boundaries, and the controlled procedure for proving Workspace identity at runtime.  
 **Scope:** INTAL WEB APP / Data Izin Tinggal Apps Script project.
 
+## 0. Current evidence update — 2026-12-06
+
+**Current Git main commit:** `02bb1d420e2f35844c5a6ab0258557254384f19d`.
+
+### Merged hardening changes
+
+| PR | Merge commit | Result |
+|---|---|---|
+| #362 — source allowlist, import provenance, backup identity | `faf547e8d59fbd69f85b7cc03e40a9b683aef225` | Merged |
+| #361 — isolated Workspace identity UAT probe | `1b4009b65d370214a53fbc65c6a1b45d675a13f7` | Merged |
+| #363 — move Node-only UAT test outside Apps Script source root | `9c670ce22e3a16f7dd10ff111036306c9b217603` | Merged |
+| #364 — read-only Apps Script version/deployment inventory workflow | `02bb1d420e2f35844c5a6ab0258557254384f19d` | Merged |
+
+PR references:
+- https://github.com/galleryabah-source/data-izin-tinggal/pull/362
+- https://github.com/galleryabah-source/data-izin-tinggal/pull/361
+- https://github.com/galleryabah-source/data-izin-tinggal/pull/363
+- https://github.com/galleryabah-source/data-izin-tinggal/pull/364
+
+### Current CI evidence
+
+- RPC Security Contract run #556: SUCCESS.
+- RPC manifest inventory: **101 callable functions / 101 manifest entries**.
+- RPC self-scope contract: SUCCESS.
+- Workspace identity UAT probe contract: SUCCESS; synthetic UAT storage, identity/domain fail-closed behavior, exact mapping, dedicated permission, and read-only response are covered.
+- Deploy workflow validation run #1314: SUCCESS.
+- Deploy job #1314: SKIPPED because the final change was test-layout-only and contained no deployable Apps Script source changes.
+- Earlier deploy run #1312 failed validation because the Node-only UAT contract test was under `gas/`. PR #363 moved it to `tests/`; this is corrected.
+
+### Production release boundary
+
+**Canonical production deployment remains unchanged.** The Apps Script version-retention gate is still unresolved; the previously verified state is 200/200 retained versions and canonical production version 332.
+
+The Workspace UAT source exists in Git main, but it has **not been pushed to the Apps Script project or deployed**. The failed #1312 run stopped before `clasp push`; the successful #1314 run skipped deployment. Do not describe the UAT probe as deployed or runtime-tested.
+
+PR #364 adds a manually invoked workflow:
+`.github/workflows/apps-script-retention-inventory.yml`
+
+It is read-only and runs only `clasp versions` and `clasp deployments`, producing an artifact with the version inventory and deployment-to-version references. It does not push source, create versions, deploy, undeploy, or delete versions. **The workflow has not yet been run.**
+
+Required release sequence:
+1. Manually run **Apps Script Read-only Retention Inventory** from GitHub Actions using the production environment.
+2. Review the artifact and map every active deployment to its immutable version.
+3. Prepare an explicit candidate deletion list with rollback/evidence checks.
+4. Obtain owner approval before deleting any version. No automatic or bulk deletion is permitted.
+5. Confirm capacity below 200.
+6. Push the reviewed source and create a new immutable version.
+7. Create a separate non-production UAT deployment in the same Apps Script project; configure and verify its effective `USER_ACCESSING` identity and Workspace audience. Keep the canonical production deployment pinned to its existing version and settings.
+8. Execute the runtime evidence worksheet before considering any production identity-policy change.
+
+### Data and feature boundaries
+
+- Residence and Passport canonical monthly datasets, registry identities, import history, and historical baselines were not changed by these PRs.
+- Daily Input and Gate 9.1 remain BLOCKED.
+- No Kanwil staging activation or production access-policy change was performed.
+- Backup verification is read-only; no restore was executed.
+- No production Apps Script deployment was completed by this work.
+
+---
+
 ## 1. Verified release evidence
 
 ### 1.1 GIS and backup hardening
