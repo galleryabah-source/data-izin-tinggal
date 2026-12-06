@@ -49,6 +49,13 @@ function getConfiguredGoogleSource_(datasetKey){
   return source;
 }
 
+function resolveConfiguredGoogleSourceSpreadsheetId_(payload,configured){
+  const allowedId=normalizeGoogleSpreadsheetId_(configured&&configured.spreadsheetId);
+  const requestedId=normalizeGoogleSpreadsheetId_((payload||{}).spreadsheetId||allowedId);
+  if(requestedId!==allowedId)throw new Error('SOURCE_SPREADSHEET_NOT_ALLOWLISTED');
+  return allowedId;
+}
+
 function openGoogleSourceSpreadsheet_(spreadsheetId){
   try{
     return SpreadsheetApp.openById(spreadsheetId);
@@ -66,7 +73,7 @@ function listGoogleSourceSheets(payload){
   requirePermission_('dataset.import');
   const p=payload||{},datasetKey=String(p.datasetKey||'').trim();
   const configured=getConfiguredGoogleSource_(datasetKey);
-  const spreadsheetId=normalizeGoogleSpreadsheetId_(p.spreadsheetId||configured.spreadsheetId);
+  const spreadsheetId=resolveConfiguredGoogleSourceSpreadsheetId_(p,configured);
   const ss=openGoogleSourceSpreadsheet_(spreadsheetId);
   return {ok:true,datasetKey,spreadsheetId,spreadsheetName:ss.getName(),sheets:ss.getSheets().map(sh=>({name:sh.getName(),rows:sh.getLastRow(),columns:sh.getLastColumn()}))};
 }
@@ -106,7 +113,7 @@ function findSourceHeader_(values,datasetKey){
 
 function readGoogleSourceMatrix_(payload){
   const p=payload||{},datasetKey=String(p.datasetKey||'').trim(),configured=getConfiguredGoogleSource_(datasetKey);
-  const spreadsheetId=normalizeGoogleSpreadsheetId_(p.spreadsheetId||configured.spreadsheetId);
+  const spreadsheetId=resolveConfiguredGoogleSourceSpreadsheetId_(p,configured);
   const sheetName=String(p.sheetName||'').trim();
   if(!sheetName)throw new Error('Sheet sumber wajib dipilih.');
   const ss=openGoogleSourceSpreadsheet_(spreadsheetId),sh=ss.getSheetByName(sheetName);
