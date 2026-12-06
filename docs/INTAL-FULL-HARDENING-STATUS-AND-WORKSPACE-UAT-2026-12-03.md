@@ -163,7 +163,7 @@ The UAT helper must use only the UAT-specific spreadsheet property and synthetic
 | WI-02 | Uppercase or padded identity email | Trimmed lowercase identity |
 | WI-03 | User outside allowed domain | `UNAUTHENTICATED` |
 | WI-04 | Active-user email blank/unavailable | `UNAUTHENTICATED`; blank USERS row cannot authenticate |
-| WI-05 | UAT allowed-domain property missing/empty | `WORKSPACE_DOMAIN_POLICY_MISSING` |
+| WI-05 | UAT allowed-domain property missing/empty | `WORKSPACE_UAT_DOMAIN_POLICY_MISSING` |
 | WI-06 | Malformed email without valid domain | `UNAUTHENTICATED` |
 | WI-07 | Duplicate USERS mappings, including inactive duplicate | `UNAUTHENTICATED` |
 | WI-08 | No matching USERS row | `UNAUTHENTICATED` |
