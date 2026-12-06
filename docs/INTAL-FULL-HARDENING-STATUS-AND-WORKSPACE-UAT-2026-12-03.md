@@ -6,7 +6,7 @@
 
 ## 0. Current evidence update — 2026-12-06
 
-**Current Git main commit:** `02bb1d420e2f35844c5a6ab0258557254384f19d`.
+**Current Git main commit at this status update:** `baa724e9a626a0c850d147bb1b490e4dc9282e78` (documentation update commit; the preceding PR #364 merge commit is `02bb1d420e2f35844c5a6ab0258557254384f19d`).
 
 ### Merged hardening changes
 
@@ -163,7 +163,7 @@ The UAT helper must use only the UAT-specific spreadsheet property and synthetic
 | WI-02 | Uppercase or padded identity email | Trimmed lowercase identity |
 | WI-03 | User outside allowed domain | `UNAUTHENTICATED` |
 | WI-04 | Active-user email blank/unavailable | `UNAUTHENTICATED`; blank USERS row cannot authenticate |
-| WI-05 | UAT allowed-domain property missing/empty | `WORKSPACE_DOMAIN_POLICY_MISSING` |
+| WI-05 | UAT allowed-domain property missing/empty | `WORKSPACE_UAT_DOMAIN_POLICY_MISSING` |
 | WI-06 | Malformed email without valid domain | `UNAUTHENTICATED` |
 | WI-07 | Duplicate USERS mappings, including inactive duplicate | `UNAUTHENTICATED` |
 | WI-08 | No matching USERS row | `UNAUTHENTICATED` |
