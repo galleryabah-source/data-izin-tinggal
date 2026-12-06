@@ -1,0 +1,93 @@
+name: Apps Script Read-only Retention Inventory
+
+on:
+  workflow_dispatch:
+    inputs:
+      purpose:
+        description: "Reason for the read-only inventory"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Inventory versions and deployments (read-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install clasp CLI
+        run: npm install -g @google/clasp
+
+      - name: Configure read-only clasp session
+        working-directory: gas
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLASPRC_JSON"
+          test -n "$APPS_SCRIPT_ID"
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '%s' "{\"scriptId\":\"$APPS_SCRIPT_ID\"}" > .clasp.json
+
+      - name: Collect version and deployment references
+        working-directory: gas
+        env:
+          INVENTORY_PURPOSE: ${{ inputs.purpose }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../artifacts/apps-script-retention-inventory
+          # Read-only clasp commands only. Do not add push, version, deploy, undeploy,
+          # or API mutation commands to this workflow.
+          clasp versions > ../artifacts/apps-script-retention-inventory/versions.txt
+          clasp deployments > ../artifacts/apps-script-retention-inventory/deployments.txt
+          node <<'NODE'
+          const fs = require('fs');
+          const path = '../artifacts/apps-script-retention-inventory/';
+          const versions = fs.readFileSync(path + 'versions.txt', 'utf8');
+          const deployments = fs.readFileSync(path + 'deployments.txt', 'utf8');
+          const count = (versions.match(/^\s*\d+\s*-/gm) || []).length;
+          if (!count) throw new Error('Unable to parse Apps Script version inventory; review raw output.');
+          const report = {
+            inventoryVersion: 1,
+            mode: 'READ_ONLY',
+            purpose: process.env.INVENTORY_PURPOSE || '',
+            repository: process.env.GITHUB_REPOSITORY,
+            commitSha: process.env.GITHUB_SHA,
+            runId: Number(process.env.GITHUB_RUN_ID),
+            createdAt: new Date().toISOString(),
+            retainedVersionCount: count,
+            retainedVersionLimit: 200,
+            versionsAtLimit: count >= 200,
+            versionInventoryFile: 'versions.txt',
+            deploymentInventoryFile: 'deployments.txt',
+            mutationPerformed: false,
+            productionDeploymentChanged: false
+          };
+          fs.writeFileSync(path + 'inventory.json', JSON.stringify(report, null, 2) + '\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            '## Apps Script read-only retention inventory\n\n' +
+            '- Retained versions: **' + count + ' / 200**\n' +
+            '- At version limit: **' + (count >= 200) + '**\n' +
+            '- Deployment references collected: **yes**\n' +
+            '- Mutations performed: **no**\n' +
+            '- Production deployment changed: **no**\n\n' +
+            'Download the artifact to review each deployment-to-version reference before preparing an owner-approved retention list.\n');
+          NODE
+
+      - name: Upload read-only inventory evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: apps-script-readonly-retention-inventory-${{ github.run_id }}
+          path: artifacts/apps-script-retention-inventory/
+          if-no-files-found: error
+          retention-days: 30
