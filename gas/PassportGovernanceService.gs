@@ -125,7 +125,6 @@ function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
   const mv=manifest.getDataRange().getValues(),mm={};mv.slice(1).forEach(r=>{if(String(r[0]||''))mm[String(r[0])]=String(r[1]??'');});
   const snapshotValues=dataSheet.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v)),snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n'),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1),issues=[];
   if(mm.snapshot_id!==snapshotId)issues.push('Manifest snapshot_id tidak cocok dengan file yang diminta.');
-  if(mm.snapshot_id!==snapshotId)issues.push('Manifest snapshot_id tidak cocok dengan file yang diminta.');
   if(mm.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(mm.dataset_key!=='PASSPORT_SERVICE_MONTHLY')issues.push('Manifest dataset_key berbeda.');
   if(mm.schema_version!==String(d.contract.version))issues.push('Manifest schema_version berbeda.');
@@ -181,6 +180,7 @@ function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
   const mv=manifest.getDataRange().getValues(),mm={};mv.slice(1).forEach(r=>{if(String(r[0]||''))mm[String(r[0])]=String(r[1]??'');});
   const snapshotValues=dataSheet.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1),issues=[];
+  if(mm.snapshot_id!==snapshotId)issues.push('Manifest snapshot_id tidak cocok dengan file yang diminta.');
   if(mm.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(mm.dataset_key!==datasetKey)issues.push('Manifest dataset_key berbeda.');
   if(mm.schema_version!==String(d.contract.version))issues.push('Manifest schema_version berbeda.');
