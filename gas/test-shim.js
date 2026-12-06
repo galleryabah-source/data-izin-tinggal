@@ -1923,6 +1923,8 @@ assert(!kanwilPageSource.includes('data-izin-tinggal@main/gas/'),'Kanwil browser
 assert(kanwilPageSource.includes('id="kpePasteImage"')&&kanwilPageSource.includes("clipboardData.items")&&kanwilPageSource.includes("kpeProcessPastedImage"),'Kanwil screenshot intake accepts a directly pasted clipboard image');
 assert(kanwilPageSource.includes('id="kpePasteText"')&&kanwilPageSource.includes('kpeParsePasteText')&&kanwilPageSource.includes("delimiter:'\\t'"),'Kanwil intake exposes a dedicated tabular-text paste field and parser action');
 assert(!kanwilPageSource.includes("$('kpePasteText').value=String(best.result.data.text||'')"),'OCR evidence never overwrites the independent TSV clipboard input');
+assert(kanwilPageSource.includes("renderKanwilDistribution('kpeStatNationality',a.kebangsaan,true)"),'Nationality chart renders every category instead of truncating at Top 8');
+assert(kanwilPageSource.includes('showAll?validItems:validItems.slice(0,8)')&&kanwilPageSource.includes("summary.textContent='Total '+total.toLocaleString('id-ID')"),'Distribution chart exposes category total and optional full list');
 assert(kanwilPageSource.includes('function preprocessKanwilImage')&&kanwilPageSource.includes("psm:'11'")&&kanwilPageSource.includes("psm:'6'")&&kanwilPageSource.includes("psm:'4'")&&kanwilPageSource.includes('preserve_interword_spaces'),'Kanwil OCR preprocesses screenshot images and evaluates sparse-text, block, and column recognition modes');
 
 
