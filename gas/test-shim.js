@@ -217,6 +217,9 @@ const backupVerifyBlock=backupCode.slice(backupCode.indexOf('function verifyResi
 assert(backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')<backupVerifyBlock.indexOf('SpreadsheetApp.openById'), 'Residence verifier checks Drive folder membership before opening a supplied spreadsheet');
 const passportBackupSource=read('PassportGovernanceService.gs');
 assert(passportBackupSource.includes('if(mm.snapshot_id!==snapshotId)'), 'Passport snapshot verifiers bind manifest identity to requested file ID');
+const passport2025VerifyAt=passportBackupSource.indexOf('function verifyPassportServiceMonthly2025Snapshot');
+const passport2025VerifyBlock=passportBackupSource.slice(passport2025VerifyAt,passport2025VerifyAt+2600);
+assert(passport2025VerifyBlock.includes('if(mm.snapshot_id!==snapshotId)'), 'Passport 2025 snapshot verifier binds manifest identity to requested file ID');
 for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly2025Snapshot']){
   const at=passportBackupSource.indexOf('function '+fn);
   const block=passportBackupSource.slice(at,at+2200);
