@@ -38,12 +38,23 @@ The production application is now a governed monthly-data platform with Residenc
 ## Certified production baseline
 - Main release commit: `d186faee120aea48f97a063725e105d7d48bd61b`.
 - Canonical Apps Script deployment ID: `AKfycbzwhcpZWp8LhyidPFsvqwBQ6ZrgXjEB60NkyNmaQYsiewsvm9uZ_pwPdrG5xZINF2NK`.
-- Canonical Apps Script immutable version: `71`.
+- Canonical Apps Script immutable version at Phase 10.2 certification (2026-10-02): `71`.
 - Residence baseline: 80 rows / 258,094 services / 8 periods / 10 offices.
 - Passport baseline: 80 rows / 327,088 services / 8 periods / 10 offices.
 - Combined service volume: 585,182.
 - Production smoke and dashboard regression: PASS with `failedChecks: []`.
 - Authorization negative test: unregistered authenticated user is denied protected application data; anonymous access is denied at the authentication boundary.
+
+### Deployment inventory reconciliation (2026-12-06)
+A read-only `clasp versions` / `clasp deployments` inventory (GitHub Actions run `47658500281`, repository commit `baa724e9a626a0c850d147bb1b490e4dc9282e78`) reported 200 retained versions and four deployment references.
+
+- The canonical deployment ID above is listed at immutable Apps Script version `332`, associated with source commit `9ebff72199208430c3b525f4020bf470fbd7ce89`.
+- The inventory's version `71` certification statement above is a historical certification record as of 2026-10-02; the later version `332` deployment reference does **not**, by itself, certify version 332 or establish a new production UAT result.
+- Two other deployment IDs resolve to versions `7` and `8`; their continued operational need has not been established.
+- One deployment is listed as `@HEAD`; its purpose and owner have not yet been identified.
+- The inventory was read-only: no version deletion, deployment mutation, or production deployment change was performed.
+
+**Retention control:** Do not delete versions or change deployments until every deployment reference (including `@HEAD`) is identified, rollback requirements are assessed, and an owner-approved retention candidate list is recorded. The inventory reached the reported 200-version limit.
 
 ## Future-feature gate
 Phase 10.2 certification is closed. New features may now enter the controlled delivery gate: requirement → contract/architecture impact → minimal implementation → CI → canonical deployment → live UAT → evidence. The canonical monthly production baseline must remain unchanged unless an explicit contract/migration gate is approved.
@@ -54,7 +65,7 @@ Phase 10.2 certification is closed. New features may now enter the controlled de
 2. Create a bound Apps Script project or Apps Script project connected to the repository source.
 3. Push the `gas/` directory with clasp.
 4. In Apps Script, run `setupApp()` once.
-5. Run `bootstrapAdmin_("email@domain", "Administrator")` once while the USERS sheet is empty.
+5. Run `bootstrapAdmin_(\"email@domain\", \"Administrator\")` once while the USERS sheet is empty.
 6. Deploy as Web App and use the Google account registered in USERS.
 7. Prepare the normalized Data Contract v1 table and paste it into Import Center.
 8. Preview, verify 80 rows, then commit once.
