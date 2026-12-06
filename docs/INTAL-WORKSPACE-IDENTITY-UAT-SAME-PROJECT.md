@@ -58,6 +58,33 @@ Implement a minimal, protected UAT probe in the existing project. The probe must
 
 Do not expose a generic spreadsheet-open RPC.
 
+### 2A. Implemented UAT probe contract
+
+The source-level UAT probe is exposed as `getWorkspaceIdentityUatProbeV1()` and is classified in the RPC manifest as `uat_protected`. It is not wired into the normal production login path and does not activate global Workspace enforcement.
+
+Required project Script Properties (UAT-only keys):
+- `INTAL_WORKSPACE_UAT_SPREADSHEET_ID`: ID of the dedicated synthetic UAT spreadsheet.
+- `INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS`: exact allowlisted Workspace domains, separated by commas, semicolons, or whitespace.
+
+The probe also reads `SPREADSHEET_ID` only to reject a UAT spreadsheet ID that is missing or equal to the canonical production spreadsheet ID. It never opens the canonical spreadsheet. Do not change `SPREADSHEET_ID`, `INTAL_WORKSPACE_IDENTITY_ENFORCEMENT`, or `INTAL_WORKSPACE_ALLOWED_DOMAINS`.
+
+Synthetic spreadsheet schema:
+- `USERS`: header row must include `email`, `status`, and `role`. Exactly one row must match the active Workspace principal; its status must be `ACTIVE`.
+- `PERMISSIONS`: header row must include `role` and `permission`. The user's role must have the exact permission `workspace.uat.probe`.
+- Use only synthetic user records. Do not copy production user rows, password hashes, or personal data.
+
+Execution:
+1. Confirm the source commit is deployed to the same Apps Script project without changing the canonical production deployment.
+2. Configure the two UAT-only properties and synthetic spreadsheet through an owner-controlled procedure.
+3. Ensure the UAT deployment's effective configuration is `USER_ACCESSING` and restricted to the approved Workspace audience. Verify the actual deployment configuration; do not infer it from the URL.
+4. Invoke `getWorkspaceIdentityUatProbeV1()` from the UAT deployment using the signed-in test account.
+5. A successful response contains only `authenticated`, a masked principal, role, domain, storage-access boolean, correlation ID, and timestamp. It never returns spreadsheet IDs, raw rows, or secrets.
+6. An unauthorized UAT role receives `FORBIDDEN` after the probe reads only the synthetic UAT USERS/PERMISSIONS fixtures. No writes occur. Missing identity/domain fails before spreadsheet access; missing/equal storage IDs fail closed.
+
+The UAT probe is read-only. Its automated contract tests cover identity/domain denial, UAT storage separation, duplicate/inactive mappings, dedicated permission, storage failure, and the minimal response projection. Those tests are not a substitute for runtime UAT.
+
+**Deployment configuration caution:** Apps Script deployments are versioned and each deployment has its own entry-point configuration. The manifest also declares web-app access and execution identity. If the current tool/UI requires a manifest version with `USER_ACCESSING`, create a separate UAT version/deployment and leave the canonical production deployment pinned to its existing immutable version. Never update the canonical deployment to perform UAT. See the Google documentation on [web-app manifest settings](https://developers.google.com/apps-script/manifest/web-app-api-executable) and [deployment/version behavior](https://developers.google.com/apps-script/concepts/deployments).
+
 ### 3. Prepare UAT storage
 
 Create or designate a dedicated test spreadsheet for the Workspace UAT probe. It must contain no production or personal data.
