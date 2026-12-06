@@ -183,7 +183,7 @@ assert(sourceConnector.includes("SpreadsheetApp.openById"),'Google source connec
 assert(sourceConnector.includes("requirePermission_('dataset.import')"),'Google source connector is import-RBAC protected');
 assert(sourceConnector.includes('function previewGoogleSourceImport'), 'Google source preview endpoint exists');
 assert(sourceConnector.includes('function commitGoogleSourceImport'), 'Google source commit endpoint exists');
-assert(sourceConnector.includes('commitImport(sourceMatrixToTsv_'), 'Google source connector delegates to existing canonical import seam');
+assert(sourceConnector.includes('commitImportInternalV1_(sourceMatrixToTsv_'), 'Google source connector delegates to the canonical import lifecycle with provenance');
 assert(sourceConnector.includes('commitImportInternalV1_(sourceMatrixToTsv_'), 'Google source import commits through the canonical import lifecycle with provenance');
 assert(!sourceConnector.includes("appendAudit_('IMPORT_SOURCE_COMMIT'"), 'Google source import does not append a fallible post-commit provenance audit');
 assert(read('ImportService.gs').includes('sourceProvenance:sourceProvenance||null'), 'Canonical import audit captures optional source provenance inside the batch lifecycle');
