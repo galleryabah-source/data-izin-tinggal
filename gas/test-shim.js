@@ -180,11 +180,16 @@ assert(JSON.stringify(passportMapped)===JSON.stringify(['periode','kantor_imigra
 const residenceMapped=sourcePure.canonicalizeSourceHeaders_(['Periode','Kantor','BVK','VOA','ITK','ITK Peralihan','ITAS','ITAP','ITKT','ITK ke ITAS','ITAS ke ITAP','ABG','EPO','IMK','SKIM','Total']);
 assert(residenceMapped[0]==='periode'&&residenceMapped[1]==='kantor_imigrasi'&&residenceMapped[3]==='voa'&&residenceMapped[9]==='alih_status_itk_ke_itas'&&residenceMapped[10]==='alih_status_itas_ke_itap','Residence source headers map to canonical contract');
 assert(sourceConnector.includes("SpreadsheetApp.openById"),'Google source connector reads by spreadsheet ID');
+assert(sourceConnector.includes('function resolveConfiguredGoogleSourceSpreadsheetId_'), 'Google source connector has a server-side spreadsheet allowlist resolver');
+assert(sourceConnector.includes("throw new Error('SOURCE_SPREADSHEET_NOT_ALLOWLISTED')"), 'Google source connector rejects caller-supplied spreadsheet IDs outside the configured source registry');
+assert((sourceConnector.match(/resolveConfiguredGoogleSourceSpreadsheetId_\(p,configured\)/g)||[]).length===2, 'Both source sheet listing and source matrix reads enforce the spreadsheet allowlist');
 assert(sourceConnector.includes("requirePermission_('dataset.import')"),'Google source connector is import-RBAC protected');
 assert(sourceConnector.includes('function previewGoogleSourceImport'), 'Google source preview endpoint exists');
 assert(sourceConnector.includes('function commitGoogleSourceImport'), 'Google source commit endpoint exists');
-assert(sourceConnector.includes('commitImport(sourceMatrixToTsv_'), 'Google source connector delegates to existing canonical import seam');
-assert(sourceConnector.includes("appendAudit_('IMPORT_SOURCE_COMMIT'"), 'Google source commit records source provenance audit');
+assert(sourceConnector.includes('commitImportInternalV1_(sourceMatrixToTsv_'), 'Google source connector delegates to the canonical import lifecycle with provenance');
+assert(sourceConnector.includes('commitImportInternalV1_(sourceMatrixToTsv_'), 'Google source import commits through the canonical import lifecycle with provenance');
+assert(!sourceConnector.includes("appendAudit_('IMPORT_SOURCE_COMMIT'"), 'Google source import does not append a fallible post-commit provenance audit');
+assert(read('ImportService.gs').includes('sourceProvenance:sourceProvenance||null'), 'Canonical import audit captures optional source provenance inside the batch lifecycle');
 assert(sourceConnector.includes('spreadsheetId:adapted.spreadsheetId'), 'Source provenance records spreadsheet identity');
 assert(!sourceConnector.includes('setValues(')&&!sourceConnector.includes('appendRow(')&&!sourceConnector.includes('deleteRow(')&&!sourceConnector.includes('insertSheet('), 'Google source connector never mutates the external source spreadsheet');
 
@@ -209,6 +214,22 @@ assert(backupCode.includes('function verifyResidencePermitSnapshot(snapshotSprea
 assert(backupCode.includes('SNAPSHOT_NOT_FOUND'), 'snapshot verification handles missing snapshot');
 assert(backupCode.includes('content_sha256'), 'snapshot verification checks manifest checksum');
 assert(backupCode.includes('inConfiguredFolder'), 'snapshot verification checks configured backup folder');
+assert(backupCode.includes('function assertSnapshotInConfiguredFolderV1_'), 'Snapshot verifier has a shared configured-folder preflight');
+assert(backupCode.includes('if(manifestMap.backup_spreadsheet_id!==snapshotId)'), 'Residence snapshot verifier binds manifest file ID to requested Drive file ID');
+assert(backupCode.includes("['backup_spreadsheet_id',backupId]"), 'New Residence snapshots persist their actual Drive file ID in the manifest');
+const backupVerifyBlock=backupCode.slice(backupCode.indexOf('function verifyResidencePermitSnapshot'),backupCode.indexOf('function verifyResidencePermitSnapshot')+2400);
+assert(backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')<backupVerifyBlock.indexOf('SpreadsheetApp.openById'), 'Residence verifier checks Drive folder membership before opening a supplied spreadsheet');
+const passportBackupSource=read('PassportGovernanceService.gs');
+assert(passportBackupSource.includes('if(mm.backup_spreadsheet_id!==snapshotId)'), 'Passport snapshot verifiers bind manifest file ID to requested Drive file ID');
+assert((passportBackupSource.match(/\['backup_spreadsheet_id',backupId\]/g)||[]).length===2, 'Passport monthly and 2025 snapshots persist their actual Drive file IDs');
+const passport2025VerifyAt=passportBackupSource.indexOf('function verifyPassportServiceMonthly2025Snapshot');
+const passport2025VerifyBlock=passportBackupSource.slice(passport2025VerifyAt,passport2025VerifyAt+2600);
+assert(passport2025VerifyBlock.includes('if(mm.backup_spreadsheet_id!==snapshotId)'), 'Passport 2025 snapshot verifier binds manifest identity to requested file ID');
+for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly2025Snapshot']){
+  const at=passportBackupSource.indexOf('function '+fn);
+  const block=passportBackupSource.slice(at,at+2200);
+  assert(at>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')<block.indexOf('SpreadsheetApp.openById'), fn+' checks folder membership before opening supplied spreadsheet');
+}
 
 const configPerf=read('Config.gs');
 assert(configPerf.includes('CacheService.getScriptCache()'),'Backend read cache uses Apps Script CacheService');

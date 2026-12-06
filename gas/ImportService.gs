@@ -110,7 +110,9 @@ function rollbackImportRowsV1_(sheet,start,expectedRows){
   return {ok:true,removedRows:actualCount};
 }
 
-function commitImport(pastedText){
+function commitImport(pastedText){return commitImportInternalV1_(pastedText,null);}
+
+function commitImportInternalV1_(pastedText,sourceProvenance){
   const user=requirePermission_('dataset.import'),matrix=parseDelimited_(pastedText);if(matrix.length<2)throw new Error('Header dan minimal satu baris data diperlukan.');
   const schema=detectSchema_(matrix[0]),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
@@ -130,7 +132,7 @@ function commitImport(pastedText){
       sh.getRange(start,1,check.valid.length,schema.columns.length).setValues(check.valid);
       dataset.rowCount=sh.getLastRow()-1;updateDatasetRowCount_(dataset);
       cacheGeneration=bumpReadCacheGeneration_();
-      appendAudit_('IMPORT_COMMIT',dataset.datasetKey,batchId,check.valid.length,'SUCCESS',JSON.stringify({rejected:check.errors.length,duplicates:check.duplicates,contractVersion:schema.contractVersion,cacheGeneration}));
+      appendAudit_('IMPORT_COMMIT',dataset.datasetKey,batchId,check.valid.length,'SUCCESS',JSON.stringify({rejected:check.errors.length,duplicates:check.duplicates,contractVersion:schema.contractVersion,cacheGeneration,sourceProvenance:sourceProvenance||null}));
       auditCommitted=true;
       importLog.getRange(logRow,statusIndex+1).setValue('SUCCESS');
       SpreadsheetApp.flush();

@@ -101,8 +101,8 @@ function createResidencePermitSnapshot(){
   if(values.length&&values[0].length){dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);}
   const manifest=backup.insertSheet('SNAPSHOT_MANIFEST');
   manifest.getRange(1,1,1,2).setValues([['key','value']]);
-  manifest.getRange(2,1,10,2).setValues([
-    ['snapshot_id',snapshotId],['created_at',timestamp],['dataset_key',datasetKey],['schema_version','1'],
+  manifest.getRange(2,1,11,2).setValues([
+    ['snapshot_id',snapshotId],['backup_spreadsheet_id',backupId],['created_at',timestamp],['dataset_key',datasetKey],['schema_version','1'],
     ['schema_signature',String(reg[ri.schema_signature]||'')],['source_spreadsheet_id',source.getId()],
     ['source_sheet',sheetName],['row_count',rowCount],['content_sha256',checksum],['status','AUDIT_PENDING']
   ]);
@@ -112,6 +112,16 @@ function createResidencePermitSnapshot(){
   try{DriveApp.getRootFolder().removeFile(file);}catch(e){}
   finalizeSnapshotCreationV1_({manifest,backupId,datasetKey,snapshotId,rowCount,details:{backupSpreadsheetId:backupId,filename,checksum,folderId:cfg.folderId}});
   return {ok:true,snapshotId,backupSpreadsheetId:backupId,filename,rowCount,checksum,folderId:cfg.folderId};
+}
+
+function assertSnapshotInConfiguredFolderV1_(snapshotId,folderId){
+  let file;
+  try{file=DriveApp.getFileById(snapshotId);}catch(error){throw new Error('SNAPSHOT_NOT_FOUND');}
+  const parents=file.getParents();
+  while(parents.hasNext()){
+    if(parents.next().getId()===folderId)return true;
+  }
+  throw new Error('SNAPSHOT_OUTSIDE_CONFIGURED_FOLDER');
 }
 
 function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
@@ -137,12 +147,10 @@ function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
   const sourceRowCount=Math.max(0,sourceValues.length-1);
   const sourceHeader=normalizedSource[0]||[];
 
+  // Enforce configured-folder membership before opening the supplied spreadsheet ID.
+  const inConfiguredFolder=assertSnapshotInConfiguredFolderV1_(snapshotId,cfg.folderId);
   let snapshot;
   try{snapshot=SpreadsheetApp.openById(snapshotId);}catch(e){throw new Error('SNAPSHOT_NOT_FOUND: '+snapshotId);}
-  const folder=DriveApp.getFolderById(cfg.folderId);
-  let inConfiguredFolder=false;
-  const parents=DriveApp.getFileById(snapshotId).getParents();
-  while(parents.hasNext()){if(parents.next().getId()===cfg.folderId){inConfiguredFolder=true;break;}}
   const dataSheet=snapshot.getSheetByName(datasetKey);
   const manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
   if(!dataSheet)throw new Error('SNAPSHOT_DATASET_SHEET_NOT_FOUND');
@@ -157,6 +165,7 @@ function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
   const snapshotChecksum=sha256Hex_(snapshotCsv);
   const snapshotRowCount=Math.max(0,snapshotValues.length-1);
   const issues=[];
+  if(manifestMap.backup_spreadsheet_id!==snapshotId)issues.push('Manifest backup_spreadsheet_id tidak cocok dengan file yang diminta.');
   if(manifestMap.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(manifestMap.dataset_key!==datasetKey)issues.push('Manifest dataset_key berbeda.');
   if(manifestMap.schema_version!=='1')issues.push('Manifest schema_version bukan 1.');
