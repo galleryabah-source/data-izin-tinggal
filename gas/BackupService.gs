@@ -114,6 +114,16 @@ function createResidencePermitSnapshot(){
   return {ok:true,snapshotId,backupSpreadsheetId:backupId,filename,rowCount,checksum,folderId:cfg.folderId};
 }
 
+function assertSnapshotInConfiguredFolderV1_(snapshotId,folderId){
+  let file;
+  try{file=DriveApp.getFileById(snapshotId);}catch(error){throw new Error('SNAPSHOT_NOT_FOUND');}
+  const parents=file.getParents();
+  while(parents.hasNext()){
+    if(parents.next().getId()===folderId)return true;
+  }
+  throw new Error('SNAPSHOT_OUTSIDE_CONFIGURED_FOLDER');
+}
+
 function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
   const user=requirePermission_('audit.read');
   const cfg=backupConfig_();
@@ -137,12 +147,10 @@ function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
   const sourceRowCount=Math.max(0,sourceValues.length-1);
   const sourceHeader=normalizedSource[0]||[];
 
+  // Enforce configured-folder membership before opening the supplied spreadsheet ID.
+  const inConfiguredFolder=assertSnapshotInConfiguredFolderV1_(snapshotId,cfg.folderId);
   let snapshot;
   try{snapshot=SpreadsheetApp.openById(snapshotId);}catch(e){throw new Error('SNAPSHOT_NOT_FOUND: '+snapshotId);}
-  const folder=DriveApp.getFolderById(cfg.folderId);
-  let inConfiguredFolder=false;
-  const parents=DriveApp.getFileById(snapshotId).getParents();
-  while(parents.hasNext()){if(parents.next().getId()===cfg.folderId){inConfiguredFolder=true;break;}}
   const dataSheet=snapshot.getSheetByName(datasetKey);
   const manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
   if(!dataSheet)throw new Error('SNAPSHOT_DATASET_SHEET_NOT_FOUND');
@@ -157,6 +165,7 @@ function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
   const snapshotChecksum=sha256Hex_(snapshotCsv);
   const snapshotRowCount=Math.max(0,snapshotValues.length-1);
   const issues=[];
+  if(manifestMap.snapshot_id!==snapshotId)issues.push('Manifest snapshot_id tidak cocok dengan file yang diminta.');
   if(manifestMap.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(manifestMap.dataset_key!==datasetKey)issues.push('Manifest dataset_key berbeda.');
   if(manifestMap.schema_version!=='1')issues.push('Manifest schema_version bukan 1.');
