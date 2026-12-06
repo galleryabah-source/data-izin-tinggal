@@ -6,7 +6,7 @@
 
 ## 0. Current evidence update — 2026-12-06
 
-**Current Git main commit:** `02bb1d420e2f35844c5a6ab0258557254384f19d`.
+**Current Git main commit at this status update:** `baa724e9a626a0c850d147bb1b490e4dc9282e78` (documentation update commit; the preceding PR #364 merge commit is `02bb1d420e2f35844c5a6ab0258557254384f19d`).
 
 ### Merged hardening changes
 
