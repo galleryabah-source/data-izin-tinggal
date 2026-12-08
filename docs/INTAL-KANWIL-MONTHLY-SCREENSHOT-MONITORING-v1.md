@@ -110,7 +110,7 @@ Kanwil overview aggregates only APPROVED reports for the selected period. Office
 
 ## 12. Pilot sample
 
-The accompanying JSON fixture contains owner-provided November 2026 summary readings for 10 offices. It is a REVIEW fixture, not an approved production dataset. Inline screenshot references are present without fabricated filenames or checksums because original bytes are unavailable to this repository workflow. It preserves displayed PNBP comparison values separately from recalculated values. The standalone pure domain contract and tests live under /kanwil-monitoring and /tests, never under /gas.
+The accompanying JSON fixture contains owner-provided November 2026 summary readings for 10 offices. It is a REVIEW fixture, not an approved production dataset. The original screenshot filenames and locally computed checksums are recorded; server-side archive/readback verification remains a separate production-ingestion gate. It preserves displayed PNBP comparison values separately from recalculated values. The standalone pure domain contract and tests live under /kanwil-monitoring and /tests, never under /gas.
 
 ## 13. Implementation boundary and current state
 
@@ -118,4 +118,4 @@ The pure domain contract is implemented at `kanwil-monitoring/domain/monitoring-
 
 This is domain logic only. It does not implement OCR, UI, storage, RPC, or authentication. It is intentionally outside `/gas` while its contract is being tested. The next integration step is a dedicated back-office route/page in INTAL WEB APP, protected by server-side authorization, without adding or changing any INTAL TV route, template, RPC, payload, or runtime.
 
-The November fixture has no source filename, attachment ID, or checksum asserted because the original image bytes are not present in the repository workflow. Its values remain review-only and must not be used as approved reporting data.
+The November fixture records the original WebP filenames and locally computed SHA-256 hashes. Server-side archive/readback verification remains pending. Its values remain review-only and must not be used as approved reporting data.
