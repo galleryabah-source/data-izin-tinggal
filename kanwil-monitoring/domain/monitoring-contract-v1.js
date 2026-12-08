@@ -39,7 +39,7 @@ const KANWIL_MONTHLY_METRIC_REGISTRY_V1 = Object.freeze([
   { code: 'PNBP_CALCULATED_GROWTH_PERCENT', label: 'Persentase PNBP hasil hitung', group: 'COMPARISON', unit: 'PERCENT', valueType: 'DERIVED_DECIMAL', required: false, additive: false }
 ]);
 function kanwilMonthlyIsPeriodV1_(value) {
-  const match = /^(\\d{4})-(0[1-9]|1[0-2])$/.exec(String(value || ''));
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(value || ''));
   return !!match;
 }
 function kanwilMonthlyMetricEntryV1_(entry) {
