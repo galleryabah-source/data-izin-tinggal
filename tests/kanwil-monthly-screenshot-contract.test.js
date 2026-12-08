@@ -1,0 +1,43 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const fixturePath = path.join(__dirname, '..', 'fixtures', 'kanwil-monthly-screenshot-nov-2026-review.json');
+const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+
+assert.equal(fixture.dataset_key, 'INTAL_KANWIL_MONTHLY_SCREENSHOT_MONITORING');
+assert.equal(fixture.reporting_period, '2026-11');
+assert.equal(fixture.status, 'REVIEW_FIXTURE_NOT_APPROVED');
+assert.equal(fixture.offices.length, 10);
+assert.equal(fixture.source_files.length, 10);
+assert.equal(new Set(fixture.offices.map(x => x.office_code)).size, 10);
+assert.equal(new Set(fixture.source_files.map(x => x.office_code)).size, 10);
+
+for (const file of fixture.source_files) {
+  assert.match(file.sha256, /^[a-f0-9]{64}$/i, `Invalid SHA-256 for ${file.filename}`);
+  assert.ok(fixture.offices.some(office => office.office_code === file.office_code));
+}
+
+const sum = key => fixture.offices.reduce((total, office) => total + office[key], 0);
+assert.equal(sum('total_intal'), 32125);
+assert.equal(sum('penerbitan'), 25425);
+assert.equal(sum('perpanjangan'), 3025);
+assert.equal(sum('alih_status'), 542);
+assert.equal(sum('lain_lain'), 3133);
+assert.equal(sum('pnbp_current'), 10975600000);
+assert.equal(sum('total_intal_previous'), 37252);
+assert.equal(sum('pnbp_previous'), 11049150000);
+
+for (const office of fixture.offices) {
+  assert.equal(
+    office.total_intal,
+    office.penerbitan + office.perpanjangan + office.alih_status + office.lain_lain,
+    `Service group reconciliation failed for ${office.office_code}`
+  );
+}
+
+const garut = fixture.offices.find(x => x.office_code === 'GARUT');
+assert.equal(garut.pnbp_previous, 0, 'Garut zero baseline must remain explicit');
+assert.equal(fixture.aggregate_checks.status, 'REVIEW_REQUIRED_BEFORE_APPROVAL');
+
+console.log('Kanwil monthly screenshot review fixture: PASS');
