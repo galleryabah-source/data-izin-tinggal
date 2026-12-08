@@ -109,7 +109,16 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
 @media(min-width:651px){
   .mobile-drawer{display:none!important}
 }
-</style></head>
+</style><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous"></script>
+<style>
+/* INTAL_SMART_OCR_CLIPBOARD_V1 */
+.ocr-paste-zone{border:2px dashed #8aa6c5;border-radius:12px;background:#f8fbff;padding:18px;text-align:center;outline:none;transition:.15s}
+.ocr-paste-zone:focus,.ocr-paste-zone.dragover{border-color:#1769e0;background:#edf5ff}
+.ocr-preview{display:none;max-width:100%;max-height:300px;object-fit:contain;border:1px solid var(--line);border-radius:8px;margin:12px auto 0}
+.ocr-status{font-size:12px;color:var(--muted);margin-top:8px}.ocr-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media(max-width:650px){.ocr-paste-zone{padding:14px}.ocr-toolbar .btn{flex:1}}
+</style>
+</head>
 <body>
 <div id="tvView" class="tv-view hidden" aria-label="INTAL TV Command Display">
   <header class="tv-header">
@@ -363,7 +372,15 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
       <div id="googleSourceInfo" class="detail-meta" style="margin-top:8px">Sumber read-only · mapping header otomatis · tidak menulis ke spreadsheet sumber.</div>
     </div>
   </div>
-  <textarea id="paste" placeholder="Paste tabel dari spreadsheet (CSV/TSV)..."></textarea>
+  <div class="ocr-paste-zone" id="ocrPasteZone" tabindex="0" role="button" aria-label="Area paste screenshot" aria-describedby="ocrPasteHelp">
+    <div style="font-size:28px">▧</div><b>Paste Screenshot di Sini</b>
+    <div id="ocrPasteHelp" class="detail-meta">Copy screenshot dari Snipping Tool / Excel / PDF, lalu tekan Ctrl+V pada area ini. Tidak perlu upload file.</div>
+    <div class="ocr-toolbar" style="justify-content:center"><button class="btn" type="button" onclick="focusOcrPaste()">Fokus Area Paste</button><button class="btn" type="button" onclick="runClipboardOcr()" id="ocrRunBtn" disabled>Baca Screenshot (OCR)</button><button class="btn" type="button" onclick="clearOcrImage()">Hapus Screenshot</button></div>
+    <div id="ocrStatus" class="ocr-status" aria-live="polite">Menunggu screenshot dari clipboard.</div>
+    <img id="ocrImagePreview" class="ocr-preview" alt="Pratinjau screenshot yang ditempel">
+  </div>
+  <div class="detail-meta">Atau paste langsung tabel Excel/CSV/TSV pada kolom berikut. Hasil OCR akan dimasukkan ke kolom ini untuk diperiksa dan dirapikan sebelum Preview &amp; Validasi.</div>
+  <textarea id="paste" placeholder="Paste hasil tabel Excel/CSV/TSV atau hasil OCR di sini..."></textarea>
   <div class="import-actions"><button class="btn primary" onclick="preview()">Preview & Validasi</button><button class="btn" id="commitBtn" onclick="commit()" disabled>Commit Import</button><button class="btn" onclick="clearImport()">Clear</button></div>
   <div id="result"></div>
   <div id="importPreview" class="import-preview"></div>
@@ -800,9 +817,59 @@ function clearImportFile(){
 async function loadGoogleSourceSheets(){try{const id=document.getElementById('googleSourceId').value,info=document.getElementById('googleSourceInfo');info.textContent='Membaca daftar sheet...';const r=await callWithTimeout('listGoogleSourceSheets',15000,{datasetKey:serviceKey,spreadsheetId:id});const el=document.getElementById('googleSourceSheet');el.innerHTML='<option value="">Pilih sheet...</option>'+(r.sheets||[]).map(s=>'<option value="'+esc(s.name)+'">'+esc(s.name)+' · '+s.rows+'×'+s.columns+'</option>').join('');info.innerHTML='<span class="ok">Terhubung: '+esc(r.spreadsheetName)+' · '+(r.sheets||[]).length+' sheet · read-only</span>';}catch(e){document.getElementById('googleSourceInfo').innerHTML='<span class="error">'+esc(e.message||e)+'</span>';}}
 function renderImportMapping(r){const rows=(r.mapping||[]).map(x=>'<tr><td>'+esc(x.source)+'</td><td>→</td><td><b>'+esc(x.canonical)+'</b></td></tr>').join('');return rows?'<div class="detail-wrap" style="max-height:260px"><table><thead><tr><th>Sumber</th><th></th><th>Canonical</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'';}
 function renderImportPreview(r){const schema=r.schema||{};const rows=r.preview||[];const head=(schema.columns||[]).map(x=>'<th>'+esc(x)+'</th>').join('');const body=rows.slice(0,10).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');return (r.source?'<div class="detail-meta" style="margin:8px 0">Source · '+esc(r.source.spreadsheetName)+' · '+esc(r.source.sheetName)+'</div>'+renderImportMapping(r):'')+'<div class="import-summary"><div class="import-stat"><span class="muted">Valid</span><b>'+r.validRows+'</b></div><div class="import-stat"><span class="muted">Rejected</span><b>'+r.rejectedRows+'</b></div><div class="import-stat"><span class="muted">Duplicates</span><b>'+r.duplicates+'</b></div><div class="import-stat"><span class="muted">Dataset</span><b style="font-size:12px">'+esc(r.dataset.datasetKey)+'</b></div></div>'+(r.errors&&r.errors.length?'<div class="error" style="margin:10px 0">Validation errors: '+esc(r.errors.map(x=>x.error).join('; '))+'</div>':'')+'<div class="detail-meta" style="margin:10px 0">Schema '+esc(schema.contractKey||schema.datasetKey||'unknown')+' · '+esc(schema.contractVersion||'1')+' · sample '+rows.length+' rows</div>'+(rows.length?'<div class="detail-wrap"><table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>':'');}
+// INTAL_SMART_OCR_CLIPBOARD_V1: image clipboard capture; OCR runs locally in the browser.
+let intalOcrImageBlob=null,intalOcrPreviewUrl=null;
+function focusOcrPaste(){const z=document.getElementById('ocrPasteZone');if(z)z.focus();}
+function setOcrStatus(message,isError){const el=document.getElementById('ocrStatus');if(el){el.textContent=message;el.style.color=isError?'var(--red)':'var(--muted)';}}
+function setOcrImage(blob){if(intalOcrPreviewUrl)URL.revokeObjectURL(intalOcrPreviewUrl);intalOcrImageBlob=blob;intalOcrPreviewUrl=URL.createObjectURL(blob);const img=document.getElementById('ocrImagePreview');img.src=intalOcrPreviewUrl;img.style.display='block';document.getElementById('ocrRunBtn').disabled=false;}
+function clearOcrImage(){intalOcrImageBlob=null;if(intalOcrPreviewUrl){URL.revokeObjectURL(intalOcrPreviewUrl);intalOcrPreviewUrl=null;}const img=document.getElementById('ocrImagePreview'),btn=document.getElementById('ocrRunBtn');if(img){img.removeAttribute('src');img.style.display='none';}if(btn)btn.disabled=true;setOcrStatus('Screenshot dihapus. Tempel screenshot baru untuk melanjutkan.');}
+function captureOcrClipboardImage(event){
+  const items=event.clipboardData&&event.clipboardData.items;if(!items)return false;
+  for(const item of items){if(item.type&&item.type.startsWith('image/')){const blob=item.getAsFile();if(!blob)continue;event.preventDefault();setOcrImage(blob);setOcrStatus('Screenshot diterima ('+Math.round(blob.size/1024)+' KB). Klik Baca Screenshot (OCR).');return true;}}
+  return false;
+}
+document.addEventListener('paste',function(event){const zone=document.getElementById('ocrPasteZone');if(!zone)return;const target=event.target;const pasteIsForZone=target===zone||zone.contains(target)||document.activeElement===zone;if(!pasteIsForZone)return;captureOcrClipboardImage(event);});
+(function initOcrPasteZone(){const zone=document.getElementById('ocrPasteZone');if(!zone)return;zone.addEventListener('click',()=>zone.focus());zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('dragover');});zone.addEventListener('dragleave',()=>zone.classList.remove('dragover'));zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('dragover');const file=[...(e.dataTransfer.files||[])].find(x=>x.type.startsWith('image/'));if(file){setOcrImage(file);setOcrStatus('Gambar diterima melalui drag-and-drop.');}});})();
+function formatOcrTableText(data){
+  const lines=[];
+  const blocks=Array.isArray(data&&data.blocks)?data.blocks:[];
+  for(const block of blocks)for(const paragraph of (block.paragraphs||[]))for(const line of (paragraph.lines||[])){
+    const words=(line.words||[]).filter(w=>String(w.text||'').trim()).sort((a,b)=>(a.bbox?.x0||0)-(b.bbox?.x0||0));
+    if(!words.length)continue;
+    const heights=words.map(w=>Math.max(1,(w.bbox?.y1||0)-(w.bbox?.y0||0))).sort((a,b)=>a-b);
+    const threshold=(heights[Math.floor(heights.length/2)]||12)*1.6;
+    let row='',previous=null;
+    for(const word of words){
+      const text=String(word.text||'').trim();if(!text)continue;
+      const x0=Number(word.bbox&&word.bbox.x0)||0,x1=Number(word.bbox&&word.bbox.x1)||x0;
+      if(previous){const gap=x0-previous.x1;row+=(gap>threshold?'\t':' ');}
+      row+=text;previous={x1};
+    }
+    if(row.trim())lines.push(row.trim());
+  }
+  if(lines.length)return lines.join('\n');
+  return String(data&&data.text||'').trim();
+}
+async function runClipboardOcr(){
+  if(!intalOcrImageBlob){setOcrStatus('Tempel screenshot terlebih dahulu.',true);return;}
+  const btn=document.getElementById('ocrRunBtn');btn.disabled=true;setOcrStatus('Memuat mesin OCR lokal…');
+  try{
+    if(!window.Tesseract||typeof Tesseract.recognize!=='function')throw new Error('Library OCR tidak tersedia. Periksa koneksi internet lalu muat ulang halaman.');
+    setOcrStatus('Membaca teks pada screenshot…');
+    const result=await Tesseract.recognize(intalOcrImageBlob,'eng+ind',{logger:m=>{if(m.status==='recognizing text')setOcrStatus('OCR berjalan: '+Math.round((m.progress||0)*100)+'%');}});
+    const text=formatOcrTableText(result&&result.data||{});
+    if(!text)throw new Error('Tidak ada teks yang berhasil dibaca. Coba screenshot dengan resolusi lebih tinggi.');
+    const textarea=document.getElementById('paste');textarea.value=text;textarea.dispatchEvent(new Event('input',{bubbles:true}));
+    importSourceMode='PASTE';const mode=document.getElementById('importSourceMode');if(mode)mode.value='PASTE';setImportSourceMode();
+    importReady=false;document.getElementById('commitBtn').disabled=true;
+    setOcrStatus('OCR selesai. Teks sudah dimasukkan ke kolom data. Periksa dan rapikan pemisah kolom sebelum Preview & Validasi.');
+    textarea.focus();
+  }catch(error){setOcrStatus(String(error&&error.message||error),true);}
+  finally{btn.disabled=!intalOcrImageBlob;}
+}
 async function preview(){try{importReady=false;document.getElementById('commitBtn').disabled=true;document.getElementById('importStatus').textContent='Validating...';let r;if(importSourceMode==='GOOGLE_SHEETS'){const sheet=document.getElementById('googleSourceSheet').value;if(!sheet)throw new Error('Pilih sheet sumber terlebih dahulu.');r=await callWithTimeout('previewGoogleSourceImport',30000,{datasetKey:serviceKey,spreadsheetId:document.getElementById('googleSourceId').value,sheetName:sheet,sourcePeriod:document.getElementById('googleSourcePeriod').value});googleSourceReady=true;}else{const sourceText=importSourceMode==='FILE'?importFileText:document.getElementById('paste').value;if(!sourceText)throw new Error(importSourceMode==='FILE'?'Pilih file sumber terlebih dahulu.':'Tempel data CSV/TSV terlebih dahulu.');r=await callWithTimeout('previewImport',30000,sourceText);}document.getElementById('importPreview').innerHTML=renderImportPreview(r);importReady=Boolean(r.validRows>0&&r.rejectedRows===0&&r.duplicates===0);document.getElementById('commitBtn').disabled=!importReady;document.getElementById('importStatus').textContent=importReady?'Ready to commit':'Perlu diperbaiki';document.getElementById('result').innerHTML=importReady?'<span class="ok">Preview valid. Commit dapat dilakukan.</span>':'<span class="error">Preview belum memenuhi gate commit.</span>';}catch(e){document.getElementById('importStatus').textContent='Error';document.getElementById('importPreview').innerHTML='<span class="error">'+esc(e.message||e)+'</span>';document.getElementById('result').innerHTML='';}}
 async function commit(){if(!importReady){document.getElementById('result').innerHTML='<span class="error">Jalankan Preview & Validasi terlebih dahulu.</span>';return;}try{document.getElementById('commitBtn').disabled=true;const r=importSourceMode==='GOOGLE_SHEETS'?await callWithTimeout('commitGoogleSourceImport',30000,{datasetKey:serviceKey,spreadsheetId:document.getElementById('googleSourceId').value,sheetName:document.getElementById('googleSourceSheet').value,sourcePeriod:document.getElementById('googleSourcePeriod').value}):await callWithTimeout('commitImport',30000,importSourceMode==='FILE'?importFileText:document.getElementById('paste').value);document.getElementById('result').innerHTML='<span class="ok">Import berhasil. Batch '+esc(r.batchId)+' · '+r.inserted+' rows · dataset '+esc(r.datasetKey)+'.</span>';document.getElementById('importStatus').textContent='Committed';importReady=false;googleSourceReady=false;await refreshDashboard();await refreshMpasporQuota();refreshRegistry();}catch(e){document.getElementById('commitBtn').disabled=false;document.getElementById('importStatus').textContent='Commit gagal';document.getElementById('result').innerHTML='<span class="error">'+esc(e.message||e)+'</span>';}}
-function clearImport(){document.getElementById('paste').value='';document.getElementById('importPreview').innerHTML='';document.getElementById('result').innerHTML='';document.getElementById('commitBtn').disabled=true;document.getElementById('importStatus').textContent='Belum ada sumber';document.getElementById('googleSourceSheet').innerHTML='<option value="">Pilih sheet...</option>';document.getElementById('googleSourcePeriod').value='';googleSourceReady=false;importReady=false;clearImportFile();}
+function clearImport(){clearOcrImage();document.getElementById('paste').value='';document.getElementById('importPreview').innerHTML='';document.getElementById('result').innerHTML='';document.getElementById('commitBtn').disabled=true;document.getElementById('importStatus').textContent='Belum ada sumber';document.getElementById('googleSourceSheet').innerHTML='<option value="">Pilih sheet...</option>';document.getElementById('googleSourcePeriod').value='';googleSourceReady=false;importReady=false;clearImportFile();}
 let runningTextRows=[];
 function formatRunningTextDate(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});}
 async function refreshRunningTexts(){try{document.getElementById('runningTextStatus').textContent='Memuat...';const rows=await callWithTimeout('listRunningTextsAdmin',15000);runningTextRows=rows||[];renderRunningTexts();document.getElementById('runningTextStatus').textContent=runningTextRows.length+' konten';}catch(e){document.getElementById('runningTextStatus').textContent='Gagal dimuat';const el=document.getElementById('runningTextResult');if(el)el.innerHTML='<span class="error">'+esc(e.message||e)+'</span>';}}
