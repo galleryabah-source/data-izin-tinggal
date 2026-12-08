@@ -9,11 +9,23 @@ Runtime alignment: current repository is Google Apps Script + Google Sheets. Thi
 
 ## 1. Domain boundary
 
+This module is a standalone Kanwil Jawa Barat Monitoring Dashboard application. It is not a page, module, tab, route, widget, embedded view, or presentation mode inside INTAL TV.
+
+It has its own application identity, navigation, user workflow, release lifecycle, and dashboard interface. INTAL TV remains a separate operational display application and is not extended or repurposed by this module.
+
 This module stores monthly aggregate dashboard observations. It is NOT the existing 17-column Kanwil individual application/service-entry contract (KANWIL_PERMIT_COLUMNS_V1). Do not reuse its application staging/record schema, parser, or commit lifecycle.
 
-It must also remain isolated from RESIDENCE_PERMIT_SERVICE_MONTHLY, PASSPORT_SERVICE_MONTHLY, existing dataset registry/importer/aggregations, Daily Input / Phase 9, and INTAL TV canonical data paths.
+Hard separation requirements:
+- Do not add Kanwil Monitoring UI, routes, widgets, menus, or components to INTAL TV.
+- Do not embed INTAL TV inside the Kanwil Monitoring Dashboard, or the Kanwil dashboard inside INTAL TV.
+- Do not change INTAL TV layout, runtime, GIS presentation, KPI, charts, or deployment as part of this feature.
+- Do not read from or write to INTAL TV presentation state or its runtime storage.
+- Keep the Kanwil monitoring report store, report lifecycle, permissions, and audit events separate.
+- Shared office-reference data may be consumed read-only through an explicitly approved contract; it does not imply shared application UI or report storage.
 
-The screenshots are evidence for extraction, not verified canonical data. Only APPROVED monthly reports may feed this module's dashboard.
+It must also remain isolated from RESIDENCE_PERMIT_SERVICE_MONTHLY, PASSPORT_SERVICE_MONTHLY, existing dataset registry/importer/aggregations, and Daily Input / Phase 9.
+
+The screenshots are evidence for extraction, not verified canonical data. Only APPROVED monthly reports may feed this standalone dashboard. This dashboard must not become a data source for INTAL TV unless a separate future architecture decision explicitly authorizes a read-only integration contract.
 
 ## 2. Reporting identity
 
