@@ -9,13 +9,16 @@ const contract={
   required:['periode','kantor_imigrasi','bvk','voa','itk','itk_peralihan','itas','itap','itkt','alih_status_itk_ke_itas','alih_status_itas_ke_itap','abg','epo','imk','skim'],
   ignored:['no']
 };
-const dictionary=[
-  {key:'nama',label:'Nama',aliases:[],required:true},
-  {key:'jenis_izin_tinggal',label:'Jenis Izin Tinggal',aliases:[],required:true},
-  {key:'tanggal_berakhir',label:'Tanggal Berakhir',aliases:[],required:true}
+const dictionaryRows=[
+  ['canonical_key','display_name','aliases','data_type','required','transform'],
+  ['nama','Nama','','TEXT','TRUE','trim'],
+  ['jenis_izin_tinggal','Jenis Izin Tinggal','','TEXT','TRUE','trim'],
+  ['tanggal_berakhir','Tanggal Berakhir','','DATE','TRUE','trim']
 ];
-const schemaApi=new Function('getDictionary_','DATASET_CONTRACTS','Utilities',source+'\nreturn {canonicalizeHeaders_,getContractForColumns_,detectSchema_};')(
-  ()=>dictionary,
+const db=()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>dictionaryRows})})});
+const schemaApi=new Function('getDb_','SHEETS','DATASET_CONTRACTS','Utilities',source+'\\nreturn {canonicalizeHeaders_,getContractForColumns_,detectSchema_};')(
+  db,
+  {DATA_DICTIONARY:'DATA_DICTIONARY'},
   {RESIDENCE_PERMIT_SERVICE_MONTHLY:contract},
   {DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3],base64EncodeWebSafe:()=> 'test-signature'}
 );
