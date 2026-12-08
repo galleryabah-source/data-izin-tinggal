@@ -59,4 +59,14 @@ assert.equal(fixture.aggregate_checks.pnbp_calculated_difference, -73550000);
 assert.equal(fixture.aggregate_checks.pnbp_calculated_growth_percent, -0.67);
 assert.equal(fixture.aggregate_checks.status, 'REVIEW_REQUIRED_BEFORE_APPROVAL');
 
+assert.equal(fixture.geographic_values.length, 121);
+assert.equal(fixture.geographic_extraction_summary.office_count, 10);
+assert.equal(fixture.geographic_extraction_summary.residual_row_count, 10);
+assert.equal(fixture.geographic_extraction_summary.unreadable_value_count, 7);
+assert.ok(fixture.geographic_values.every(row => row.review_status === 'NEEDS_HUMAN_REVIEW'));
+assert.ok(fixture.geographic_values.filter(row => row.row_type === 'RESIDUAL')
+  .every(row => row.official_area_code === null && row.displayed_rank === null));
+assert.ok(fixture.geographic_values.filter(row => row.observed_state === 'UNREADABLE')
+  .every(row => row.numeric_value === null), 'Unreadable values must not be coerced to zero');
+
 console.log('Kanwil monthly screenshot review fixture: PASS');
