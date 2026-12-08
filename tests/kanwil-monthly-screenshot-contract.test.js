@@ -36,8 +36,23 @@ for (const office of fixture.offices) {
   );
 }
 
+for (const office of fixture.offices) {
+  assert.equal(office.pnbp_calculated_difference, office.pnbp_current - office.pnbp_previous);
+  if (office.pnbp_previous === 0) {
+    assert.equal(office.pnbp_calculated_growth_percent, null);
+    assert.equal(office.pnbp_calculation_state, 'BASELINE_ZERO');
+  } else {
+    const expected = Math.round(((office.pnbp_current - office.pnbp_previous) / office.pnbp_previous) * 10000) / 100;
+    assert.equal(office.pnbp_calculated_growth_percent, expected);
+    assert.equal(office.pnbp_calculation_state, 'CALCULATED');
+  }
+}
+
 const garut = fixture.offices.find(x => x.office_code === 'GARUT');
 assert.equal(garut.pnbp_previous, 0, 'Garut zero baseline must remain explicit');
+assert.equal(garut.pnbp_calculated_growth_percent, null);
+assert.equal(fixture.aggregate_checks.pnbp_calculated_difference, -73550000);
+assert.equal(fixture.aggregate_checks.pnbp_calculated_growth_percent, -0.67);
 assert.equal(fixture.aggregate_checks.status, 'REVIEW_REQUIRED_BEFORE_APPROVAL');
 
 console.log('Kanwil monthly screenshot review fixture: PASS');
