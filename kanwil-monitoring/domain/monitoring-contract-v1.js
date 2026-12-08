@@ -163,6 +163,9 @@ function validateKanwilMonthlyReportV1(report, options) {
     }
     if (calculated.ok && calculated.calculationState === 'BASELINE_ZERO' && metrics.PNBP_DISPLAYED_GROWTH_PERCENT) {
       warnings.push({ code: 'PNBP_BASELINE_ZERO_DISPLAYED_PERCENT_REQUIRES_REVIEW', displayed: kanwilMonthlyNumberV1_(metrics.PNBP_DISPLAYED_GROWTH_PERCENT), calculated: null });
+    } else if (calculated.ok && calculated.growthPercent !== null && metrics.PNBP_DISPLAYED_GROWTH_PERCENT &&
+        Math.abs(kanwilMonthlyNumberV1_(metrics.PNBP_DISPLAYED_GROWTH_PERCENT) - calculated.growthPercent) > 0.01) {
+      warnings.push({ code: 'PNBP_DISPLAYED_GROWTH_MISMATCH', displayed: kanwilMonthlyNumberV1_(metrics.PNBP_DISPLAYED_GROWTH_PERCENT), calculated: calculated.growthPercent });
     }
   }
   if (Array.isArray(x.geographicRows)) {
