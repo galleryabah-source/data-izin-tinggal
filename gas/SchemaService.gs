@@ -6,6 +6,8 @@ function getDictionary_(){
 function canonicalizeHeaders_(headers){
   const map={};getDictionary_().forEach(d=>{map[normalizeHeader_(d.key)]=d.key;map[normalizeHeader_(d.label)]=d.key;d.aliases.forEach(a=>map[a]=d.key);});
   // Stable source aliases for monthly aggregate contracts. These are deliberately
+  // resolved before dictionary-based inference so summary sheets never inherit
+  // individual-record requirements from DATA_DICTIONARY.
   // independent of DATA_DICTIONARY's individual-record required fields.
   const monthlyAliases={
     PERIODE:'periode',PERIOD:'periode',BULAN:'periode',NO:'no',NOMOR:'no',
