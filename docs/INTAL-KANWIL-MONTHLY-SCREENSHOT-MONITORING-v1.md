@@ -26,7 +26,7 @@ Hard separation requirements:
 
 It must also remain isolated from RESIDENCE_PERMIT_SERVICE_MONTHLY, PASSPORT_SERVICE_MONTHLY, existing dataset registry/importer/aggregations, and Daily Input / Phase 9.
 
-The screenshots are evidence for extraction, not verified canonical data. Only APPROVED monthly reports may feed this standalone dashboard. This dashboard must not become a data source for INTAL TV unless a separate future architecture decision explicitly authorizes a read-only integration contract.
+The screenshots are evidence for extraction, not verified canonical data. Only APPROVED monthly reports may feed the Kanwil Monitoring Dashboard. This dashboard must not become a data source for INTAL TV unless a separate future architecture decision explicitly authorizes a read-only integration contract.
 
 ## 2. Reporting identity
 
