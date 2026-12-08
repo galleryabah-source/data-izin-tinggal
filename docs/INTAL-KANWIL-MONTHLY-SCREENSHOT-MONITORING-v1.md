@@ -150,3 +150,14 @@ If no APPROVED report exists for an office and period, the TV projection returns
 ### 14.4 Pure contract implementation
 
 The pure bridge and hybrid projection are defined in `kanwil-monitoring/integration/intal-tv-approved-readonly-v1.js`. Regression tests in `tests/kanwil-tv-approved-bridge-contract.test.js` prove that provisional records are available only in the back-office projection and that the INTAL TV projection contains APPROVED records only. No GAS RPC or TV runtime is added by this contract-only change.
+
+
+### 14.5 Back-office read RPC implementation status
+
+A deny-by-default read-only Apps Script service is implemented in `gas/KanwilMonitoringReadService.gs` as `getKanwilMonitoringDashboardV1(period)`. It requires the dedicated `kanwil.monitoring.read` permission, an explicit `KANWIL_MONITORING_SCOPE_ID`, a configured `KANWIL_MONITORING_SPREADSHEET_ID`, and exact schema/readiness checks. It rejects missing configuration and storage-ID collisions with both canonical and individual Kanwil staging stores.
+
+The response has two distinct projections: provisional workflow rows for authenticated back-office monitoring, each explicitly labeled **DATA SEMENTARA — BUKAN KPI RESMI**, and an official per-office projection containing APPROVED reports only. Highest revision is selected; duplicate highest revisions are surfaced as `BLOCKED_REVISION_CONFLICT`. The RPC performs reads only.
+
+The RPC is classified in `gas/RpcManifest.js`; regression coverage is in `tests/kanwil-monitoring-read-service.test.js`. The permission is intentionally not granted to any role by this change. Until an owner-approved role matrix and user/office scope policy are applied, all callers without the explicit permission are denied. No storage ID is provisioned by this code.
+
+This is a back-office read-service foundation only. No route, HTML page, upload/write workflow, approval RPC, TV RPC/callsite, production deployment, or UAT has been implemented or enabled. The pure TV bridge contract remains separate and is not yet connected to INTAL TV runtime.
