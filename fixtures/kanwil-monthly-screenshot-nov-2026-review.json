@@ -1,0 +1,223 @@
+{
+  "contract_version": "1",
+  "dataset_key": "INTAL_KANWIL_MONTHLY_SCREENSHOT_MONITORING",
+  "reporting_period": "2026-11",
+  "period_start": "2026-11-01",
+  "period_end": "2026-11-30",
+  "kanwil_scope": "JAWA_BARAT",
+  "source_channel": "SCREENSHOT",
+  "status": "REVIEW_FIXTURE_NOT_APPROVED",
+  "source_files": [
+    {
+      "office_code": "BEKASI",
+      "filename": "1 BEKASI(1).webp",
+      "sha256": "4b9366331f2b9ddcdb6129b1a348448f5a370b2b08556d117a1d0082d538caf8"
+    },
+    {
+      "office_code": "BOGOR",
+      "filename": "2 BOGOR(1).webp",
+      "sha256": "f609cf5c6c9e011629de357cc5e049fa0ef232c2ca7558263424d79c0b166c21"
+    },
+    {
+      "office_code": "DEPOK",
+      "filename": "3 DEPOK.webp",
+      "sha256": "ea1040000b8494c79241dc87e4ad7bf73808a6e6b07347f60995c8435ff51fb8"
+    },
+    {
+      "office_code": "KARAWANG",
+      "filename": "4 KARAWANG.webp",
+      "sha256": "52bd8d698c4b24b4f14f3953377cfc534028"
+    },
+    {
+      "office_code": "SUKABUMI",
+      "filename": "5 SUKABUMI.webp",
+      "sha256": "51fd2277bc8eb8929366c9d33dcf12a5cfa3b0a5a787ff620f4b2e3f36071812"
+    },
+    {
+      "office_code": "TASIKMALAYA",
+      "filename": "6 TASIKMALAYA.webp",
+      "sha256": "1a53e3d0c2fd72c80092dac8d4c5a0206362eded80d94a5ab102f94f72154311"
+    },
+    {
+      "office_code": "BANDUNG",
+      "filename": "7 BANDUNG.webp",
+      "sha256": "2f39e0ae9a7fe0841d4fd20c9738718882ac7f20b763065c2e7c061ec5e15b2c"
+    },
+    {
+      "office_code": "CIREBON",
+      "filename": "8 CIREBON.webp",
+      "sha256": "9037b9543cb4121e2304d8e7484c303db4f6ea1540b4f14f3953377cfc534028"
+    },
+    {
+      "office_code": "GARUT",
+      "filename": "9 GARUT.webp",
+      "sha256": "929e49bda887e648ca3bbc58a4678ea10fc0e505ae7b9ab041f8045e1765c19c"
+    },
+    {
+      "office_code": "CIANJUR",
+      "filename": "10 CIANJUR.webp",
+      "sha256": "ac3d118f8758cb931a83da74c6244ea413aace32dd5e0d4a4fe28b7ce8a7a171"
+    }
+  ],
+  "offices": [
+    {
+      "office_code": "BEKASI",
+      "office_name": "Kanim Kelas I Non TPI Bekasi",
+      "total_intal": 8464,
+      "penerbitan": 5991,
+      "perpanjangan": 1074,
+      "alih_status": 209,
+      "lain_lain": 1190,
+      "pnbp_current": 3958000000,
+      "total_intal_previous": 7087,
+      "pnbp_previous": 2934100000,
+      "pnbp_displayed_difference": 1023900000,
+      "pnbp_displayed_growth_percent": 25.87
+    },
+    {
+      "office_code": "BOGOR",
+      "office_name": "Kanim Kelas I Non TPI Bogor",
+      "total_intal": 6179,
+      "penerbitan": 5474,
+      "perpanjangan": 272,
+      "alih_status": 80,
+      "lain_lain": 353,
+      "pnbp_current": 1334550000,
+      "total_intal_previous": 9031,
+      "pnbp_previous": 1162400000,
+      "pnbp_displayed_difference": 172150000,
+      "pnbp_displayed_growth_percent": 12.9
+    },
+    {
+      "office_code": "DEPOK",
+      "office_name": "Kanim Kelas I Non TPI Depok",
+      "total_intal": 747,
+      "penerbitan": 548,
+      "perpanjangan": 88,
+      "alih_status": 13,
+      "lain_lain": 98,
+      "pnbp_current": 424050000,
+      "total_intal_previous": 2127,
+      "pnbp_previous": 1832000000,
+      "pnbp_displayed_difference": -1407950000,
+      "pnbp_displayed_growth_percent": -332.02
+    },
+    {
+      "office_code": "KARAWANG",
+      "office_name": "Kanim Kelas I Non TPI Karawang",
+      "total_intal": 3115,
+      "penerbitan": 2037,
+      "perpanjangan": 631,
+      "alih_status": 51,
+      "lain_lain": 396,
+      "pnbp_current": 1440600000,
+      "total_intal_previous": 2592,
+      "pnbp_previous": 1147050000,
+      "pnbp_displayed_difference": 293550000,
+      "pnbp_displayed_growth_percent": 20.38
+    },
+    {
+      "office_code": "SUKABUMI",
+      "office_name": "Kanim Kelas II Non TPI Sukabumi",
+      "total_intal": 454,
+      "penerbitan": 309,
+      "perpanjangan": 64,
+      "alih_status": 8,
+      "lain_lain": 73,
+      "pnbp_current": 237650000,
+      "total_intal_previous": 451,
+      "pnbp_previous": 230850000,
+      "pnbp_displayed_difference": 6800000,
+      "pnbp_displayed_growth_percent": 2.86
+    },
+    {
+      "office_code": "TASIKMALAYA",
+      "office_name": "Kanim Kelas I Non TPI Tasikmalaya",
+      "total_intal": 1415,
+      "penerbitan": 1378,
+      "perpanjangan": 18,
+      "alih_status": 4,
+      "lain_lain": 15,
+      "pnbp_current": 74250000,
+      "total_intal_previous": 478,
+      "pnbp_previous": 192800000,
+      "pnbp_displayed_difference": -118550000,
+      "pnbp_displayed_growth_percent": -159.66
+    },
+    {
+      "office_code": "BANDUNG",
+      "office_name": "Kanim Kelas I TPI Bandung",
+      "total_intal": 9658,
+      "penerbitan": 8409,
+      "perpanjangan": 543,
+      "alih_status": 110,
+      "lain_lain": 596,
+      "pnbp_current": 2045750000,
+      "total_intal_previous": 13341,
+      "pnbp_previous": 2223500000,
+      "pnbp_displayed_difference": -177750000,
+      "pnbp_displayed_growth_percent": -8.69
+    },
+    {
+      "office_code": "CIREBON",
+      "office_name": "Kanim Kelas I TPI Cirebon",
+      "total_intal": 1347,
+      "penerbitan": 786,
+      "perpanjangan": 222,
+      "alih_status": 49,
+      "lain_lain": 290,
+      "pnbp_current": 1075050000,
+      "total_intal_previous": 1539,
+      "pnbp_previous": 1052600000,
+      "pnbp_displayed_difference": 22450000,
+      "pnbp_displayed_growth_percent": 2.09
+    },
+    {
+      "office_code": "GARUT",
+      "office_name": "Kanim Kelas II Non TPI Garut",
+      "total_intal": 249,
+      "penerbitan": 128,
+      "perpanjangan": 39,
+      "alih_status": 10,
+      "lain_lain": 72,
+      "pnbp_current": 169700000,
+      "total_intal_previous": 4,
+      "pnbp_previous": 0,
+      "pnbp_displayed_difference": 169700000,
+      "pnbp_displayed_growth_percent": 100
+    },
+    {
+      "office_code": "CIANJUR",
+      "office_name": "Kanim Kelas III Non TPI Cianjur",
+      "total_intal": 497,
+      "penerbitan": 365,
+      "perpanjangan": 74,
+      "alih_status": 8,
+      "lain_lain": 50,
+      "pnbp_current": 216000000,
+      "total_intal_previous": 602,
+      "pnbp_previous": 273850000,
+      "pnbp_displayed_difference": -57850000,
+      "pnbp_displayed_growth_percent": -26.78
+    }
+  ],
+  "aggregate_checks": {
+    "office_count": 10,
+    "total_intal": 32125,
+    "penerbitan": 25425,
+    "perpanjangan": 3025,
+    "alih_status": 542,
+    "lain_lain": 3133,
+    "pnbp_current": 10975600000,
+    "total_intal_previous": 37252,
+    "pnbp_previous": 11049150000,
+    "all_office_group_totals_match": true,
+    "status": "REVIEW_REQUIRED_BEFORE_APPROVAL"
+  },
+  "known_review_items": [
+    "Displayed PNBP growth differs from recalculation for several offices; preserve both values.",
+    "Garut previous PNBP is zero; calculated growth must be NULL with reason BASELINE_ZERO although source displays 100%.",
+    "Detailed issue-type metrics and all geographic rows require field-level extraction and human verification.",
+    "Office identities and codes must be matched to OFFICE_REFERENCE before activation."
+  ]
+}
