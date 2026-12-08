@@ -36,7 +36,21 @@ const KANWIL_MONTHLY_METRIC_REGISTRY_V1 = Object.freeze([
   { code: 'PNBP_DISPLAYED_DIFFERENCE', label: 'Selisih PNBP pada sumber', group: 'COMPARISON', unit: 'IDR', valueType: 'INTEGER', required: false, additive: false },
   { code: 'PNBP_DISPLAYED_GROWTH_PERCENT', label: 'Persentase PNBP pada sumber', group: 'COMPARISON', unit: 'PERCENT', valueType: 'DECIMAL', required: false, additive: false },
   { code: 'PNBP_CALCULATED_DIFFERENCE', label: 'Selisih PNBP hasil hitung', group: 'COMPARISON', unit: 'IDR', valueType: 'DERIVED_INTEGER', required: false, additive: false },
-  { code: 'PNBP_CALCULATED_GROWTH_PERCENT', label: 'Persentase PNBP hasil hitung', group: 'COMPARISON', unit: 'PERCENT', valueType: 'DERIVED_DECIMAL', required: false, additive: false }
+  { code: 'PNBP_CALCULATED_GROWTH_PERCENT', label: 'Persentase PNBP hasil hitung', group: 'COMPARISON', unit: 'PERCENT', valueType: 'DERIVED_DECIMAL', required: false, additive: false },
+  { code: 'ISSUE_BVK', label: 'BVK', group: 'ISSUE_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'ISSUE_VOA', label: 'VOA', group: 'ISSUE_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'ISSUE_ITK', label: 'ITK', group: 'ISSUE_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'ISSUE_ITK_PERALIHAN', label: 'ITK Peralihan', group: 'ISSUE_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'ISSUE_ITAS', label: 'ITAS', group: 'ISSUE_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'ISSUE_ITAP', label: 'ITAP', group: 'ISSUE_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'ISSUE_ITKT', label: 'ITKT', group: 'ISSUE_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'EXTENSION_ITK', label: 'Perpanjangan ITK', group: 'EXTENSION_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'EXTENSION_ITAS', label: 'Perpanjangan ITAS', group: 'EXTENSION_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'EXTENSION_ITAP', label: 'Perpanjangan ITAP', group: 'EXTENSION_TYPE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'STATUS_CHANGE_ITK_KE_ITAS', label: 'ITK ke ITAS', group: 'STATUS_CHANGE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'STATUS_CHANGE_ITAS_KE_ITAP', label: 'ITAS ke ITAP', group: 'STATUS_CHANGE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'OTHER_EPO', label: 'EPO', group: 'OTHER_SERVICE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true },
+  { code: 'OTHER_IMK', label: 'IMK', group: 'OTHER_SERVICE', unit: 'COUNT', valueType: 'INTEGER', required: false, additive: true }
 ]);
 function kanwilMonthlyIsPeriodV1_(value) {
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(value || ''));
