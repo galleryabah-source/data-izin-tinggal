@@ -829,6 +829,26 @@ function captureOcrClipboardImage(event){
 }
 document.addEventListener('paste',function(event){const zone=document.getElementById('ocrPasteZone');if(!zone)return;const target=event.target;const pasteIsForZone=target===zone||zone.contains(target)||document.activeElement===zone;if(!pasteIsForZone)return;captureOcrClipboardImage(event);});
 (function initOcrPasteZone(){const zone=document.getElementById('ocrPasteZone');if(!zone)return;zone.addEventListener('click',()=>zone.focus());zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('dragover');});zone.addEventListener('dragleave',()=>zone.classList.remove('dragover'));zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('dragover');const file=[...(e.dataTransfer.files||[])].find(x=>x.type.startsWith('image/'));if(file){setOcrImage(file);setOcrStatus('Gambar diterima melalui drag-and-drop.');}});})();
+function formatOcrTableText(data){
+  const lines=[];
+  const blocks=Array.isArray(data&&data.blocks)?data.blocks:[];
+  for(const block of blocks)for(const paragraph of (block.paragraphs||[]))for(const line of (paragraph.lines||[])){
+    const words=(line.words||[]).filter(w=>String(w.text||'').trim()).sort((a,b)=>(a.bbox?.x0||0)-(b.bbox?.x0||0));
+    if(!words.length)continue;
+    const heights=words.map(w=>Math.max(1,(w.bbox?.y1||0)-(w.bbox?.y0||0))).sort((a,b)=>a-b);
+    const threshold=(heights[Math.floor(heights.length/2)]||12)*1.6;
+    let row='',previous=null;
+    for(const word of words){
+      const text=String(word.text||'').trim();if(!text)continue;
+      const x0=Number(word.bbox&&word.bbox.x0)||0,x1=Number(word.bbox&&word.bbox.x1)||x0;
+      if(previous){const gap=x0-previous.x1;row+=(gap>threshold?'\\t':' ');}
+      row+=text;previous={x1};
+    }
+    if(row.trim())lines.push(row.trim());
+  }
+  if(lines.length)return lines.join('\\n');
+  return String(data&&data.text||'').trim();
+}
 async function runClipboardOcr(){
   if(!intalOcrImageBlob){setOcrStatus('Tempel screenshot terlebih dahulu.',true);return;}
   const btn=document.getElementById('ocrRunBtn');btn.disabled=true;setOcrStatus('Memuat mesin OCR lokal…');
@@ -836,7 +856,7 @@ async function runClipboardOcr(){
     if(!window.Tesseract||typeof Tesseract.recognize!=='function')throw new Error('Library OCR tidak tersedia. Periksa koneksi internet lalu muat ulang halaman.');
     setOcrStatus('Membaca teks pada screenshot…');
     const result=await Tesseract.recognize(intalOcrImageBlob,'eng+ind',{logger:m=>{if(m.status==='recognizing text')setOcrStatus('OCR berjalan: '+Math.round((m.progress||0)*100)+'%');}});
-    const text=String(result&&result.data&&result.data.text||'').trim();
+    const text=formatOcrTableText(result&&result.data||{});
     if(!text)throw new Error('Tidak ada teks yang berhasil dibaca. Coba screenshot dengan resolusi lebih tinggi.');
     const textarea=document.getElementById('paste');textarea.value=text;textarea.dispatchEvent(new Event('input',{bubbles:true}));
     importSourceMode='PASTE';const mode=document.getElementById('importSourceMode');if(mode)mode.value='PASTE';setImportSourceMode();
