@@ -14,9 +14,10 @@ const dictionary=[
   {key:'jenis_izin_tinggal',label:'Jenis Izin Tinggal',aliases:[],required:true},
   {key:'tanggal_berakhir',label:'Tanggal Berakhir',aliases:[],required:true}
 ];
-const schemaApi=new Function('getDictionary_','DATASET_CONTRACTS',source+'\\nreturn {canonicalizeHeaders_,getContractForColumns_,detectSchema_};')(
+const schemaApi=new Function('getDictionary_','DATASET_CONTRACTS','Utilities',source+'\\nreturn {canonicalizeHeaders_,getContractForColumns_,detectSchema_};')(
   ()=>dictionary,
-  {RESIDENCE_PERMIT_SERVICE_MONTHLY:contract}
+  {RESIDENCE_PERMIT_SERVICE_MONTHLY:contract},
+  {DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3],base64EncodeWebSafe:()=> 'test-signature'}
 );
 const headers=['Periode','No','Kantor Imigrasi','BVK','VOA','ITK','ITK Peralihan','ITAS','ITAP','ITKT','ITK ke ITAS','ITAS ke ITAP','ABG','EPO','IMK','SKIM','Total'];
 const canonical=schemaApi.canonicalizeHeaders_(headers);
