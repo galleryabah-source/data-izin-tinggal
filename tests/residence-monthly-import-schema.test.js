@@ -16,7 +16,7 @@ const dictionaryRows=[
   ['tanggal_berakhir','Tanggal Berakhir','','DATE','TRUE','trim']
 ];
 const db=()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>dictionaryRows})})});
-const schemaApi=new Function('getDb_','SHEETS','DATASET_CONTRACTS','Utilities',source+'\\nreturn {canonicalizeHeaders_,getContractForColumns_,detectSchema_};')(
+const schemaApi=new Function('getDb_','SHEETS','DATASET_CONTRACTS','Utilities',source+'\nreturn {canonicalizeHeaders_,getContractForColumns_,detectSchema_};')(
   db,
   {DATA_DICTIONARY:'DATA_DICTIONARY'},
   {RESIDENCE_PERMIT_SERVICE_MONTHLY:contract},
