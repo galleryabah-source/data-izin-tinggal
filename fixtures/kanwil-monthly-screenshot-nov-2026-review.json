@@ -72,7 +72,10 @@
       "total_intal_previous": 7087,
       "pnbp_previous": 2934100000,
       "pnbp_displayed_difference": 1023900000,
-      "pnbp_displayed_growth_percent": 25.87
+      "pnbp_displayed_growth_percent": 25.87,
+      "pnbp_calculated_difference": 1023900000,
+      "pnbp_calculated_growth_percent": 34.9,
+      "pnbp_calculation_state": "CALCULATED"
     },
     {
       "office_code": "BOGOR",
@@ -86,7 +89,10 @@
       "total_intal_previous": 9031,
       "pnbp_previous": 1162400000,
       "pnbp_displayed_difference": 172150000,
-      "pnbp_displayed_growth_percent": 12.9
+      "pnbp_displayed_growth_percent": 12.9,
+      "pnbp_calculated_difference": 172150000,
+      "pnbp_calculated_growth_percent": 14.81,
+      "pnbp_calculation_state": "CALCULATED"
     },
     {
       "office_code": "DEPOK",
@@ -100,7 +106,10 @@
       "total_intal_previous": 2127,
       "pnbp_previous": 1832000000,
       "pnbp_displayed_difference": -1407950000,
-      "pnbp_displayed_growth_percent": -332.02
+      "pnbp_displayed_growth_percent": -332.02,
+      "pnbp_calculated_difference": -1407950000,
+      "pnbp_calculated_growth_percent": -76.85,
+      "pnbp_calculation_state": "CALCULATED"
     },
     {
       "office_code": "KARAWANG",
@@ -114,7 +123,10 @@
       "total_intal_previous": 2592,
       "pnbp_previous": 1147050000,
       "pnbp_displayed_difference": 293550000,
-      "pnbp_displayed_growth_percent": 20.38
+      "pnbp_displayed_growth_percent": 20.38,
+      "pnbp_calculated_difference": 293550000,
+      "pnbp_calculated_growth_percent": 25.59,
+      "pnbp_calculation_state": "CALCULATED"
     },
     {
       "office_code": "SUKABUMI",
@@ -128,7 +140,10 @@
       "total_intal_previous": 451,
       "pnbp_previous": 230850000,
       "pnbp_displayed_difference": 6800000,
-      "pnbp_displayed_growth_percent": 2.86
+      "pnbp_displayed_growth_percent": 2.86,
+      "pnbp_calculated_difference": 6800000,
+      "pnbp_calculated_growth_percent": 2.95,
+      "pnbp_calculation_state": "CALCULATED"
     },
     {
       "office_code": "TASIKMALAYA",
@@ -142,7 +157,10 @@
       "total_intal_previous": 478,
       "pnbp_previous": 192800000,
       "pnbp_displayed_difference": -118550000,
-      "pnbp_displayed_growth_percent": -159.66
+      "pnbp_displayed_growth_percent": -159.66,
+      "pnbp_calculated_difference": -118550000,
+      "pnbp_calculated_growth_percent": -61.49,
+      "pnbp_calculation_state": "CALCULATED"
     },
     {
       "office_code": "BANDUNG",
@@ -156,7 +174,10 @@
       "total_intal_previous": 13341,
       "pnbp_previous": 2223500000,
       "pnbp_displayed_difference": -177750000,
-      "pnbp_displayed_growth_percent": -8.69
+      "pnbp_displayed_growth_percent": -8.69,
+      "pnbp_calculated_difference": -177750000,
+      "pnbp_calculated_growth_percent": -7.99,
+      "pnbp_calculation_state": "CALCULATED"
     },
     {
       "office_code": "CIREBON",
@@ -170,7 +191,10 @@
       "total_intal_previous": 1539,
       "pnbp_previous": 1052600000,
       "pnbp_displayed_difference": 22450000,
-      "pnbp_displayed_growth_percent": 2.09
+      "pnbp_displayed_growth_percent": 2.09,
+      "pnbp_calculated_difference": 22450000,
+      "pnbp_calculated_growth_percent": 2.13,
+      "pnbp_calculation_state": "CALCULATED"
     },
     {
       "office_code": "GARUT",
@@ -184,7 +208,10 @@
       "total_intal_previous": 4,
       "pnbp_previous": 0,
       "pnbp_displayed_difference": 169700000,
-      "pnbp_displayed_growth_percent": 100
+      "pnbp_displayed_growth_percent": 100,
+      "pnbp_calculated_difference": 169700000,
+      "pnbp_calculated_growth_percent": null,
+      "pnbp_calculation_state": "BASELINE_ZERO"
     },
     {
       "office_code": "CIANJUR",
@@ -198,7 +225,10 @@
       "total_intal_previous": 602,
       "pnbp_previous": 273850000,
       "pnbp_displayed_difference": -57850000,
-      "pnbp_displayed_growth_percent": -26.78
+      "pnbp_displayed_growth_percent": -26.78,
+      "pnbp_calculated_difference": -57850000,
+      "pnbp_calculated_growth_percent": -21.12,
+      "pnbp_calculation_state": "CALCULATED"
     }
   ],
   "aggregate_checks": {
@@ -212,7 +242,9 @@
     "total_intal_previous": 37252,
     "pnbp_previous": 11049150000,
     "all_office_group_totals_match": true,
-    "status": "REVIEW_REQUIRED_BEFORE_APPROVAL"
+    "status": "REVIEW_REQUIRED_BEFORE_APPROVAL",
+    "pnbp_calculated_difference": -73550000,
+    "pnbp_calculated_growth_percent": -0.67
   },
   "known_review_items": [
     "Displayed PNBP growth differs from recalculation for several offices; preserve both values.",
