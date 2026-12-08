@@ -5,6 +5,18 @@ function getDictionary_(){
 }
 function canonicalizeHeaders_(headers){
   const map={};getDictionary_().forEach(d=>{map[normalizeHeader_(d.key)]=d.key;map[normalizeHeader_(d.label)]=d.key;d.aliases.forEach(a=>map[a]=d.key);});
+  // Stable source aliases for monthly aggregate contracts. These are deliberately
+  // independent of DATA_DICTIONARY's individual-record required fields.
+  const monthlyAliases={
+    PERIODE:'periode',PERIOD:'periode',BULAN:'periode',NO:'no',NOMOR:'no',
+    KANTOR:'kantor_imigrasi',KANTOR_IMIGRASI:'kantor_imigrasi',
+    BVK:'bvk',VOA:'voa',ITK:'itk',ITK_PERALIHAN:'itk_peralihan',
+    ITAS:'itas',ITAP:'itap',ITKT:'itkt',
+    ITK_KE_ITAS:'alih_status_itk_ke_itas',ALIH_STATUS_ITK_KE_ITAS:'alih_status_itk_ke_itas',
+    ITAS_KE_ITAP:'alih_status_itas_ke_itap',ALIH_STATUS_ITAS_KE_ITAP:'alih_status_itas_ke_itap',
+    ABG:'abg',EPO:'epo',IMK:'imk',SKIM:'skim',TOTAL:'total',JUMLAH:'total'
+  };
+  Object.keys(monthlyAliases).forEach(alias=>{map[alias]=monthlyAliases[alias];});
   return headers.map(h=>map[normalizeHeader_(h)]||normalizeHeader_(h).toLowerCase());
 }
 function schemaSignature_(columns){return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,columns.join('|'),Utilities.Charset.UTF_8)).replace(/=+$/,'');}
