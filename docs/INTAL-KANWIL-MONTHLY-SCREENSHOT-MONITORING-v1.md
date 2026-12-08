@@ -111,3 +111,11 @@ Kanwil overview aggregates only APPROVED reports for the selected period. Office
 ## 12. Pilot sample
 
 The accompanying JSON fixture contains owner-provided November 2026 summary readings for 10 offices. It is a REVIEW fixture, not an approved production dataset. Inline screenshot references are present without fabricated filenames or checksums because original bytes are unavailable to this repository workflow. It preserves displayed PNBP comparison values separately from recalculated values. The standalone pure domain contract and tests live under /kanwil-monitoring and /tests, never under /gas.
+
+## 13. Implementation boundary and current state
+
+The pure domain contract is implemented at `kanwil-monitoring/domain/monitoring-contract-v1.js`, with regression coverage in `tests/kanwil-monthly-domain-contract.test.js`. It validates monthly report identity, metric completeness and missingness, count/currency types, office-reference membership when supplied, reconciliation warnings, PNBP displayed-versus-calculated differences, zero-baseline semantics, report lifecycle transitions, and approved-only dashboard projection.
+
+This is domain logic only. It does not implement OCR, UI, storage, RPC, authentication, or deployment. It is intentionally outside `/gas` and cannot be included in the existing INTAL Apps Script deployment. The separate application runtime and deployment target must be established before building those layers.
+
+The November fixture has no source filename, attachment ID, or checksum asserted because the original image bytes are not present in the repository workflow. Its values remain review-only and must not be used as approved reporting data.
