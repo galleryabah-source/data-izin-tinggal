@@ -14,6 +14,7 @@ const RPC_MANIFEST_V1=Object.freeze({
   verifyResidencePermitSnapshot:{access:'protected',permission:'audit.read'},
   doGet:{access:'web_entrypoint',permission:null},
   getBootstrap:{access:'protected',permission:'backoffice.access'},
+  getKanwilMonitoringDashboardV1:{access:'protected',permission:'kanwil.monitoring.read'},
   getDailyBootstrap:{access:'protected',permission:'daily.read'},
   provisionKanwilStagingFromConfiguredId:{access:'protected',permission:'admin.config'},
   verifyKanwilStorageTargetsV1:{access:'protected',permission:'admin.config'},
