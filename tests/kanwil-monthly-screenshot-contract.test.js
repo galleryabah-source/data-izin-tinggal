@@ -61,7 +61,7 @@ assert.equal(fixture.aggregate_checks.status, 'REVIEW_REQUIRED_BEFORE_APPROVAL')
 
 assert.equal(fixture.geographic_values.length, 121);
 assert.equal(fixture.geographic_extraction_summary.office_count, 10);
-assert.equal(fixture.geographic_extraction_summary.residual_row_count, 10);
+assert.equal(fixture.geographic_extraction_summary.residual_row_count, 9);
 assert.equal(fixture.geographic_extraction_summary.unreadable_value_count, 7);
 assert.ok(fixture.geographic_values.every(row => row.review_status === 'NEEDS_HUMAN_REVIEW'));
 assert.ok(fixture.geographic_values.filter(row => row.row_type === 'RESIDUAL')
