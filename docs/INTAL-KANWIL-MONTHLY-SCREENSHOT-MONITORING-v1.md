@@ -5,24 +5,24 @@ Scope: 10 Kantor Imigrasi in Kantor Wilayah Jawa Barat.
 Reporting grain: one office × one calendar month.
 Pilot period: 2026-11.
 Source channel: dashboard screenshot (WEBP/PNG/JPEG).
-Implementation boundary: the existing INTAL production Apps Script deployment is not the runtime for this standalone dashboard. Pure domain code lives under /kanwil-monitoring, outside /gas, so it cannot be bundled into the INTAL web-app deployment. A separate application repository or independently configured runtime/deployment, storage, identity, and secrets must be provisioned before UI/API implementation. Google Sheets is a proposed persistence option only; provision a dedicated store after owner-controlled resource identity, ACL, and runtime access are verified.
+Application boundary: this dashboard is a dedicated back-office module inside INTAL WEB APP, with its own menu entry, page route, metric/report domain, workflow, and dedicated report storage. It is not part of INTAL TV. INTAL TV receives no new route, menu, widget, chart, data feed, or presentation change. The existing INTAL WEB APP authentication/session boundary may be reused, but the module must have explicit server-side permission and Kanwil scope checks. Pure domain code currently lives under /kanwil-monitoring outside /gas as a testable contract; integration into the Apps Script source root is a later controlled implementation step. Google Sheets is a proposed persistence option only; provision a dedicated store after owner-controlled resource identity, ACL, and runtime access are verified.
 
 ## 1. Domain boundary
 
-This module is a standalone Kanwil Jawa Barat Monitoring Dashboard application. It is not a page, module, tab, route, widget, embedded view, or presentation mode inside INTAL TV.
+This module is a dedicated back-office page/module inside INTAL WEB APP. It is not a page, tab, route, widget, embedded view, or presentation mode inside INTAL TV.
 
-It has its own application identity, navigation, user workflow, release lifecycle, and dashboard interface. INTAL TV remains a separate operational display application and is not extended or repurposed by this module.
+It has its own menu entry, page interface, report workflow, storage boundary, and audit lifecycle within INTAL WEB APP. INTAL TV remains a separate operational display surface and is not extended or repurposed by this module.
 
 This module stores monthly aggregate dashboard observations. It is NOT the existing 17-column Kanwil individual application/service-entry contract (KANWIL_PERMIT_COLUMNS_V1). Do not reuse its application staging/record schema, parser, or commit lifecycle.
 
 Hard separation requirements:
-- Do not add Kanwil Monitoring UI, routes, widgets, menus, or components to INTAL TV.
-- Do not embed INTAL TV inside the Kanwil Monitoring Dashboard, or the Kanwil dashboard inside INTAL TV.
+- Add the module only to the authenticated back-office INTAL WEB APP navigation and route; never to INTAL TV.
+- Do not embed the INTAL TV display inside the monitoring page, or the monitoring page inside INTAL TV.
 - Do not change INTAL TV layout, runtime, GIS presentation, KPI, charts, or deployment as part of this feature.
 - Do not read from or write to INTAL TV presentation state or its runtime storage.
 - Keep the Kanwil monitoring report store, report lifecycle, permissions, and audit events separate.
 - Shared office-reference data may be consumed read-only through an explicitly approved contract; it does not imply shared application UI or report storage.
-- Domain code and tests for this dashboard live outside the existing /gas Apps Script source root. Do not move them into /gas or extend the existing INTAL deployment.
+- Domain code and tests currently live outside /gas while the contract is tested. When the page is ready, integrate it as a back-office-only route in INTAL WEB APP. Do not change any INTAL TV template, TV RPC, TV payload, or TV runtime behavior.
 
 It must also remain isolated from RESIDENCE_PERMIT_SERVICE_MONTHLY, PASSPORT_SERVICE_MONTHLY, existing dataset registry/importer/aggregations, and Daily Input / Phase 9.
 
@@ -116,6 +116,6 @@ The accompanying JSON fixture contains owner-provided November 2026 summary read
 
 The pure domain contract is implemented at `kanwil-monitoring/domain/monitoring-contract-v1.js`, with regression coverage in `tests/kanwil-monthly-domain-contract.test.js`. It validates monthly report identity, metric completeness and missingness, count/currency types, office-reference membership when supplied, reconciliation warnings, PNBP displayed-versus-calculated differences, zero-baseline semantics, report lifecycle transitions, and approved-only dashboard projection.
 
-This is domain logic only. It does not implement OCR, UI, storage, RPC, authentication, or deployment. It is intentionally outside `/gas` and cannot be included in the existing INTAL Apps Script deployment. The separate application runtime and deployment target must be established before building those layers.
+This is domain logic only. It does not implement OCR, UI, storage, RPC, or authentication. It is intentionally outside `/gas` while its contract is being tested. The next integration step is a dedicated back-office route/page in INTAL WEB APP, protected by server-side authorization, without adding or changing any INTAL TV route, template, RPC, payload, or runtime.
 
 The November fixture has no source filename, attachment ID, or checksum asserted because the original image bytes are not present in the repository workflow. Its values remain review-only and must not be used as approved reporting data.
