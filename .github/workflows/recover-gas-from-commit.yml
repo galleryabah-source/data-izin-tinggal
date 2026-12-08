@@ -106,6 +106,12 @@ jobs:
           grep -Fxq 'test-shim.js' .claspignore
           grep -Fxq '*.test.js' .claspignore
           grep -Fxq '**/*.test.js' .claspignore
+          deployments="$(clasp deployments)"
+          printf '%s\n' "$deployments"
+          if ! printf '%s\n' "$deployments" | grep -Fq "$APPS_SCRIPT_DEPLOYMENT_ID"; then
+            echo "::error::Configured canonical deployment ID was not found in the target Apps Script project; refusing recovery."
+            exit 1
+          fi
           versions="$(clasp versions)"
           printf '%s\n' "$versions"
           count="$(printf '%s\n' "$versions" | awk '/^[[:space:]]*[0-9]+[[:space:]]*-/ { n++ } END { print n+0 }')"
