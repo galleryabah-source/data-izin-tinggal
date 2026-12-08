@@ -10,53 +10,83 @@
   "source_files": [
     {
       "office_code": "BEKASI",
-      "filename": "1 BEKASI(1).webp",
-      "sha256": "4b9366331f2b9ddcdb6129b1a348448f5a370b2b08556d117a1d0082d538caf8"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "BOGOR",
-      "filename": "2 BOGOR(1).webp",
-      "sha256": "f609cf5c6c9e011629de357cc5e049fa0ef232c2ca7558263424d79c0b166c21"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "DEPOK",
-      "filename": "3 DEPOK.webp",
-      "sha256": "ea1040000b8494c79241dc87e4ad7bf73808a6e6b07347f60995c8435ff51fb8"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "KARAWANG",
-      "filename": "4 KARAWANG.webp",
-      "sha256": "52bd8d698c4b24d3baab4bf78af870d3002cb704619377cd8c4e4744ef80737e"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "SUKABUMI",
-      "filename": "5 SUKABUMI.webp",
-      "sha256": "51fd2277bc8eb8929366c9d33dcf12a5cfa3b0a5a787ff620f4b2e3f36071812"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "TASIKMALAYA",
-      "filename": "6 TASIKMALAYA.webp",
-      "sha256": "1a53e3d0c2fd72c80092dac8d4c5a0206362eded80d94a5ab102f94f72154311"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "BANDUNG",
-      "filename": "7 BANDUNG.webp",
-      "sha256": "2f39e0ae9a7fe0841d4fd20c9738718882ac7f20b763065c2e7c061ec5e15b2c"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "CIREBON",
-      "filename": "8 CIREBON.webp",
-      "sha256": "9037b9543cb4121e2304d8e7484c303db4f6ea1540b4f14f3953377cfc534028"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "GARUT",
-      "filename": "9 GARUT.webp",
-      "sha256": "929e49bda887e648ca3bbc58a4678ea10fc0e505ae7b9ab041f8045e1765c19c"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     },
     {
       "office_code": "CIANJUR",
-      "filename": "10 CIANJUR.webp",
-      "sha256": "ac3d118f8758cb931a83da74c6244ea413aace32dd5e0d4a4fe28b7ce8a7a171"
+      "source_attachment_ref": null,
+      "filename": null,
+      "sha256": null,
+      "hash_algorithm": "SHA-256",
+      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
     }
   ],
   "offices": [
@@ -250,6 +280,7 @@
     "Displayed PNBP growth differs from recalculation for several offices; preserve both values.",
     "Garut previous PNBP is zero; calculated growth must be NULL with reason BASELINE_ZERO although source displays 100%.",
     "Detailed issue-type metrics and all geographic rows require field-level extraction and human verification.",
-    "Office identities and codes must be matched to OFFICE_REFERENCE before activation."
+    "Office identities and codes must be matched to OFFICE_REFERENCE before activation.",
+    "The screenshots were supplied as inline chat images; original image bytes and stable file IDs are not available in this repository workflow. No source filename or SHA-256 is asserted. Re-upload original image files through the restricted intake flow to compute server-side hashes."
   ]
 }
