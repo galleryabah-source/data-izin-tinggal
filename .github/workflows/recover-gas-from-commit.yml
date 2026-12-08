@@ -135,8 +135,6 @@ jobs:
 
       - name: Update canonical production deployment
         working-directory: gas
-        env:
-          APPS_SCRIPT_VERSION: ${{ env.APPS_SCRIPT_VERSION }}
         run: |
           set -euo pipefail
           test -n "$APPS_SCRIPT_VERSION"
@@ -145,7 +143,6 @@ jobs:
       - name: Write recovery evidence manifest
         env:
           TARGET_SHA: ${{ needs.validate.outputs.target_sha }}
-          APPS_SCRIPT_VERSION: ${{ env.APPS_SCRIPT_VERSION }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
