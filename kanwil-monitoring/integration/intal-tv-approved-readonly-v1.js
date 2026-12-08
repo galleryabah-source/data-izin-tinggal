@@ -91,9 +91,48 @@ function selectKanwilTvApprovedOfficeReportV1(reports, officeId, reportingPeriod
   if (sameRevision.length !== 1) return { ok: false, reason: 'APPROVED_REVISION_CONFLICT' };
   return { ok: true, found: true, report: highest };
 }
+
+/**
+ * Hybrid boundary:
+ * - back-office monitoring may inspect non-terminal and approved report states.
+ * - official INTAL TV KPI projection contains APPROVED reports only.
+ * REVIEW data is never serialized into the TV payload.
+ */
+function buildKanwilHybridProjectionV1(reports, officeId, reportingPeriod) {
+  const scoped = (Array.isArray(reports) ? reports : []).filter(report =>
+    report && String(report.office_id) === String(officeId) &&
+    String(report.reporting_period) === String(reportingPeriod) &&
+    !['REJECTED', 'SUPERSEDED'].includes(String(report.status || ''))
+  );
+  const reviewStates = ['RECEIVED', 'EXTRACTED', 'NEEDS_REVIEW', 'VERIFIED'];
+  const internal = scoped.filter(report => reviewStates.includes(String(report.status || '')));
+  const approved = selectKanwilTvApprovedOfficeReportV1(scoped, officeId, reportingPeriod);
+  const internalRows = internal.map(report => ({
+    report_id: String(report.report_id || ''),
+    office_id: String(report.office_id),
+    reporting_period: String(report.reporting_period),
+    revision: Number(report.revision || 0),
+    status: String(report.status),
+    provisional: true,
+    label: 'DATA SEMENTARA — BUKAN KPI RESMI'
+  }));
+  return {
+    ok: approved.ok,
+    internal_monitoring: {
+      visibility: 'BACKOFFICE_ONLY',
+      provisional: true,
+      reports: internalRows
+    },
+    intal_tv_official: approved.ok && approved.found
+      ? buildKanwilTvOfficePayloadV1(approved.report, { officeId, reportingPeriod })
+      : { ok: approved.ok, found: false, reason: approved.reason || 'APPROVED_REPORT_NOT_FOUND' }
+  };
+}
+
 if (typeof module !== 'undefined' && module.exports) module.exports = {
   KANWIL_TV_BRIDGE_CONTRACT_V1,
   kanwilTvBridgeEligibleReportV1_,
   buildKanwilTvOfficePayloadV1,
-  selectKanwilTvApprovedOfficeReportV1
+  selectKanwilTvApprovedOfficeReportV1,
+  buildKanwilHybridProjectionV1
 };
