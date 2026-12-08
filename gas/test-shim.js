@@ -54,6 +54,9 @@ assert(workspaceHtml.includes('INTAL_SMART_OCR_CLIPBOARD_V1'),'INTAL Smart OCR c
 assert(workspaceHtml.includes('id="ocrPasteZone"')&&workspaceHtml.includes('document.addEventListener(\'paste\''),'Screenshot clipboard paste target and listener are present');
 assert(workspaceHtml.includes('Tesseract.recognize(intalOcrImageBlob,\'eng+ind\''),'Screenshot OCR runs locally in browser using Tesseract');
 assert(workspaceHtml.includes('id="ocrImagePreview"')&&workspaceHtml.includes('id="ocrStatus"'),'OCR image preview and accessible status are present');
+assert(workspaceHtml.includes('function formatOcrTableText(data)'),'OCR output uses layout-aware table text reconstruction');
+assert(workspaceHtml.includes("row+=(gap>threshold?'\\\\t':' ');"),'OCR columns are separated using word bounding-box gaps');
+assert(workspaceHtml.includes('const text=formatOcrTableText(result&&result.data||{});'),'OCR pipeline uses reconstructed table text before manual review');
 assert(workspaceHtml.includes('textarea.value=text')&&workspaceHtml.includes('document.getElementById(\'commitBtn\').disabled=true'),'OCR output is editable and cannot bypass canonical preview validation');
 assert(workspaceHtml.includes('target===zone||zone.contains(target)||document.activeElement===zone'),'Image clipboard capture is scoped to the OCR paste area');
 assert(workspaceHtml.includes('URL.revokeObjectURL(intalOcrPreviewUrl)'),'OCR preview object URLs are released when replaced or cleared');
