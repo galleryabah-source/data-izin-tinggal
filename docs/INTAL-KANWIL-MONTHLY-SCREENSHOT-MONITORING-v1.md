@@ -80,7 +80,7 @@ Validation never silently changes source values. Store displayed and calculated 
 
 ## 8. Geography contract
 
-Store every visible row, not only ten rows. Fields: report_id, office_id, reporting_period, raw_area_label, normalized_area_name, official_area_code (nullable until matched), displayed_rank, numeric_value, row_type (RANKED | RESIDUAL), source_bbox_json, review_status.
+Store every visible row, not only ten rows. Fields: report_id, office_id, reporting_period, raw_area_label, normalized_area_name, official_area_code (nullable until matched), displayed_rank, numeric_value, row_type (RANKED | RESIDUAL), source_bbox_json, review_status. The November review fixture contains 121 visible geography rows across 10 offices, including all residual LAIN-LAIN rows. Seven numeric labels in the Cianjur screenshot are not legible at source resolution and remain NULL/UNREADABLE rather than being estimated or converted to zero. No official kecamatan code has been assigned yet.
 
 The screenshot label TOP 10 SEBARAN WNA DI KECAMATAN does not prove that the numeric measure is unique persons or residence population. Until the source owner confirms its business definition, label it nilai sebaran pada dashboard sumber and prohibit population interpretation. LAIN-LAIN is a residual bucket, not a kecamatan.
 
@@ -99,6 +99,7 @@ Kanwil overview aggregates only APPROVED reports for the selected period. Office
 - 10/10 office identities match current OFFICE_REFERENCE.
 - 10/10 original November 2026 screenshot files are re-uploaded through the restricted intake and have server-computed SHA-256 plus immutable metadata.
 - All summary metrics have source evidence and human review.
+- Every visible geographic row is retained; unreadable numeric labels remain NULL/UNREADABLE and residual rows are not mapped as kecamatan.
 - Reconciliation warnings are resolved or explicitly accepted with reason.
 - Previous-period zero is handled as NULL growth.
 - No duplicate current report per office/month.
@@ -118,4 +119,4 @@ The pure domain contract is implemented at `kanwil-monitoring/domain/monitoring-
 
 This is domain logic only. It does not implement OCR, UI, storage, RPC, or authentication. It is intentionally outside `/gas` while its contract is being tested. The next integration step is a dedicated back-office route/page in INTAL WEB APP, protected by server-side authorization, without adding or changing any INTAL TV route, template, RPC, payload, or runtime.
 
-The November fixture records the original WebP filenames and locally computed SHA-256 hashes. Server-side archive/readback verification remains pending. Its values remain review-only and must not be used as approved reporting data.
+The November fixture records the original WebP filenames, locally computed SHA-256 hashes, image dimensions, summary readings, and 121 review-only geographic rows. Server-side archive/readback verification remains pending. Seven Cianjur geography values are explicitly unreadable and retained as NULL. Its values remain review-only and must not be used as approved reporting data.
