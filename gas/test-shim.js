@@ -50,6 +50,12 @@ assert(mobileHtml.includes("if(nav==='points'){serviceSubscreen='points';nav='se
 assert(mobileHtml.includes("$('offices').addEventListener('click'"),'Office selection retains a delegated click handler');
 assert(mobileHtml.includes('.app-map .map-wrap{height:calc(100dvh - 265px)'),'Map screen expands to the available mobile viewport');
 const workspaceHtml=read('index.html');
+assert(workspaceHtml.includes('INTAL_SMART_OCR_CLIPBOARD_V1'),'INTAL Smart OCR clipboard implementation is present');
+assert(workspaceHtml.includes('id="ocrPasteZone"')&&workspaceHtml.includes('document.addEventListener(\'paste\''),'Screenshot clipboard paste target and listener are present');
+assert(workspaceHtml.includes('Tesseract.recognize(intalOcrImageBlob,\'eng\''),'Screenshot OCR runs locally in browser using Tesseract');
+assert(workspaceHtml.includes('id="ocrImagePreview"')&&workspaceHtml.includes('id="ocrStatus"'),'OCR image preview and accessible status are present');
+assert(workspaceHtml.includes('textarea.value=text')&&workspaceHtml.includes('document.getElementById(\'commitBtn\').disabled=true'),'OCR output is editable and cannot bypass canonical preview validation');
+
 assert(workspaceHtml.includes('Input Layanan Kanwil')&&workspaceHtml.includes('>STAGING</span>')&&!workspaceHtml.includes('REVIEW ONLY</span>'),'Kanwil navigation no longer advertises review-only mode and does not falsely claim live activation');
 assert(workspaceHtml.includes('href="<?= WEB_APP_URL ?>?view=kanwil" target="_top"')&&!workspaceHtml.includes('href="?view=kanwil" target="_blank"'),'Kanwil navigation opens the deployed web app in the current top-level tab using its canonical URL');
 assert(workspaceHtml.includes('INTAL TV Smartphone')&&workspaceHtml.includes("WEB_APP_URL+'?view=tv-mobile'"),'Workspace provides a dedicated INTAL TV Smartphone menu entry');
