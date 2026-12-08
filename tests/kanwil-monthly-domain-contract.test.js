@@ -31,6 +31,11 @@ const validInput = {
   ]
 };
 
+assert.ok(contract.KANWIL_MONTHLY_METRIC_REGISTRY_V1.some(metric => metric.code === 'ISSUE_BVK'));
+assert.ok(contract.KANWIL_MONTHLY_METRIC_REGISTRY_V1.some(metric => metric.code === 'EXTENSION_ITAS'));
+assert.ok(contract.KANWIL_MONTHLY_METRIC_REGISTRY_V1.some(metric => metric.code === 'STATUS_CHANGE_ITAS_KE_ITAP'));
+assert.ok(contract.KANWIL_MONTHLY_METRIC_REGISTRY_V1.some(metric => metric.code === 'OTHER_IMK'));
+
 const candidate = contract.buildKanwilMonthlyReportCandidateV1(validInput);
 assert.equal(candidate.status, 'EXTRACTED');
 assert.equal(candidate.contractVersion, 'KANWIL_MONTHLY_SCREENSHOT_MONITORING_V1');
