@@ -5,7 +5,7 @@ Scope: 10 Kantor Imigrasi in Kantor Wilayah Jawa Barat.
 Reporting grain: one office × one calendar month.
 Pilot period: 2026-11.
 Source channel: dashboard screenshot (WEBP/PNG/JPEG).
-Runtime alignment: current repository is Google Apps Script + Google Sheets. This feature must use a dedicated Kanwil monitoring store; do not introduce PostgreSQL migrations unless the project architecture is separately approved to move this domain to PostgreSQL.
+Implementation boundary: the existing INTAL production Apps Script deployment is not the runtime for this standalone dashboard. Pure domain code lives under /kanwil-monitoring, outside /gas, so it cannot be bundled into the INTAL web-app deployment. A separate application repository or independently configured runtime/deployment, storage, identity, and secrets must be provisioned before UI/API implementation. Google Sheets is a proposed persistence option only; provision a dedicated store after owner-controlled resource identity, ACL, and runtime access are verified.
 
 ## 1. Domain boundary
 
@@ -22,6 +22,7 @@ Hard separation requirements:
 - Do not read from or write to INTAL TV presentation state or its runtime storage.
 - Keep the Kanwil monitoring report store, report lifecycle, permissions, and audit events separate.
 - Shared office-reference data may be consumed read-only through an explicitly approved contract; it does not imply shared application UI or report storage.
+- Domain code and tests for this dashboard live outside the existing /gas Apps Script source root. Do not move them into /gas or extend the existing INTAL deployment.
 
 It must also remain isolated from RESIDENCE_PERMIT_SERVICE_MONTHLY, PASSPORT_SERVICE_MONTHLY, existing dataset registry/importer/aggregations, and Daily Input / Phase 9.
 
@@ -96,7 +97,7 @@ Kanwil overview aggregates only APPROVED reports for the selected period. Office
 ## 11. Pilot acceptance criteria
 
 - 10/10 office identities match current OFFICE_REFERENCE.
-- 10/10 November 2026 screenshots have SHA-256 and immutable metadata.
+- 10/10 original November 2026 screenshot files are re-uploaded through the restricted intake and have server-computed SHA-256 plus immutable metadata.
 - All summary metrics have source evidence and human review.
 - Reconciliation warnings are resolved or explicitly accepted with reason.
 - Previous-period zero is handled as NULL growth.
@@ -109,4 +110,4 @@ Kanwil overview aggregates only APPROVED reports for the selected period. Office
 
 ## 12. Pilot sample
 
-The accompanying JSON fixture contains owner-provided November 2026 screenshot readings for 10 offices. It is a REVIEW fixture, not an approved production dataset. It preserves displayed PNBP comparison values separately from recalculated values.
+The accompanying JSON fixture contains owner-provided November 2026 summary readings for 10 offices. It is a REVIEW fixture, not an approved production dataset. Inline screenshot references are present without fabricated filenames or checksums because original bytes are unavailable to this repository workflow. It preserves displayed PNBP comparison values separately from recalculated values. The standalone pure domain contract and tests live under /kanwil-monitoring and /tests, never under /gas.
