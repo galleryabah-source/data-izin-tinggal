@@ -1,4 +1,4 @@
-# INTAL Kanwil Monthly Screenshot Monitoring — Contract v1
+# Kanwil Jawa Barat Monthly Monitoring Dashboard — Contract v1
 
 Status: draft implementation contract; not production-enabled.
 Scope: 10 Kantor Imigrasi in Kantor Wilayah Jawa Barat.
@@ -70,7 +70,7 @@ No OCR result is automatically approved. Do not transmit screenshots to third-pa
 
 ## 7. Validation rules
 
-Blocking: office_id not in approved office registry; invalid pilot period; duplicate business key without explicit revision; invalid numeric format, negative service count, or invalid currency; missing source hash; missing required summary metric; source office/period mismatch.
+Blocking before verification/approval: office_id not in approved office registry; invalid reporting period; duplicate business key without explicit revision; invalid numeric format, negative service count, or invalid currency; missing source document ID or server-computed source hash; missing required summary metric; source office/period mismatch. A review-only fixture may exist without original source bytes, but it cannot be verified or approved.
 
 Warnings requiring reviewer disposition: TOTAL_INTAL differs from sum of four service groups; issue-type subtotal differs from parent group; EPO + IMK differs from TOTAL_LAIN_LAIN; displayed PNBP difference/growth differs from recalculation; comparison period absent or zero; geographic names ambiguous or residual LAIN-LAIN; visible metric below OCR confidence threshold.
 
