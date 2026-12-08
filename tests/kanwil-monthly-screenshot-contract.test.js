@@ -14,7 +14,9 @@ assert.equal(new Set(fixture.offices.map(x => x.office_code)).size, 10);
 assert.equal(new Set(fixture.source_files.map(x => x.office_code)).size, 10);
 
 for (const file of fixture.source_files) {
-  assert.match(file.sha256, /^[a-f0-9]{64}$/i, `Invalid SHA-256 for ${file.filename}`);
+  assert.equal(file.sha256, null, 'Inline chat images must not be assigned invented source checksums');
+  assert.equal(file.filename, null, 'Unobserved source filenames must not be invented');
+  assert.equal(file.verification_status, 'NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE');
   assert.ok(fixture.offices.some(office => office.office_code === file.office_code));
 }
 
