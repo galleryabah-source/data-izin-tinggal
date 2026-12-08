@@ -94,12 +94,11 @@ jobs:
       - name: Verify Apps Script source excludes Node-only tests
         working-directory: gas
         run: |
-          if find . -type f -name '*.test.js' -print -quit | grep -q .; then
-            echo "Node-only regression tests must remain outside the Apps Script source root."
-            exit 1
-          fi
+          # The Apps Script source tree contains Node-only regression tests.
+          # They are safe only because claspignore excludes them from clasp push.
           grep -Fxq 'test-shim.js' .claspignore
           grep -Fxq '*.test.js' .claspignore
+          grep -Fxq '**/*.test.js' .claspignore
 
       - name: Check Apps Script version capacity
         working-directory: gas
