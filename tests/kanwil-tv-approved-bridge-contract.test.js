@@ -58,4 +58,26 @@ const conflict = bridge.selectKanwilTvApprovedOfficeReportV1([
 assert.equal(conflict.ok, false);
 assert.equal(conflict.reason, 'APPROVED_REVISION_CONFLICT');
 
-console.log('Kanwil → INTAL TV approved read-only bridge contract: PASS');
+
+const hybrid = bridge.buildKanwilHybridProjectionV1([
+  { ...approved, status: 'NEEDS_REVIEW', revision: 3, report_id: 'review-r3' },
+  { ...approved, status: 'VERIFIED', revision: 4, report_id: 'verified-r4' },
+  { ...approved, status: 'APPROVED', revision: 2 }
+], 'OFFICE_BEKASI', '2026-11');
+assert.equal(hybrid.ok, true);
+assert.equal(hybrid.internal_monitoring.visibility, 'BACKOFFICE_ONLY');
+assert.equal(hybrid.internal_monitoring.reports.length, 2);
+assert.ok(hybrid.internal_monitoring.reports.every(row => row.provisional === true));
+assert.ok(hybrid.internal_monitoring.reports.every(row => row.label.includes('BUKAN KPI RESMI')));
+assert.equal(hybrid.intal_tv_official.report.status, 'APPROVED');
+assert.equal(hybrid.intal_tv_official.report.revision, 2);
+assert.equal(JSON.stringify(hybrid.intal_tv_official).includes('review-r3'), false);
+assert.equal(JSON.stringify(hybrid.intal_tv_official).includes('verified-r4'), false);
+
+const hybridNoApproval = bridge.buildKanwilHybridProjectionV1([
+  { ...approved, status: 'NEEDS_REVIEW', revision: 3 }
+], 'OFFICE_BEKASI', '2026-11');
+assert.equal(hybridNoApproval.internal_monitoring.reports.length, 1);
+assert.equal(hybridNoApproval.intal_tv_official.found, false);
+
+console.log('Kanwil hybrid boundary and approved-only INTAL TV bridge contract: PASS');
