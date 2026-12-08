@@ -1,0 +1,100 @@
+# INTAL Kanwil Monthly Screenshot Monitoring — Contract v1
+
+Status: draft implementation contract; not production-enabled.
+Scope: 10 Kantor Imigrasi in Kantor Wilayah Jawa Barat.
+Reporting grain: one office × one calendar month.
+Pilot period: 2026-11.
+Source channel: dashboard screenshot (WEBP/PNG/JPEG).
+Runtime alignment: current repository is Google Apps Script + Google Sheets. This feature must use a dedicated Kanwil monitoring store; do not introduce PostgreSQL migrations unless the project architecture is separately approved to move this domain to PostgreSQL.
+
+## 1. Domain boundary
+
+This module stores monthly aggregate dashboard observations. It is NOT the existing 17-column Kanwil individual application/service-entry contract (KANWIL_PERMIT_COLUMNS_V1). Do not reuse its application staging/record schema, parser, or commit lifecycle.
+
+It must also remain isolated from RESIDENCE_PERMIT_SERVICE_MONTHLY, PASSPORT_SERVICE_MONTHLY, existing dataset registry/importer/aggregations, Daily Input / Phase 9, and INTAL TV canonical data paths.
+
+The screenshots are evidence for extraction, not verified canonical data. Only APPROVED monthly reports may feed this module's dashboard.
+
+## 2. Reporting identity
+
+Required fields: report_id UUID; kanwil_scope_id; office_id resolved against OFFICE_REFERENCE; office_name_snapshot; reporting_period YYYY-MM; period_start; period_end; source_document_id; import_batch_id; source_sha256; extractor_version; contract_version; report_revision; status; created_by/at; verified_by/at; approved_by/at.
+
+Business key: kanwil_scope_id + office_id + reporting_period. Only one current APPROVED revision per business key. Corrections create a new revision; never overwrite approved evidence.
+
+## 3. Metric model
+
+Use a metric registry and long-form metric values, not one database/sheet column per indicator.
+
+Metric registry fields: metric_code, label, group_code, unit, value_type, definition, active_from, active_to, additive, source_aliases, required_policy.
+
+Metric value fields: report_id, metric_code, numeric_value, text_value, displayed_value, calculated_value, source_bbox_json, extraction_confidence, source_section, observed_state.
+
+Initial group codes: SUMMARY, SERVICE_GROUP, ISSUE_TYPE, EXTENSION_TYPE, STATUS_CHANGE, OTHER_SERVICE, PNBP, COMPARISON, GEOGRAPHIC.
+
+Missingness semantics: NOT_SHOWN (not visible); UNREADABLE (visible but cannot reliably read); ZERO_EXPLICIT (source explicitly shows 0); PRESENT (source contains a value). Do not convert NOT_SHOWN or UNREADABLE to zero.
+
+## 4. Initial summary metric codes
+
+TOTAL_INTAL, TOTAL_PENERBITAN, TOTAL_PERPANJANGAN, TOTAL_ALIH_STATUS, TOTAL_LAIN_LAIN, PNBP_CURRENT, PNBP_PREVIOUS, PNBP_DISPLAYED_DIFFERENCE, PNBP_DISPLAYED_GROWTH, TOTAL_INTAL_PREVIOUS, PENERBITAN_PREVIOUS, PERPANJANGAN_PREVIOUS, ALIH_STATUS_PREVIOUS, LAIN_LAIN_PREVIOUS.
+
+Observed issue-type labels include BVK, VOA, ITK, ITK PERALIHAN, ITAS, ITAP, ITKT, ITK KE ITAS, ITAS KE ITAP, EPO, and IMK. Labels are source aliases; register them separately. A metric not visible for an office remains NOT_SHOWN.
+
+## 5. Dedicated Google Sheets storage boundary
+
+Provision a dedicated spreadsheet only after owner-controlled resource identity, ACL, and runtime access are verified.
+
+Required tabs: KANWIL_MON_IMPORT_BATCHES; KANWIL_MON_SOURCE_FILES; KANWIL_MON_REPORTS; KANWIL_MON_METRIC_CATALOG; KANWIL_MON_METRIC_VALUES; KANWIL_MON_GEOGRAPHIC_VALUES; KANWIL_MON_VALIDATION_RESULTS; KANWIL_MON_REVISIONS; KANWIL_MON_APPROVAL_EVENTS; KANWIL_MON_AUDIT_EVENTS.
+
+This is a Google Sheets persistence contract, not an ACID database. Multi-tab writes must use LockService, idempotency keys, append-only events, deterministic reconciliation, and recovery markers. Never report a batch committed until all required writes have been read back and reconciled.
+
+## 6. Screenshot ingestion lifecycle
+
+RECEIVED -> EXTRACTED -> NEEDS_REVIEW -> VERIFIED -> APPROVED. Rejected reports are terminal. Corrections to APPROVED reports create a new revision; preserve the previous approved evidence.
+
+Processing: upload screenshot to restricted storage; compute SHA-256; record immutable source metadata; extract text and geometry; preserve raw OCR text, bounding boxes, confidence, and extractor version; normalize recognized labels while retaining raw strings; create metric candidates with missingness states; run deterministic validation; human reviewer compares every extracted value with the source; approver authorizes the report; dashboard reads APPROVED revisions only.
+
+No OCR result is automatically approved. Do not transmit screenshots to third-party AI services until data classification, processor approval, and transfer controls are confirmed.
+
+## 7. Validation rules
+
+Blocking: office_id not in approved office registry; invalid pilot period; duplicate business key without explicit revision; invalid numeric format, negative service count, or invalid currency; missing source hash; missing required summary metric; source office/period mismatch.
+
+Warnings requiring reviewer disposition: TOTAL_INTAL differs from sum of four service groups; issue-type subtotal differs from parent group; EPO + IMK differs from TOTAL_LAIN_LAIN; displayed PNBP difference/growth differs from recalculation; comparison period absent or zero; geographic names ambiguous or residual LAIN-LAIN; visible metric below OCR confidence threshold.
+
+Formula: calculated_difference = current_value - previous_value. calculated_growth_percent = calculated_difference / previous_value * 100 only when previous_value > 0. When previous_value = 0, calculated_growth_percent is NULL with reason BASELINE_ZERO; never manufacture 100%, infinity, or a finite percentage.
+
+Validation never silently changes source values. Store displayed and calculated values separately.
+
+## 8. Geography contract
+
+Store every visible row, not only ten rows. Fields: report_id, office_id, reporting_period, raw_area_label, normalized_area_name, official_area_code (nullable until matched), displayed_rank, numeric_value, row_type (RANKED | RESIDUAL), source_bbox_json, review_status.
+
+The screenshot label TOP 10 SEBARAN WNA DI KECAMATAN does not prove that the numeric measure is unique persons or residence population. Until the source owner confirms its business definition, label it nilai sebaran pada dashboard sumber and prohibit population interpretation. LAIN-LAIN is a residual bucket, not a kecamatan.
+
+## 9. Access and audit
+
+All read/write RPCs must perform server-side identity, permission, and Kanwil scope checks. Do not rely on hidden UI controls. Map roles to existing approved RBAC policy after inspection; do not implicitly broaden existing roles.
+
+Audit events include actor, action, report_id, revision, before/after references, reason, correlation_id, and timestamp. Source files remain private and retrievable only by authorized roles.
+
+## 10. Dashboard rules
+
+Kanwil overview aggregates only APPROVED reports for the selected period. Office detail displays report status and provenance. Comparisons require same period, same metric definition, and comparable coverage. Missing office reports are MISSING, never zero. Ranking excludes missing/incomparable values and displays coverage count. GIS plots only rows matched to official area codes; unmatched names remain in a review table.
+
+## 11. Pilot acceptance criteria
+
+- 10/10 office identities match current OFFICE_REFERENCE.
+- 10/10 November 2026 screenshots have SHA-256 and immutable metadata.
+- All summary metrics have source evidence and human review.
+- Reconciliation warnings are resolved or explicitly accepted with reason.
+- Previous-period zero is handled as NULL growth.
+- No duplicate current report per office/month.
+- Cross-scope and unauthorized access tests deny access.
+- Dashboard queries only APPROVED revisions.
+- Readback verifies every multi-tab write.
+- Regression confirms canonical Residence, Passport, Daily Input, and INTAL TV paths unchanged.
+- CI passes on exact commit; deployment and UAT are separate gates.
+
+## 12. Pilot sample
+
+The accompanying JSON fixture contains owner-provided November 2026 screenshot readings for 10 offices. It is a REVIEW fixture, not an approved production dataset. It preserves displayed PNBP comparison values separately from recalculated values.
