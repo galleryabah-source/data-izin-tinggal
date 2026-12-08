@@ -2,6 +2,6 @@
   "name": "data-izin-tinggal",
   "private": true,
   "scripts": {
-    "test": "node gas/test-shim.js && node gas/rpc-security-contract.test.js && node gas/rpc-self-scope.test.js && node gas/public-tv-contract.test.js && node tests/workspace-identity-uat-contract.test.js && node tests/kanwil-monthly-screenshot-contract.test.js && node tests/kanwil-monthly-domain-contract.test.js && node tests/kanwil-monthly-storage-contract.test.js"
+    "test": "node gas/test-shim.js && node gas/rpc-security-contract.test.js && node gas/rpc-self-scope.test.js && node gas/public-tv-contract.test.js && node tests/workspace-identity-uat-contract.test.js && node tests/kanwil-monthly-screenshot-contract.test.js && node tests/kanwil-monthly-domain-contract.test.js && node tests/kanwil-monthly-storage-contract.test.js && node tests/kanwil-tv-approved-bridge-contract.test.js"
   }
 }
