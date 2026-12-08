@@ -26,7 +26,7 @@ Hard separation requirements:
 
 It must also remain isolated from RESIDENCE_PERMIT_SERVICE_MONTHLY, PASSPORT_SERVICE_MONTHLY, existing dataset registry/importer/aggregations, and Daily Input / Phase 9.
 
-The screenshots are evidence for extraction, not verified canonical data. Only APPROVED monthly reports may feed the Kanwil Monitoring Dashboard. This dashboard must not become a data source for INTAL TV unless a separate future architecture decision explicitly authorizes a read-only integration contract.
+The screenshots are evidence for extraction, not verified canonical data. The back-office Monitoring Kanwil dashboard may display provisional workflow states to authorized internal users. Only APPROVED monthly reports may feed official INTAL TV KPI through the dedicated read-only bridge contract in Section 14.
 
 ## 2. Reporting identity
 
@@ -120,3 +120,33 @@ The pure report domain contract is implemented at `kanwil-monitoring/domain/moni
 This is domain logic only. It does not implement OCR, UI, storage, RPC, or authentication. It is intentionally outside `/gas` while its contract is being tested. The next integration step is a dedicated back-office route/page in INTAL WEB APP, protected by server-side authorization, without adding or changing any INTAL TV route, template, RPC, payload, or runtime.
 
 The November fixture records the original WebP filenames, locally computed SHA-256 hashes, image dimensions, summary readings, and 121 review-only geographic rows. Server-side archive/readback verification remains pending. Seven Cianjur geography values are explicitly unreadable and retained as NULL. Its values remain review-only and must not be used as approved reporting data.
+
+## 14. Hybrid integration contract — owner decision
+
+Owner-selected mode: **C. Hybrid**.
+
+### 14.1 Internal monitoring channel
+
+The authenticated INTAL WEB APP back-office Monitoring Kanwil module may show reports in RECEIVED, EXTRACTED, NEEDS_REVIEW, and VERIFIED states to authorized users within the assigned Kanwil scope. Every non-approved row must carry the explicit label **DATA SEMENTARA — BUKAN KPI RESMI** and expose its workflow status, revision, and provenance. This channel is for internal operational follow-up only.
+
+REJECTED and SUPERSEDED reports are excluded from the current operational projection; they remain available only through authorized audit/history views. Provisional data must not be aggregated into official KPI totals, rankings, exports, or INTAL TV payloads.
+
+### 14.2 Official INTAL TV channel
+
+INTAL TV receives only APPROVED reports through `KANWIL_TV_READONLY_BRIDGE_V1`. The bridge is read-only and scoped by `office_id` and `reporting_period`. It includes report identity, revision, approval timestamp, source evidence reference/hash, approved metric allowlist, and provenance. It excludes internal notes, unreadable values, review-only fields, and non-approved reports.
+
+If no APPROVED report exists for an office and period, the TV projection returns NOT FOUND / MISSING. It must not fall back to REVIEW or VERIFIED values and must not substitute zero. Multiple APPROVED revisions for the same office/period are resolved by highest revision only when unique; duplicate highest revisions are a blocking conflict.
+
+### 14.3 Separation and release gates
+
+- Back-office internal monitoring and official TV projection are separate data channels, even if both are derived from the same report repository.
+- No REVIEW badge, draft value, or provisional total may enter official INTAL TV KPI.
+- No direct spreadsheet access from INTAL TV; consume only the read-only bridge.
+- No write-back from INTAL TV to Monitoring Kanwil.
+- No mutation or replacement of canonical Residence/Passport monthly datasets, Daily Input, dataset registry, or existing TV presentation state.
+- The bridge contract and unit tests do not constitute a deployed RPC, connected UI, production integration, or UAT certification.
+- Before enabling the bridge in production: implement authenticated server-side RPC, verify identity/role/Kanwil scope on every call, test unauthorized and cross-office denial, verify approved revision selection and source provenance, run regression against existing INTAL TV, then obtain a separate deployment/UAT approval.
+
+### 14.4 Pure contract implementation
+
+The pure bridge and hybrid projection are defined in `kanwil-monitoring/integration/intal-tv-approved-readonly-v1.js`. Regression tests in `tests/kanwil-tv-approved-bridge-contract.test.js` prove that provisional records are available only in the back-office projection and that the INTAL TV projection contains APPROVED records only. No GAS RPC or TV runtime is added by this contract-only change.
