@@ -54,7 +54,7 @@ Observed issue-type labels include BVK, VOA, ITK, ITK PERALIHAN, ITAS, ITAP, ITK
 
 ## 5. Dedicated Google Sheets storage boundary
 
-Provision a dedicated spreadsheet only after owner-controlled resource identity, ACL, and runtime access are verified.
+Provision a dedicated spreadsheet only after owner-controlled resource identity, ACL, and runtime access are verified. Store its ID under `KANWIL_MONITORING_SPREADSHEET_ID`; it must be different from both `SPREADSHEET_ID` (canonical INTAL store) and `KANWIL_STAGING_SPREADSHEET_ID` (individual Kanwil entry staging store). The pure identity/schema checks live in `kanwil-monitoring/domain/storage-contract-v1.js`; they do not provision or write to a spreadsheet.
 
 Required tabs: KANWIL_MON_IMPORT_BATCHES; KANWIL_MON_SOURCE_FILES; KANWIL_MON_REPORTS; KANWIL_MON_METRIC_CATALOG; KANWIL_MON_METRIC_VALUES; KANWIL_MON_GEOGRAPHIC_VALUES; KANWIL_MON_VALIDATION_RESULTS; KANWIL_MON_REVISIONS; KANWIL_MON_APPROVAL_EVENTS; KANWIL_MON_AUDIT_EVENTS.
 
@@ -115,7 +115,7 @@ The accompanying JSON fixture contains owner-provided November 2026 summary read
 
 ## 13. Implementation boundary and current state
 
-The pure domain contract is implemented at `kanwil-monitoring/domain/monitoring-contract-v1.js`, with regression coverage in `tests/kanwil-monthly-domain-contract.test.js`. It validates monthly report identity, metric completeness and missingness, count/currency types, office-reference membership when supplied, reconciliation warnings, PNBP displayed-versus-calculated differences, zero-baseline semantics, report lifecycle transitions, and approved-only dashboard projection.
+The pure report domain contract is implemented at `kanwil-monitoring/domain/monitoring-contract-v1.js`, with regression coverage in `tests/kanwil-monthly-domain-contract.test.js`. The dedicated spreadsheet identity/schema contract is implemented at `kanwil-monitoring/domain/storage-contract-v1.js`, with regression coverage in `tests/kanwil-monthly-storage-contract.test.js`. It validates monthly report identity, metric completeness and missingness, count/currency types, office-reference membership when supplied, reconciliation warnings, PNBP displayed-versus-calculated differences, zero-baseline semantics, report lifecycle transitions, and approved-only dashboard projection.
 
 This is domain logic only. It does not implement OCR, UI, storage, RPC, or authentication. It is intentionally outside `/gas` while its contract is being tested. The next integration step is a dedicated back-office route/page in INTAL WEB APP, protected by server-side authorization, without adding or changing any INTAL TV route, template, RPC, payload, or runtime.
 
