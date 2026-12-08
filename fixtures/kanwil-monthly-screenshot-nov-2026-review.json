@@ -10,83 +10,103 @@
   "source_files": [
     {
       "office_code": "BEKASI",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "1 BEKASI.webp",
+      "sha256": "4b9366331f2b9ddcdb6129b1a348448f5a370b2b08556d117a1d0082d538caf8",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 136058,
+      "image_width": 1918,
+      "image_height": 994,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "BOGOR",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "2 BOGOR.webp",
+      "sha256": "f609cf5c6c9e011629de357cc5e049fa0ef232c2ca7558263424d79c0b166c21",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 133422,
+      "image_width": 1918,
+      "image_height": 993,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "DEPOK",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "3 DEPOK.webp",
+      "sha256": "ea1040000b8494c79241dc87e4ad7bf73808a6e6b07347f60995c8435ff51fb8",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 131468,
+      "image_width": 1918,
+      "image_height": 993,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "KARAWANG",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "4 KARAWANG.webp",
+      "sha256": "52bd8d698c4b24d3baab4bf78af870d3002cb704619377cd8c4e4744ef80737e",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 132996,
+      "image_width": 1918,
+      "image_height": 991,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "SUKABUMI",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "5 SUKABUMI.webp",
+      "sha256": "51fd2277bc8eb8929366c9d33dcf12a5cfa3b0a5a787ff620f4b2e3f36071812",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 129988,
+      "image_width": 1918,
+      "image_height": 994,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "TASIKMALAYA",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "6 TASIKMALAYA.webp",
+      "sha256": "1a53e3d0c2fd72c80092dac8d4c5a0206362eded80d94a5ab102f94f72154311",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 129258,
+      "image_width": 1918,
+      "image_height": 997,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "BANDUNG",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "7 BANDUNG.webp",
+      "sha256": "2f39e0ae9a7fe0841d4fd20c9738718882ac7f20b763065c2e7c061ec5e15b2c",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 134738,
+      "image_width": 1918,
+      "image_height": 990,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "CIREBON",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "8 CIREBON.webp",
+      "sha256": "9037b9543cb4121e2304d8e7484c303db4f6ea1540b4f14f3953377cfc534028",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 131298,
+      "image_width": 1918,
+      "image_height": 999,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "GARUT",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "9 GARUT.webp",
+      "sha256": "929e49bda887e648ca3bbc58a4678ea10fc0e505ae7b9ab041f8045e1765c19c",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 126692,
+      "image_width": 1918,
+      "image_height": 996,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     },
     {
       "office_code": "CIANJUR",
-      "source_attachment_ref": null,
-      "filename": null,
-      "sha256": null,
+      "filename": "10 CIANJUR.webp",
+      "sha256": "ac3d118f8758cb931a83da74c6244ea413aace32dd5e0d4a4fe28b7ce8a7a171",
       "hash_algorithm": "SHA-256",
-      "verification_status": "NOT_COMPUTED_SOURCE_BYTES_UNAVAILABLE"
+      "file_size_bytes": 130680,
+      "image_width": 1918,
+      "image_height": 1000,
+      "verification_status": "HASH_COMPUTED_FROM_ORIGINAL_BYTES"
     }
   ],
   "offices": [
@@ -281,6 +301,7 @@
     "Garut previous PNBP is zero; calculated growth must be NULL with reason BASELINE_ZERO although source displays 100%.",
     "Detailed issue-type metrics and all geographic rows require field-level extraction and human verification.",
     "Office identities and codes must be matched to OFFICE_REFERENCE before activation.",
-    "The screenshots were supplied as inline chat images; original image bytes and stable file IDs are not available in this repository workflow. No source filename or SHA-256 is asserted. Re-upload original image files through the restricted intake flow to compute server-side hashes."
+    "The screenshots were supplied as inline chat images; original image bytes and stable file IDs are not available in this repository workflow. No source filename or SHA-256 is asserted. Re-upload original image files through the restricted intake flow to compute server-side hashes.",
+    "SHA-256 values were computed from the original WebP bytes mounted in the working session. Server-side archive-and-readback verification is still required during production ingestion."
   ]
 }
