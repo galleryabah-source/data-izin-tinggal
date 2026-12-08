@@ -821,7 +821,8 @@ function renderImportPreview(r){const schema=r.schema||{};const rows=r.preview||
 let intalOcrImageBlob=null,intalOcrPreviewUrl=null;
 function focusOcrPaste(){const z=document.getElementById('ocrPasteZone');if(z)z.focus();}
 function setOcrStatus(message,isError){const el=document.getElementById('ocrStatus');if(el){el.textContent=message;el.style.color=isError?'var(--red)':'var(--muted)';}}
-function setOcrImage(blob){if(intalOcrPreviewUrl)URL.revokeObjectURL(intalOcrPreviewUrl);intalOcrImageBlob=blob;intalOcrPreviewUrl=URL.createObjectURL(blob);const img=document.getElementById('ocrImagePreview');img.src=intalOcrPreviewUrl;img.style.display='block';document.getElementById('ocrRunBtn').disabled=false;}\nfunction clearOcrImage(){intalOcrImageBlob=null;if(intalOcrPreviewUrl){URL.revokeObjectURL(intalOcrPreviewUrl);intalOcrPreviewUrl=null;}const img=document.getElementById('ocrImagePreview'),btn=document.getElementById('ocrRunBtn');if(img){img.removeAttribute('src');img.style.display='none';}if(btn)btn.disabled=true;setOcrStatus('Screenshot dihapus. Tempel screenshot baru untuk melanjutkan.');}
+function setOcrImage(blob){if(intalOcrPreviewUrl)URL.revokeObjectURL(intalOcrPreviewUrl);intalOcrImageBlob=blob;intalOcrPreviewUrl=URL.createObjectURL(blob);const img=document.getElementById('ocrImagePreview');img.src=intalOcrPreviewUrl;img.style.display='block';document.getElementById('ocrRunBtn').disabled=false;}
+function clearOcrImage(){intalOcrImageBlob=null;if(intalOcrPreviewUrl){URL.revokeObjectURL(intalOcrPreviewUrl);intalOcrPreviewUrl=null;}const img=document.getElementById('ocrImagePreview'),btn=document.getElementById('ocrRunBtn');if(img){img.removeAttribute('src');img.style.display='none';}if(btn)btn.disabled=true;setOcrStatus('Screenshot dihapus. Tempel screenshot baru untuk melanjutkan.');}
 function captureOcrClipboardImage(event){
   const items=event.clipboardData&&event.clipboardData.items;if(!items)return false;
   for(const item of items){if(item.type&&item.type.startsWith('image/')){const blob=item.getAsFile();if(!blob)continue;event.preventDefault();setOcrImage(blob);setOcrStatus('Screenshot diterima ('+Math.round(blob.size/1024)+' KB). Klik Baca Screenshot (OCR).');return true;}}
@@ -841,12 +842,12 @@ function formatOcrTableText(data){
     for(const word of words){
       const text=String(word.text||'').trim();if(!text)continue;
       const x0=Number(word.bbox&&word.bbox.x0)||0,x1=Number(word.bbox&&word.bbox.x1)||x0;
-      if(previous){const gap=x0-previous.x1;row+=(gap>threshold?'\\t':' ');}
+      if(previous){const gap=x0-previous.x1;row+=(gap>threshold?'\t':' ');}
       row+=text;previous={x1};
     }
     if(row.trim())lines.push(row.trim());
   }
-  if(lines.length)return lines.join('\\n');
+  if(lines.length)return lines.join('\n');
   return String(data&&data.text||'').trim();
 }
 async function runClipboardOcr(){
