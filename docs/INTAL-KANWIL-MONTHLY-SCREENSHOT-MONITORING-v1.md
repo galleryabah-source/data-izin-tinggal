@@ -80,7 +80,7 @@ Validation never silently changes source values. Store displayed and calculated 
 
 ## 8. Geography contract
 
-Store every visible row, not only ten rows. Fields: report_id, office_id, reporting_period, raw_area_label, normalized_area_name, official_area_code (nullable until matched), displayed_rank, numeric_value, row_type (RANKED | RESIDUAL), source_bbox_json, review_status. The November review fixture contains 121 visible geography rows across 10 offices, including all residual LAIN-LAIN rows. Seven numeric labels in the Cianjur screenshot are not legible at source resolution and remain NULL/UNREADABLE rather than being estimated or converted to zero. No official kecamatan code has been assigned yet.
+Store every visible row, not only ten rows. Fields: report_id, office_id, reporting_period, raw_area_label, normalized_area_name, official_area_code (nullable until matched), displayed_rank, numeric_value, row_type (RANKED | RESIDUAL), source_bbox_json, review_status. The November review fixture contains 121 visible geography rows across 10 offices, including the nine visible residual LAIN-LAIN rows (the Cianjur screenshot has no residual row). Seven numeric labels in the Cianjur screenshot are not legible at source resolution and remain NULL/UNREADABLE rather than being estimated or converted to zero. No official kecamatan code has been assigned yet.
 
 The screenshot label TOP 10 SEBARAN WNA DI KECAMATAN does not prove that the numeric measure is unique persons or residence population. Until the source owner confirms its business definition, label it nilai sebaran pada dashboard sumber and prohibit population interpretation. LAIN-LAIN is a residual bucket, not a kecamatan.
 
