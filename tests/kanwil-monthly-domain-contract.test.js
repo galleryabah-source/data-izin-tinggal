@@ -43,7 +43,7 @@ const valid = contract.validateKanwilMonthlyReportV1(candidate, {
 });
 assert.equal(valid.ok, true, JSON.stringify(valid.errors));
 assert.equal(valid.canVerify, true);
-assert.ok(valid.warnings.some(w => w.code === 'PNBP_DISPLAYED_DIFFERENCE_MISMATCH') === false);
+assert.ok(valid.warnings.some(w => w.code === 'PNBP_DISPLAYED_GROWTH_MISMATCH'));
 assert.ok(valid.warnings.some(w => w.code === 'TOTAL_INTAL_RECONCILIATION_MISMATCH') === false);
 
 const noEvidence = { ...candidate, sourceDocumentId: null, sourceSha256: null };
