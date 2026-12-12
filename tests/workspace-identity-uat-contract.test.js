@@ -4,6 +4,14 @@ const fs=require('node:fs');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','gas','WorkspaceIdentityUat.gs'),'utf8');
 
+// Static isolation guard: the UAT probe must remain a read-only leaf and must
+// never acquire a call path into canonical storage, production services, or writes.
+assert.match(source,/function getWorkspaceIdentityUatProbeV1\s*\(\s*\)/);
+assert.match(source,/SpreadsheetApp\.openById\(spreadsheetId\)/);
+assert.doesNotMatch(source,/\b(?:getDb_|getCurrentUser_|commitImportInternalV1_|appendAudit_|setBackupFolder|createResidencePermitSnapshot|verifyResidencePermitSnapshot)\s*\(/);
+assert.doesNotMatch(source,/\b(?:DriveApp|LockService|CacheService)\s*\./);
+assert.doesNotMatch(source,/\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\s*\(/);
+
 const baseUsers=[
   ['user_id','email','display_name','role','status'],
   ['u-1','test@agency.go.id','Synthetic Admin','ADMIN','ACTIVE']
@@ -60,6 +68,7 @@ assert.deepEqual(rejects({properties:{INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS:''}},'
 assert.deepEqual(rejects({properties:{INTAL_WORKSPACE_UAT_SPREADSHEET_ID:''}},'UAT_STORAGE_NOT_CONFIGURED').opened,[]);
 assert.deepEqual(rejects({properties:{INTAL_WORKSPACE_UAT_SPREADSHEET_ID:'canonical-production-id'}},'UAT_STORAGE_NOT_CONFIGURED').opened,[]);
 assert.deepEqual(rejects({users:[...baseUsers,...[baseUsers[1]]]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({users:[...baseUsers,['u-2','test@agency.go.id','Inactive Duplicate','VIEWER','INACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({users:[baseUsers[0],['u-1','test@agency.go.id','Synthetic Admin','ADMIN','INACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({permissions:[['role','permission']]},'FORBIDDEN').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({storageError:true},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
