@@ -50,7 +50,8 @@ A read-only `clasp versions` / `clasp deployments` inventory (GitHub Actions run
 
 - The canonical deployment ID above is listed at immutable Apps Script version `332`, associated with source commit `9ebff72199208430c3b525f4020bf470fbd7ce89`.
 - The inventory's version `71` certification statement above is a historical certification record as of 2026-10-02; the later version `332` deployment reference does **not**, by itself, certify version 332 or establish a new production UAT result.
-- Two other deployment IDs resolve to versions `7` and `8`; their continued operational need has not been established.
+- Two other active versioned deployment IDs resolve to versions `7` and `8`; their continued operational need has not been established. Version `332` is the third active versioned deployment reference.
+- Of the 200 retained versions, 197 are not referenced by these three active versioned deployment entries. This is only an initial unreferenced set, **not** an approved deletion list: archived deployments, rollback requirements, release evidence, and dependency/history checks still need review.
 - One deployment is listed as `@HEAD` (`AKfycbwBFo2O3WRqyRaJCvvf98L9Kfz70zcjTGJM2ZT4ZUU`). This is the project's automatically maintained Head deployment, which tracks the latest saved project code and is intended for testing by users with script access; it is not an immutable versioned production release. It must not be treated as a candidate for version deletion. Its specific owner/use within this project is not established by the inventory.
 - The inventory was read-only: no version deletion, deployment mutation, or production deployment change was performed.
 
