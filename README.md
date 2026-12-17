@@ -55,7 +55,7 @@ A read-only `clasp versions` / `clasp deployments` inventory (GitHub Actions run
 - One deployment is listed as `@HEAD` (`AKfycbwBFo2O3WRqyRaJCvvf98L9Kfz70zcjTGJM2ZT4ZUU`). This is the project's automatically maintained Head deployment, which tracks the latest saved project code and is intended for testing by users with script access; it is not an immutable versioned production release. It must not be treated as a candidate for version deletion. Its specific owner/use within this project is not established by the inventory.
 - The inventory was read-only: no version deletion, deployment mutation, or production deployment change was performed.
 
-**Retention control:** Do not delete versions or change deployments until every deployment reference (including `@HEAD`) is identified, rollback requirements are assessed, and an owner-approved retention candidate list is recorded. The inventory reached the reported 200-version limit.
+**Retention control:** The Head deployment is a non-versioned development/test endpoint and is not part of version deletion. Do not delete any immutable version or change a deployment until active and archived versioned deployment references, rollback requirements, release evidence, and an owner-approved retention candidate list have been reviewed. The inventory reached the reported 200-version limit.
 
 ## Future-feature gate
 Phase 10.2 certification is closed. New features may now enter the controlled delivery gate: requirement → contract/architecture impact → minimal implementation → CI → canonical deployment → live UAT → evidence. The canonical monthly production baseline must remain unchanged unless an explicit contract/migration gate is approved.
