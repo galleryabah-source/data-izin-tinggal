@@ -79,7 +79,7 @@ function functionBody(name) {
   for (let i = start; i < source.length; i++) {
     const c = source[i];
     if (state === 'string') {
-      if (c === '\\\\') { i++; continue; }
+      if (c === '\\') { i++; continue; }
       if (c === quote) state = 'code';
       continue;
     }
