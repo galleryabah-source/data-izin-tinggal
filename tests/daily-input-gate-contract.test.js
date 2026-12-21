@@ -33,6 +33,7 @@ const configRows = [
   ['DAILY_INPUT_ENABLED','true']
 ];
 const context = {
+  SHEETS: { CONFIG: 'CONFIG' },
   PropertiesService: {
     getScriptProperties: () => ({
       getProperty: key => ({
