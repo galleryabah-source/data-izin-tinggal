@@ -51,6 +51,11 @@ assert(mobileHtml.includes("$('offices').addEventListener('click'"),'Office sele
 assert(mobileHtml.includes('.app-map .map-wrap{height:calc(100dvh - 265px)'),'Map screen expands to the available mobile viewport');
 const workspaceHtml=read('index.html');
 assert(workspaceHtml.includes('INTAL_SMART_OCR_CLIPBOARD_V1'),'INTAL Smart OCR clipboard implementation is present');
+assert(workspaceHtml.includes('tesseract.js@5.1.1/dist/tesseract.min.js'),'OCR runtime is pinned to an exact patch version');
+assert(workspaceHtml.includes('INTAL_OCR_MAX_IMAGE_BYTES=10*1024*1024'),'OCR image input has a 10 MB upper bound');
+assert(workspaceHtml.includes("INTAL_OCR_ALLOWED_IMAGE_TYPES=['image/png','image/jpeg']"),'OCR accepts only explicit PNG/JPEG image types');
+assert(workspaceHtml.includes('blob.size>INTAL_OCR_MAX_IMAGE_BYTES'),'OCR validates image size before preview and recognition');
+assert(workspaceHtml.includes('!INTAL_OCR_ALLOWED_IMAGE_TYPES.includes(String(blob.type||\'\').toLowerCase())'),'OCR validates MIME type before preview and recognition');
 assert(workspaceHtml.includes('id="ocrPasteZone"')&&workspaceHtml.includes('document.addEventListener(\'paste\''),'Screenshot clipboard paste target and listener are present');
 assert(workspaceHtml.includes('Tesseract.recognize(intalOcrImageBlob,\'eng+ind\''),'Screenshot OCR runs locally in browser using Tesseract');
 assert(workspaceHtml.includes('id="ocrImagePreview"')&&workspaceHtml.includes('id="ocrStatus"'),'OCR image preview and accessible status are present');
