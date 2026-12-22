@@ -137,9 +137,19 @@ const serviceNamespaces=['SpreadsheetApp','DriveApp','LockService','PropertiesSe
 function directEffectPatternFor(body){
   const executable=stripStrings(body);
   const aliases=new Set();
+  const destructured=/\b(?:const|let|var)\s*\{([^}]+)\}\s*=\s*(?:globalThis\s*\.\s*)?(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\b/g;
+  for(const match of executable.matchAll(destructured)){
+    for(const entry of match[1].split(',')){
+      const parts=entry.trim().split(/\s*:\s*/);
+      const alias=parts.length>1?parts[1]:parts[0];
+      if(/^[A-Za-z_$][\w$]*$/.test(alias))aliases.add(alias);
+    }
+  }
   const aliasDeclaration=/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:globalThis\s*\.\s*)?(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\b/g;
   for(const match of executable.matchAll(aliasDeclaration))aliases.add(match[1]);
-  const aliasSource=aliases.size?'|\\b(?:'+[...aliases].join('|')+')\\s*\\.\\s*[A-Za-z_$][\\w$]*\\s*\\(':'';
+  const methodAlias=/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\s*\.\s*[A-Za-z_$][\w$]*/g;
+  for(const match of executable.matchAll(methodAlias))aliases.add(match[1]);
+  const aliasSource=aliases.size?'|\\b(?:'+[...aliases].join('|')+')\\s*\\(|\\b(?:'+[...aliases].join('|')+')\\s*\\.\\s*[A-Za-z_$][\\w$]*\\s*\\(':'';
   return new RegExp(directEffectPattern.source+aliasSource,'g');
 }
 for (const [name, policy] of Object.entries(manifest)) {
@@ -189,6 +199,14 @@ const aliasedServiceEffectFixture="const sheets = SpreadsheetApp; sheets.openByI
 const aliasedServiceGuardIndex=aliasedServiceEffectFixture.indexOf('requirePermission_');
 assert.equal(hasDirectEffectBefore(aliasedServiceEffectFixture,aliasedServiceGuardIndex),true,
   'Delegated authorization rejects aliased Apps Script service access before the guard');
+const destructuredServiceEffectFixture="const {openById: openSheet} = SpreadsheetApp; openSheet('sheet-id'); requirePermission_('admin.config');";
+const destructuredServiceGuardIndex=destructuredServiceEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(destructuredServiceEffectFixture,destructuredServiceGuardIndex),true,
+  'Delegated authorization rejects destructured Apps Script service access before the guard');
+const methodAliasEffectFixture="const openSheet = SpreadsheetApp.openById; openSheet('sheet-id'); requirePermission_('admin.config');";
+const methodAliasGuardIndex=methodAliasEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(methodAliasEffectFixture,methodAliasGuardIndex),true,
+  'Delegated authorization rejects aliased Apps Script service methods before the guard');
 function reachesDataEffect(name,stack=new Set()){
   if(effectMemo.has(name))return effectMemo.get(name);
   if(stack.has(name)||!funcs.has(name))return false;
