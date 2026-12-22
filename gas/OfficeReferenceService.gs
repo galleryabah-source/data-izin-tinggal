@@ -121,7 +121,7 @@ function getOfficeReferenceStatus_(){
     if(!address||lat===null||lng===null||!sourceUrl||status!=='VERIFIED')invalidOffices.push(name);
   });
   const uniqueInvalidOffices=[...new Set(invalidOffices)].sort((a,b)=>a.localeCompare(b,'id'));
-  return readCachePut_(cacheKey,{ok:true,expectedOffices:expected,referenceRows:Math.max(0,rv.length-1),missingOffices,invalidOffices:uniqueInvalidOffices,ready:missingOffices.length===0&&uniqueInvalidOffices.length===0},60);
+  return readCachePut_(cacheKey,{ok:true,expectedOffices:expected,referenceRows:Math.max(0,rv.length-1),missingOffices,invalidOffices:uniqueInvalidOffices,ready:missingOffices.length===0&&uniqueInvalidOffices.length===0},READ_CACHE_TTL_SEC);
 }
 
 
