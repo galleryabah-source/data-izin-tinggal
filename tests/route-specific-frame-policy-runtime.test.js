@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 
 const source=fs.readFileSync(path.join(__dirname,'..','gas','Code.gs'),'utf8');
-const match=source.match(/function doGet\\(e\\)\\{[\\s\\S]*?\\n(?=function setupApp_\\()/);
+const match=source.match(/function doGet\(e\)\{[\s\S]*?\n(?=function setupApp_\()/);
 assert(match,'doGet entrypoint source exists');
 const entrypoint=match[0];
 
@@ -27,7 +27,7 @@ function harness(options={}){
     ScriptApp:{getService:()=>({getUrl:()=>'https://example.invalid/exec'})},
     APP:{NAME:'INTAL',VERSION:'test',TZ:'Asia/Jakarta'}
   };
-  const doGet=new Function(...Object.keys(context),entrypoint+'\\nreturn doGet;')(...Object.values(context));
+  const doGet=new Function(...Object.keys(context),entrypoint+'\nreturn doGet;')(...Object.values(context));
   return {doGet,calls};
 }
 function route(view,options={}){
