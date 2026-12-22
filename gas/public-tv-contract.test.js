@@ -148,3 +148,69 @@ const invalidQuotaApi=quotaApiWithReferences({[quotaApi.MPASPOR_QUOTA_SNAPSHOT.o
 assert.throws(()=>invalidQuotaApi.getPublicTvMpasporQuota(),/OFFICE_REFERENCE_MISSING_FOR_QUOTA/,
   'Public M-Paspor quota fails closed when an office coordinate is missing');
 console.log('Public M-Paspor quota projection contract passed: aggregate-only office and marker fields, coordinate validity, and fail-closed readiness.');
+
+
+/* Historical Passport public adapters must keep exact aggregate-only shapes. */
+const yoyFixture={
+  contract:'PASSPORT_YOY_V1',
+  period:{monthCount:1,comparePeriodsAvailable:['2026-01']},
+  totals:{base2025:80,compare2026:100,delta:20,growthPct:25,comparableOfficeDelta:15,newOfficeContribution2026:5,privateIdentity:'must-not-escape'},
+  monthly:[{periode2025:'2025-01',periode2026:'2026-01',base2025:80,compare2026:100,delta:20,growthPct:25,rawRows:['private']}],
+  offices:{
+    rows:[{kantor_imigrasi:'KANIM TEST',base2025:80,compare2026:100,delta:20,growthPct:25,status:'COMPARABLE',email:'private@example.com'}],
+    comparableCount:1,new2026:[]
+  }
+};
+const yoyApi=new Function('getPassportYearOverYearAnalytics_',source+
+  '\\nreturn getPublicTvPassportYoYContext;')(()=>yoyFixture);
+const publicYoy=yoyApi();
+assert.deepEqual(Object.keys(publicYoy).sort(),[
+  'contract','readOnly','baseYear','compareYear','monthCount','latestPeriod',
+  'base2025','compare2026','delta','growthPct','comparableOfficeDelta',
+  'newOfficeContribution2026','monthly','offices','comparableCount','new2026Count'
+].sort(),'Public Passport YoY top-level schema is an explicit allowlist');
+assert.deepEqual(Object.keys(publicYoy.monthly[0]).sort(),
+  ['periode2025','periode2026','base2025','compare2026','delta','growthPct'].sort(),
+  'Public Passport YoY monthly rows expose aggregate fields only');
+assert.deepEqual(Object.keys(publicYoy.offices[0]).sort(),
+  ['kantor_imigrasi','base2025','compare2026','delta','growthPct','status'].sort(),
+  'Public Passport YoY office rows expose aggregate fields only');
+
+const serviceYoYApi=new Function('getServiceDashboard_',source+
+  '\\nreturn getPublicTvPassportServiceYoYContext;')(()=>({
+    services:[{key:'biasa_24',total:12,email:'private@example.com'}],
+    grandTotal:12,rawRows:[['private']]
+  }));
+const publicServiceYoY=serviceYoYApi();
+assert.deepEqual(Object.keys(publicServiceYoY).sort(),[
+  'contract','readOnly','baseYear','compareYear','comparisonStatus',
+  'comparisonReason','base2025','compare2026','delta','growthPct','services'
+].sort(),'Public service YoY top-level schema is an explicit allowlist');
+assert.equal(publicServiceYoY.comparisonStatus,'NOT_COMPARABLE',
+  'Different historical and current service taxonomies must remain explicitly incomparable');
+assert.equal(publicServiceYoY.base2025,null);
+assert.equal(publicServiceYoY.delta,null);
+assert.deepEqual(Object.keys(publicServiceYoY.services[0]).sort(),
+  ['key','label','base2025','compare2026','delta','growthPct'].sort(),
+  'Public service YoY category rows expose aggregate fields only');
+
+const officeYoYApi=new Function('getPassportYearOverYearAnalytics_','getServiceDashboard_',source+
+  '\\nreturn getPublicTvPassportOfficeYoYContext;')(
+    ()=>yoyFixture,
+    (dataset,keys,filters,metric)=>({
+      monthly:[{periode:dataset.endsWith('_2025')?'2025-01':'2026-01',total:dataset.endsWith('_2025')?80:100,email:'private@example.com'}],
+      rawRows:[['private']]
+    })
+  );
+const publicOfficeYoY=officeYoYApi({kantor_imigrasi:'KANIM TEST',periodEnd:'2026-01'});
+assert.deepEqual(Object.keys(publicOfficeYoY).sort(),[
+  'contract','readOnly','kantor_imigrasi','baseYear','compareYear','status',
+  'monthCount','latestPeriod','base2025','compare2026','delta','growthPct','monthly'
+].sort(),'Public office YoY top-level schema is an explicit allowlist');
+assert.deepEqual(Object.keys(publicOfficeYoY.monthly[0]).sort(),
+  ['periode2025','periode2026','base2025','compare2026','delta','growthPct'].sort(),
+  'Public office YoY monthly rows expose aggregate fields only');
+assert.equal(publicOfficeYoY.kantor_imigrasi,'KANIM TEST');
+assert.throws(()=>officeYoYApi({kantor_imigrasi:''}),/PASSPORT_YOY_OFFICE_REQUIRED/,
+  'Public office YoY requires an explicit office selector');
+console.log('Public Passport YoY contract passed: historical, service taxonomy, and office-level aggregate projections.');
