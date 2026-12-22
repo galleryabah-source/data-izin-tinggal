@@ -46,7 +46,7 @@ assert.match(entry,/else requireBackOfficeAccess_\(\)/,
 assert.match(entry,/setXFrameOptionsMode\(HtmlService\.XFrameOptionsMode\.ALLOWALL\)/,
   'Global ALLOWALL framing policy is a tracked review item, not an implicit behavior');
 
-const calledNames=[...new Set([...tv,...mobile].join('\n').match(/getPublicTv[A-Za-z0-9_]+/g)||[])];
+const calledNames=[...new Set([tv,mobile].join('\n').match(/getPublicTv[A-Za-z0-9_]+/g)||[])];
 for(const name of calledNames){
   assert.equal(manifest[name]?.access,'public_read_only',
     'TV pages may invoke only explicitly public RPCs: '+name);
