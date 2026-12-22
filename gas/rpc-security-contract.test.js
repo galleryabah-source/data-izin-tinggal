@@ -137,18 +137,28 @@ const serviceNamespaces=['SpreadsheetApp','DriveApp','LockService','PropertiesSe
 function directEffectPatternFor(body){
   const executable=stripStrings(body);
   const aliases=new Set();
-  const destructured=/\b(?:const|let|var)\s*\{([^}]+)\}\s*=\s*(?:globalThis\s*\.\s*)?(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\b/g;
-  for(const match of executable.matchAll(destructured)){
-    for(const entry of match[1].split(',')){
-      const parts=entry.trim().split(/\s*:\s*/);
-      const alias=parts.length>1?parts[1]:parts[0];
-      if(/^[A-Za-z_$][\w$]*$/.test(alias))aliases.add(alias);
+  const namespacePattern=serviceNamespaces.join('|');
+  let changed=true;
+  while(changed){
+    changed=false;
+    const known=[...serviceNamespaces,...aliases].join('|');
+    const aliasDeclaration=new RegExp('\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:globalThis\\s*\\.\\s*)?(?:'+known+')\\b','g');
+    for(const match of executable.matchAll(aliasDeclaration)){
+      if(!aliases.has(match[1])){aliases.add(match[1]);changed=true;}
+    }
+    const destructured=new RegExp('\\b(?:const|let|var)\\s*\\{([^}]+)\\}\\s*=\\s*(?:globalThis\\s*\\.\\s*)?(?:'+known+')\\b','g');
+    for(const match of executable.matchAll(destructured)){
+      for(const entry of match[1].split(',')){
+        const parts=entry.trim().split(/\\s*:\\s*/);
+        const alias=parts.length>1?parts[1]:parts[0];
+        if(/^[A-Za-z_$][\\w$]*$/.test(alias)&&!aliases.has(alias)){aliases.add(alias);changed=true;}
+      }
+    }
+    const methodAlias=new RegExp('\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:'+known+')\\s*\\.\\s*[A-Za-z_$][\\w$]*','g');
+    for(const match of executable.matchAll(methodAlias)){
+      if(!aliases.has(match[1])){aliases.add(match[1]);changed=true;}
     }
   }
-  const aliasDeclaration=/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:globalThis\s*\.\s*)?(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\b/g;
-  for(const match of executable.matchAll(aliasDeclaration))aliases.add(match[1]);
-  const methodAlias=/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\s*\.\s*[A-Za-z_$][\w$]*/g;
-  for(const match of executable.matchAll(methodAlias))aliases.add(match[1]);
   const aliasSource=aliases.size?'|\\b(?:'+[...aliases].join('|')+')\\s*\\(|\\b(?:'+[...aliases].join('|')+')\\s*\\.\\s*[A-Za-z_$][\\w$]*\\s*\\(':'';
   return new RegExp(directEffectPattern.source+aliasSource,'g');
 }
@@ -207,6 +217,14 @@ const methodAliasEffectFixture="const openSheet = SpreadsheetApp.openById; openS
 const methodAliasGuardIndex=methodAliasEffectFixture.indexOf('requirePermission_');
 assert.equal(hasDirectEffectBefore(methodAliasEffectFixture,methodAliasGuardIndex),true,
   'Delegated authorization rejects aliased Apps Script service methods before the guard');
+const chainedAliasEffectFixture="const sheets = SpreadsheetApp; const openSheet = sheets.openById; const openAgain = openSheet; openAgain('sheet-id'); requirePermission_('admin.config');";
+const chainedAliasGuardIndex=chainedAliasEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(chainedAliasEffectFixture,chainedAliasGuardIndex),true,
+  'Delegated authorization rejects chained Apps Script service aliases before the guard');
+const chainedDestructureEffectFixture="const services = SpreadsheetApp; const {openById: openSheet} = services; openSheet('sheet-id'); requirePermission_('admin.config');";
+const chainedDestructureGuardIndex=chainedDestructureEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(chainedDestructureEffectFixture,chainedDestructureGuardIndex),true,
+  'Delegated authorization rejects destructured aliases from service aliases before the guard');
 function reachesDataEffect(name,stack=new Set()){
   if(effectMemo.has(name))return effectMemo.get(name);
   if(stack.has(name)||!funcs.has(name))return false;
