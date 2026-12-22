@@ -15,8 +15,8 @@ assert.ok(yoy.includes('readCacheGet_(cacheKey)'));
 assert.ok(yoy.includes('readCachePut_(cacheKey,result,READ_CACHE_TTL_SEC)'));
 assert.ok(yoy.indexOf('readCacheGet_(cacheKey)')<yoy.indexOf('getPassportYoyDataset_(PASSPORT_YOY_V1.baseDataset)'),
   'YoY cache is checked before canonical dataset reads');
-assert.ok(publicTv.includes("const requestedEnd=String(f.periodEnd||'').trim();"));
-assert.ok(!publicTv.includes("const requestedEnd=String(f.periodEnd||'').trim().slice(0,7);"));
+assert.ok(publicTv.includes("normalizePassportYoyPeriodEnd_(f.periodEnd,'2026')"));
+assert.ok(!publicTv.includes("String(f.periodEnd||'').trim().slice(0,7)"));
 const sandbox={};
 vm.runInNewContext(yoy+'\nthis.__normalizePeriodEnd=normalizePassportYoyPeriodEnd_;',sandbox);
 assert.equal(sandbox.__normalizePeriodEnd('2026-01','2026'),'2026-01');
