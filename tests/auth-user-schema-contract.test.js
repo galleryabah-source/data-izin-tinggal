@@ -45,4 +45,39 @@ function harness(rows){
   assert.equal(harness([headers,inactive])().authenticated,false,
     'Inactive users are not authenticated');
 }
-console.log('Auth user schema contract passed: exact required headers, duplicate identity rejection, and active-user mapping.');
+
+const permissionHelperStart=auth.indexOf('function getPermissionHeaderIndex_(headers){');
+const permissionReaderStart=auth.indexOf('function getRolePermissions_(role){');
+const permissionReaderEnd=auth.indexOf('\nfunction ',permissionReaderStart+10);
+assert(permissionHelperStart>=0&&permissionReaderStart>permissionHelperStart&&permissionReaderEnd>permissionReaderStart,
+  'Permission schema helper and reader exist');
+const permissionSource=auth.slice(permissionHelperStart,permissionReaderEnd);
+function permissionHarness(rows){
+  return new Function('ensureDailyPermissionMigration_','getDb_','SHEETS',permissionSource+
+    '\nreturn getRolePermissions_;')(
+      ()=>{},
+      ()=>({getSheetByName:name=>({getDataRange:()=>({getValues:()=>rows})})}),
+      {PERMISSIONS:'PERMISSIONS'}
+    );
+}
+{
+  const permissions=permissionHarness([
+    ['role','permission'],
+    ['OPERATOR','dashboard.read'],
+    ['OPERATOR','map.read'],
+    ['OPERATOR','dashboard.read']
+  ])('OPERATOR');
+  assert.deepEqual(permissions,['dashboard.read','map.read'],
+    'Permission mapping uses canonical columns and removes duplicates');
+}
+for(const invalidHeaders of [
+  ['role','role'],
+  ['permission','role'],
+  ['role','permission','extra'],
+  ['role']
+]){
+  assert.throws(()=>permissionHarness([invalidHeaders])('OPERATOR'),/PERMISSIONS_SCHEMA_INVALID/,
+    'Ambiguous or noncanonical PERMISSIONS schema fails closed');
+}
+
+console.log('Auth user schema contract passed: USERS and PERMISSIONS schema integrity, duplicate identity rejection, and active-user mapping.');
