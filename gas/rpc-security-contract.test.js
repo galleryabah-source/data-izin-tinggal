@@ -160,9 +160,9 @@ function hasDirectEffectBefore(body,position){
   const pattern=new RegExp(directEffectPattern.source,'g');
   return [...executable.matchAll(pattern)].some(match=>match.index<position);
 }
-const effectBeforeGuardFixture="SpreadsheetApp.getActiveSpreadsheet(); requirePermission_('admin.config');";
+const effectBeforeGuardFixture="sheet.getDataRange(); requirePermission_('admin.config');";
 const effectBeforeGuardIndex=effectBeforeGuardFixture.indexOf('requirePermission_');
-const guardBeforeEffectFixture="requirePermission_('admin.config'); SpreadsheetApp.getActiveSpreadsheet();";
+const guardBeforeEffectFixture="requirePermission_('admin.config'); sheet.getDataRange();";
 const guardBeforeEffectIndex=guardBeforeEffectFixture.indexOf('requirePermission_');
 assert.equal(hasDirectEffectBefore(effectBeforeGuardFixture,effectBeforeGuardIndex),true,
   'Delegated authorization rejects direct storage effects before the guard');
