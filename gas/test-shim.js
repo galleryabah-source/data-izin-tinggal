@@ -58,6 +58,11 @@ assert(workspaceHtml.includes('blob.size>INTAL_OCR_MAX_IMAGE_BYTES'),'OCR valida
 assert(workspaceHtml.includes('!INTAL_OCR_ALLOWED_IMAGE_TYPES.includes(String(blob.type||\'\').toLowerCase())'),'OCR validates MIME type before preview and recognition');
 assert(workspaceHtml.includes('id="ocrPasteZone"')&&workspaceHtml.includes('document.addEventListener(\'paste\''),'Screenshot clipboard paste target and listener are present');
 assert(workspaceHtml.includes("Tesseract.createWorker('eng+ind',1"),'OCR creates an explicit worker for controlled lifecycle');
+assert(workspaceHtml.includes("workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js'"),'OCR worker asset is pinned to exact Tesseract.js version');
+assert(workspaceHtml.includes("corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1'"),'OCR WASM core assets are pinned to exact compatible version');
+assert(workspaceHtml.includes("typeof Tesseract.createWorker!=='function'"),'OCR validates the worker API actually invoked');
+assert(workspaceHtml.includes('including engine loading'),'OCR timeout covers worker initialization as well as recognition');
+assert(workspaceHtml.includes('if(timedOut){await created.terminate();'),'Late worker initialization is terminated after timeout');
 assert(workspaceHtml.includes('90000'),'OCR recognition has a 90-second timeout');
 assert(workspaceHtml.includes('worker.terminate()'),'OCR worker is terminated after success or failure');
 assert(workspaceHtml.includes('clearTimeout(timeoutId)'),'OCR timeout timer is cleared after recognition settles');
