@@ -6,9 +6,8 @@ const assert=require('node:assert/strict');
 
 const source=fs.readFileSync(path.join(__dirname,'..','gas','MpasporQuotaService.gs'),'utf8');
 const start=source.indexOf('function getPublicTvMpasporQuota(){');
-const end=source.indexOf('\n}\n',start);
-assert.ok(start>=0&&end>start,'public M-Paspor quota adapter exists');
-const functionSource=source.slice(start,end+3);
+assert.ok(start>=0,'public M-Paspor quota adapter exists');
+const functionSource=source.slice(start);
 const cache=new Map();
 let dbReads=0,projectionBuilds=0;
 const sheet={
