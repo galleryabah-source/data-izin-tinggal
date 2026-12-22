@@ -65,5 +65,11 @@ assert.deepEqual(rejects({permissions:[['role','permission']]},'FORBIDDEN').open
 assert.deepEqual(rejects({storageError:true},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({readError:'USERS'},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({readError:'PERMISSIONS'},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({
+  users:[['user_id','email','display_name','role','status','email'],['u-1','test@agency.go.id','Synthetic Admin','ADMIN','ACTIVE','test@agency.go.id']]
+},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({
+  permissions:[['role','permission','permission'],['ADMIN','workspace.uat.probe','workspace.uat.probe']]
+},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
 assert.throws(()=>createProbe({email:'not-an-email'}).probe(),/UNAUTHENTICATED/);
 console.log('Workspace identity UAT probe contract passed: UAT-only storage, domain and identity fail-closed behavior, exact mapping, dedicated permission, and read-only response.');
