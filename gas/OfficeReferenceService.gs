@@ -35,26 +35,42 @@ function getOfficeReferenceStatus_(){
   if(!source)throw new Error('DATASET_SHEET_NOT_FOUND: '+APP.SHEET_PREFIX+'RESIDENCE_PERMIT_SERVICE_MONTHLY');
   const values=source.getDataRange().getValues();
   if(values.length<2)return {ok:true,expectedOffices:[],referenceRows:0,missingOffices:[],invalidOffices:[],ready:false};
-  const h=values[0],hi=Object.fromEntries(h.map((x,n)=>[x,n]));
-  const expected=[...new Set(values.slice(1).filter(r=>r.some(v=>String(v)!=='')).map(r=>String(r[hi.kantor_imigrasi]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+  const h=(values[0]||[]).map(value=>String(value||'').trim());
+  const sourceOfficeHeaders=h.reduce((found,value,index)=>value==='kantor_imigrasi'?found.concat(index):found,[]);
+  if(sourceOfficeHeaders.length!==1)throw new Error('RESIDENCE_DATASET_SCHEMA_MISMATCH');
+  const officeNameIndex=sourceOfficeHeaders[0];
+  const expected=[...new Set(values.slice(1).filter(r=>r.some(v=>String(v)!=='')).map(r=>String(r[officeNameIndex]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
   const ref=ss.getSheetByName('OFFICE_REFERENCE');
   if(!ref)return {ok:true,expectedOffices:expected,referenceRows:0,missingOffices:expected,invalidOffices:[],ready:false};
-  const rv=ref.getDataRange().getValues(),rh=rv[0]||[],expectedHeader=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','verified_at','status'];
-  if(expectedHeader.join('|')!==rh.slice(0,expectedHeader.length).join('|'))throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
-  const ri=Object.fromEntries(rh.map((x,n)=>[x,n]));
-  const byOffice={};
-  rv.slice(1).filter(r=>r.some(v=>String(v)!=='')).forEach(r=>{
-    const name=String(r[ri.kantor_imigrasi]||'').trim();
-    if(name)byOffice[name]=r;
+  const rv=ref.getDataRange().getValues(),rh=(rv[0]||[]).map(value=>String(value||'').trim()),expectedHeader=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','verified_at','status'];
+  const ri={};
+  expectedHeader.forEach(key=>{
+    const matches=rh.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
+    if(matches.length!==1)throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
+    ri[key]=matches[0];
   });
-  const invalidOffices=[],missingOffices=[];
+  const byOffice={},officeKeys={},duplicateOffices=new Set();
+  rv.slice(1).filter(r=>r.some(v=>String(v)!=='')).forEach(r=>{
+    const name=String(r[ri.kantor_imigrasi]||'').trim(),key=String(r[ri.office_key]||'').trim();
+    if(!name)return;
+    if(!key){duplicateOffices.add(name);return;}
+    if(Object.prototype.hasOwnProperty.call(byOffice,name))duplicateOffices.add(name);
+    else byOffice[name]=r;
+    if(Object.prototype.hasOwnProperty.call(officeKeys,key)){
+      duplicateOffices.add(name);
+      if(officeKeys[key])duplicateOffices.add(officeKeys[key]);
+    }else officeKeys[key]=name;
+  });
+  const invalidOffices=[...duplicateOffices].sort((a,b)=>a.localeCompare(b,'id')),missingOffices=[];
   expected.forEach(name=>{
+    if(duplicateOffices.has(name)){return;}
     const r=byOffice[name];
     if(!r){missingOffices.push(name);return;}
     const lat=parseOfficeCoordinate_(r[ri.latitude],-90,90),lng=parseOfficeCoordinate_(r[ri.longitude],-180,180),address=String(r[ri.address]||'').trim(),sourceUrl=String(r[ri.source_url]||'').trim(),status=String(r[ri.status]||'').trim().toUpperCase();
     if(!address||lat===null||lng===null||!sourceUrl||status!=='VERIFIED')invalidOffices.push(name);
   });
-  return readCachePut_(cacheKey,{ok:true,expectedOffices:expected,referenceRows:Math.max(0,rv.length-1),missingOffices,invalidOffices,ready:missingOffices.length===0&&invalidOffices.length===0},60);
+  const uniqueInvalidOffices=[...new Set(invalidOffices)].sort((a,b)=>a.localeCompare(b,'id'));
+  return readCachePut_(cacheKey,{ok:true,expectedOffices:expected,referenceRows:Math.max(0,rv.length-1),missingOffices,invalidOffices:uniqueInvalidOffices,ready:missingOffices.length===0&&uniqueInvalidOffices.length===0},60);
 }
 
 
@@ -153,15 +169,24 @@ function verifyOfficeReferenceCoordinatesV1(){
     ];
     const ss=getDb_(),sh=ss.getSheetByName('OFFICE_REFERENCE');
     if(!sh)throw new Error('OFFICE_REFERENCE_NOT_FOUND');
-    const values=sh.getDataRange().getValues(),h=values[0]||[],i=Object.fromEntries(h.map((x,n)=>[x,n]));
+    const values=sh.getDataRange().getValues(),h=(values[0]||[]).map(value=>String(value||'').trim()),i={};
     const required=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','verified_at','status'];
-    if(required.some(key=>i[key]===undefined))throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
-    const rowsByKey={};
-    values.slice(1).forEach((r,n)=>{
-      const key=String(r[i.office_key]||'').trim();
-      if(key)rowsByKey[key]={row:r,rowNumber:n+2};
+    required.forEach(key=>{
+      const matches=h.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
+      if(matches.length!==1)throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
+      i[key]=matches[0];
     });
-    const errors=[],now=nowIso_();
+    const rowsByKey={},rowsByOffice={},duplicateErrors=[];
+    values.slice(1).forEach((r,n)=>{
+      if(!r.some(value=>String(value)!==''))return;
+      const key=String(r[i.office_key]||'').trim(),name=String(r[i.kantor_imigrasi]||'').trim();
+      if(!key||!name){duplicateErrors.push('ROW_'+(n+2)+':IDENTITY_MISSING');return;}
+      if(Object.prototype.hasOwnProperty.call(rowsByKey,key))duplicateErrors.push(key+':DUPLICATE_KEY');
+      else rowsByKey[key]={row:r,rowNumber:n+2};
+      if(Object.prototype.hasOwnProperty.call(rowsByOffice,name))duplicateErrors.push(name+':DUPLICATE_OFFICE');
+      else rowsByOffice[name]=key;
+    });
+    const errors=duplicateErrors,now=nowIso_();
     verifiedCoordinates.forEach(([key,lat,lng])=>{
       const entry=rowsByKey[key];
       if(!entry){errors.push(key+':MISSING');return;}
