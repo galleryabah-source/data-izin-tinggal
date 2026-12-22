@@ -101,6 +101,19 @@ for (const name of [
   assert.ok(permission >= 0 && gate > permission, name + ': permission check precedes Gate 9.1 check');
   assert.ok(lock < 0 || gate < lock, name + ': Gate 9.1 check precedes lock acquisition');
 }
+const provisionBody = functionBody('provisionDailyInputStorageV1');
+const provisionPermission = provisionBody.indexOf("requirePermission_('admin.config')");
+const provisionLock = provisionBody.indexOf('LockService.getScriptLock()');
+const provisionPermissionAfterLock = provisionBody.lastIndexOf("requirePermission_('admin.config')");
+assert.ok(provisionPermission >= 0 && provisionPermission < provisionLock,
+  'Staging provisioning requires admin.config before lock acquisition');
+assert.ok(provisionPermissionAfterLock > provisionLock,
+  'Staging provisioning revalidates admin.config after acquiring the lock');
+assert.ok(provisionBody.includes('dailyStagingId_()') && provisionBody.includes('id===canonicalId'),
+  'Staging provisioning validates a dedicated spreadsheet distinct from canonical storage');
+assert.ok(!provisionBody.includes('getDb_()') && !provisionBody.includes('SHEETS.CONFIG'),
+  'Staging provisioning does not write to or provision canonical storage');
+
 const sheetBody = functionBody('ensureDailyInputSheet_');
 assert.ok(sheetBody.indexOf('assertDailyInputEnabled_()') < sheetBody.indexOf('getDailyStagingDb_()'),
   'Shared ledger helper checks Gate 9.1 before opening staging storage');
