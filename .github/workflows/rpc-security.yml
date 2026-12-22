@@ -7,6 +7,8 @@ on:
       - "gas/**/*.js"
       - "docs/RPC-*.md"
       - "package.json"
+      - "tests/*.test.js"
+      - "tests/**/*.test.js"
       - ".github/workflows/rpc-security.yml"
   push:
     branches:
