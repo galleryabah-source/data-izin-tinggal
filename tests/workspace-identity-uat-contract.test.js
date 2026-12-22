@@ -87,7 +87,7 @@ assert.deepEqual(rejects({users:[['user_id','display_name','role','status'],['u-
 assert.deepEqual(rejects({permissions:[['role'],['ADMIN']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({users:[baseUsers[0],['u-1','test@agency.go.id','Synthetic Admin','','ACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
 
-const forbiddenCoreSheetsMutation=/\\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\\s*\\(/;
+const forbiddenCoreSheetsMutation=/\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\s*\(/;
 for (const fixture of [
   ['sheet.setValues([[1]])',forbiddenCoreSheetsMutation],
   ['sheet.clearContent()',forbiddenSheetsMutation],
