@@ -61,11 +61,11 @@ No field has been removed in this PR because that would change the visible TV pr
 
 **Severity: Medium (availability and quota exhaustion risk).**
 
-The public adapters perform server-side reads, including reads of canonical dashboards and `OFFICE_REFERENCE`. The reviewed paths do not implement an application-level per-caller rate limit, request budget, or abuse circuit breaker. Apps Script platform quotas are not an application-specific rate-limiting policy.
+The public adapters perform server-side reads, including reads of canonical dashboards and `OFFICE_REFERENCE`. Dashboard and map cores do use the shared Apps Script script cache with a 10-second TTL (`READ_CACHE_TTL_SEC`); this reduces repeated sheet reads but is not caller throttling. `getPublicTvMpasporQuota()` still reads `OFFICE_REFERENCE` on each call. The TV page refreshes runtime data every 60 seconds and the mobile page refreshes its dashboard every 300 seconds. The reviewed paths do not implement an application-level per-caller rate limit, request budget, or abuse circuit breaker. Apps Script platform quotas are not an application-specific rate-limiting policy.
 
 **Recommendation**
 - Measure normal TV refresh frequency and concurrent display count first.
-- Define a bounded server-side cache for public snapshots and a safe stale-data policy.
+- Review the existing 10-second shared dashboard/map cache against the 60-second TV refresh cadence; consider caching the M-Paspor reference join and service-point snapshot with explicit invalidation and a safe stale-data policy.
 - If request throttling is required, choose a design that can actually identify or partition callers. Do not treat a single global lock/counter as a robust per-client limiter.
 - Consider a controlled gateway only if direct access to the Apps Script deployment can also be restricted; an edge limit is ineffective while the underlying anonymous Apps Script URL remains directly reachable.
 
