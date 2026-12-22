@@ -95,21 +95,23 @@ console.log('Public TV projection contract passed: dashboard, map, narratives, m
 const quotaSource=fs.readFileSync(path.join(__dirname,'MpasporQuotaService.gs'),'utf8');
 const officeReferenceSource=fs.readFileSync(path.join(__dirname,'OfficeReferenceService.gs'),'utf8');
 const parseOfficeCoordinate=new Function(officeReferenceSource+'\nreturn parseOfficeCoordinate_;')();
-function quotaApiWithReferences(overrides={}){
+function quotaApiWithReferences(overrides={},schemaOptions={}){
   const cache=new Map();
   const quotaApi=new Function('getDb_','parseOfficeCoordinate_','readCacheKey_','readCacheGet_','readCachePut_','READ_CACHE_TTL_SEC',quotaSource+
     '\nreturn {getPublicTvMpasporQuota,MPASPOR_QUOTA_SNAPSHOT};')(
     ()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>{
-      const rows=[['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status']];
+      const rows=[(schemaOptions.headers||['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status'])];
       quotaApiSnapshot.offices.forEach((office,index)=>{
         const patch=overrides[office.office]||{};
-        rows.push([
+        const row=[
           'office-'+index,office.office,patch.address||'Test address',
           Object.hasOwn(patch,'latitude')?patch.latitude:-6.9,
           Object.hasOwn(patch,'longitude')?patch.longitude:107.6,
           'https://source.example.invalid/reference',
           patch.status||'VERIFIED'
-        ]);
+        ];
+        rows.push(row);
+        if(schemaOptions.duplicateFirstOffice&&index===0)rows.push(row.slice());
       });
       return rows;
     }})})}),
@@ -152,4 +154,17 @@ for(const marker of publicQuota.markers){
 const invalidQuotaApi=quotaApiWithReferences({[quotaApi.MPASPOR_QUOTA_SNAPSHOT.offices[0].office]:{latitude:null}});
 assert.throws(()=>invalidQuotaApi.getPublicTvMpasporQuota(),/OFFICE_REFERENCE_MISSING_FOR_QUOTA/,
   'Public M-Paspor quota fails closed when an office coordinate is missing');
+const missingQuotaHeaderApi=quotaApiWithReferences({},{
+  headers:['office_key','kantor_imigrasi','address','latitude','longitude','status']
+});
+assert.throws(()=>missingQuotaHeaderApi.getPublicTvMpasporQuota(),/OFFICE_REFERENCE_SCHEMA_MISMATCH/,
+  'Public M-Paspor quota fails closed when a required office reference header is missing');
+const duplicateQuotaHeaderApi=quotaApiWithReferences({},{
+  headers:['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status','status']
+});
+assert.throws(()=>duplicateQuotaHeaderApi.getPublicTvMpasporQuota(),/OFFICE_REFERENCE_SCHEMA_MISMATCH/,
+  'Public M-Paspor quota fails closed when a required office reference header is duplicated');
+const duplicateQuotaOfficeApi=quotaApiWithReferences({}, {duplicateFirstOffice:true});
+assert.throws(()=>duplicateQuotaOfficeApi.getPublicTvMpasporQuota(),/OFFICE_REFERENCE_DUPLICATE_OFFICE/,
+  'Public M-Paspor quota fails closed when a verified office has ambiguous duplicate records');
 console.log('Public M-Paspor quota projection contract passed: aggregate-only office and marker fields, coordinate validity, and fail-closed readiness.');

@@ -111,11 +111,20 @@ function getPublicTvMpasporQuota(){
   const d=buildMpasporQuotaDashboard_();
   const ss=getDb_(),ref=ss.getSheetByName('OFFICE_REFERENCE');
   if(!ref)throw new Error('OFFICE_REFERENCE_NOT_READY');
-  const rv=ref.getDataRange().getValues(),rh=rv[0]||[],ri=Object.fromEntries(rh.map((x,n)=>[x,n]));
+  const rv=ref.getDataRange().getValues();
+  const rh=(rv[0]||[]).map(value=>String(value||'').trim());
+  const requiredHeaders=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status'];
+  const ri={};
+  requiredHeaders.forEach(key=>{
+    const matches=rh.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
+    if(matches.length!==1)throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
+    ri[key]=matches[0];
+  });
   const byOffice={};
   rv.slice(1).filter(r=>r.some(v=>String(v)!=='')).forEach(r=>{
     const name=String(r[ri.kantor_imigrasi]||'').trim();
     if(name&&String(r[ri.status]||'').trim().toUpperCase()==='VERIFIED'){
+      if(Object.prototype.hasOwnProperty.call(byOffice,name))throw new Error('OFFICE_REFERENCE_DUPLICATE_OFFICE: '+name);
       byOffice[name]={
         office_key:String(r[ri.office_key]||''),
         kantor_imigrasi:name,
