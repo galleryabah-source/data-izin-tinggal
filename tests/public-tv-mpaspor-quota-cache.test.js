@@ -17,8 +17,8 @@ const cache=new Map();
 let dbReads=0,projectionBuilds=0;
 const sheet={
   getDataRange(){return {getValues(){return [
-    ['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status'],
-    ['A','KANIM A','Jl. A',-6.2,106.8,'https://example.test/a','VERIFIED']
+    ['office_key','kantor_imigrasi','address','latitude','longitude','source_url','verified_at','status'],
+    ['A','KANIM A','Jl. A',-6.2,106.8,'https://example.test/a','2026-12-22','VERIFIED']
   ];}};}
 };
 const sandbox={
