@@ -269,7 +269,8 @@ assert(officeRef.includes("status==='VERIFIED'"), 'geocoding preview skips verif
 assert(officeRef.includes('function seedOfficeReferenceDraft()'), 'office reference draft seeding endpoint exists');
 assert(officeRef.includes("requirePermission_('admin.config')"), 'office reference draft seeding is admin protected');
 assert(officeRef.includes("status:'PENDING'"), 'office reference draft seed never marks rows VERIFIED');
-assert(officeRef.includes('if(rows.length)sh.getRange'), 'office reference draft seed writes only missing offices');
+assert(officeRef.includes('if(rows.length){')&&officeRef.includes('setValues(rows)'), 'office reference draft seed writes only missing offices');
+assert(officeRef.includes('bumpReadCacheGeneration_()'), 'office reference mutations invalidate generation-keyed read caches');
 
 assert(dashboard.includes("readCacheKey_('dashboard'"), 'Dashboard read path uses bounded cache');
 assert(dashboard.includes("readCacheKey_('map'"), 'GIS read path uses bounded cache');
