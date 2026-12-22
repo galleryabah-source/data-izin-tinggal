@@ -155,6 +155,19 @@ for (const [name, policy] of Object.entries(manifest)) {
  * before authorization, even when a guard exists later in the reachable call graph. */
 const effectMemo=new Map();
 const directEffectCheck=new RegExp(directEffectPattern.source);
+function hasDirectEffectBefore(body,position){
+  const executable=stripStrings(body);
+  const pattern=new RegExp(directEffectPattern.source,'g');
+  return [...executable.matchAll(pattern)].some(match=>match.index<position);
+}
+const effectBeforeGuardFixture="SpreadsheetApp.getActiveSpreadsheet(); requirePermission_('admin.config');";
+const effectBeforeGuardIndex=effectBeforeGuardFixture.indexOf('requirePermission_');
+const guardBeforeEffectFixture="requirePermission_('admin.config'); SpreadsheetApp.getActiveSpreadsheet();";
+const guardBeforeEffectIndex=guardBeforeEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(effectBeforeGuardFixture,effectBeforeGuardIndex),true,
+  'Delegated authorization rejects direct storage effects before the guard');
+assert.equal(hasDirectEffectBefore(guardBeforeEffectFixture,guardBeforeEffectIndex),false,
+  'Delegated authorization permits direct storage effects after the guard');
 function reachesDataEffect(name,stack=new Set()){
   if(effectMemo.has(name))return effectMemo.get(name);
   if(stack.has(name)||!funcs.has(name))return false;
@@ -174,6 +187,7 @@ function isAuthGuardDelegator(name,permission,stack=new Set()){
     ?/\brequireBackOfficeAccess_\s*\(/.exec(source)
     :[...source.matchAll(/\brequirePermission_\s*\(\s*(['"])([^'"]+)\1\s*\)/g)].find(match=>match[2]===permission);
   if(!guard)return false;
+  if(hasDirectEffectBefore(source,guard.index))return false;
   const next=new Set(stack);next.add(name);
   for(const match of body.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
     if(match.index>=guard.index)break;
