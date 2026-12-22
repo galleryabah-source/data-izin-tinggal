@@ -856,19 +856,31 @@ async function runClipboardOcr(){
   if(!intalOcrImageBlob){setOcrStatus('Tempel screenshot terlebih dahulu.',true);return;}if(!INTAL_OCR_ALLOWED_IMAGE_TYPES.includes(String(intalOcrImageBlob.type||'').toLowerCase())||intalOcrImageBlob.size>INTAL_OCR_MAX_IMAGE_BYTES){setOcrStatus('Gambar tidak memenuhi batas format PNG/JPEG dan ukuran maksimum 10 MB.',true);return;}
   const btn=document.getElementById('ocrRunBtn');btn.disabled=true;setOcrStatus('Memuat mesin OCR lokal…');
   try{
-    if(!window.Tesseract||typeof Tesseract.recognize!=='function')throw new Error('Library OCR tidak tersedia. Periksa koneksi internet lalu muat ulang halaman.');
-    setOcrStatus('Membaca teks pada screenshot…');
-    const worker=await Tesseract.createWorker('eng+ind',1,{logger:m=>{if(m.status==='recognizing text')setOcrStatus('OCR berjalan: '+Math.round((m.progress||0)*100)+'%');}});
-    let timeoutId;
-    let result;
+    if(!window.Tesseract||typeof Tesseract.createWorker!=='function')throw new Error('Library OCR tidak tersedia. Periksa koneksi internet lalu muat ulang halaman.');
+    setOcrStatus('Memuat worker dan membaca screenshot…');
+    let worker=null,timedOut=false,timeoutId;
+    const timeoutPromise=new Promise((_,reject)=>{timeoutId=setTimeout(()=>{timedOut=true;reject(new Error('OCR melewati batas waktu 90 detik, termasuk pemuatan engine. Coba gambar yang lebih kecil atau resolusi lebih rendah.'));},90000);});
     try{
-      result=await Promise.race([
-        worker.recognize(intalOcrImageBlob),
-        new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('OCR melewati batas waktu 90 detik. Coba gambar yang lebih kecil atau resolusi lebih rendah.')),90000);})
-      ]);
+      const workerPromise=Tesseract.createWorker('eng+ind',1,{
+        workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+        corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+        logger:m=>{if(m.status==='recognizing text')setOcrStatus('OCR berjalan: '+Math.round((m.progress||0)*100)+'%');}
+      }).then(async created=>{
+        if(timedOut){await created.terminate();throw new Error('OCR initialization timed out.');}
+        return created;
+      });
+      worker=await Promise.race([workerPromise,timeoutPromise]);
+      const result=await Promise.race([worker.recognize(intalOcrImageBlob),timeoutPromise]);
+      const text=formatOcrTableText(result&&result.data||{});
+      if(!text)throw new Error('Tidak ada teks yang berhasil dibaca. Coba screenshot dengan resolusi lebih tinggi.');
+      const textarea=document.getElementById('paste');textarea.value=text;textarea.dispatchEvent(new Event('input',{bubbles:true}));
+      importSourceMode='PASTE';const mode=document.getElementById('importSourceMode');if(mode)mode.value='PASTE';setImportSourceMode();
+      importReady=false;document.getElementById('commitBtn').disabled=true;
+      setOcrStatus('OCR selesai. Teks sudah dimasukkan ke kolom data. Periksa dan rapikan pemisah kolom sebelum Preview & Validasi.');
+      textarea.focus();
     }finally{
       if(timeoutId)clearTimeout(timeoutId);
-      await worker.terminate();
+      if(worker)await worker.terminate();
     }
     const text=formatOcrTableText(result&&result.data||{});
     if(!text)throw new Error('Tidak ada teks yang berhasil dibaca. Coba screenshot dengan resolusi lebih tinggi.');
