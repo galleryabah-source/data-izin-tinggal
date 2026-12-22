@@ -88,6 +88,39 @@ for(const point of points.points){
   assert.equal(Object.hasOwn(point,'email'),false);
   assert.equal(Object.hasOwn(point,'userId'),false);
 }
+
+const pointIds=new Set();
+for(const point of points.points){
+  assert.equal(typeof point.pointId,'string');
+  assert(point.pointId.trim().length>0,'Every service point has a stable identifier');
+  assert.equal(pointIds.has(point.pointId),false,'Service point identifiers are unique: '+point.pointId);
+  pointIds.add(point.pointId);
+  for(const key of ['parentOffice','pointType','pointTypeLabel','name','location','status','statusLabel','coordinateStatus','coordinateStatusLabel']){
+    assert.equal(typeof point[key],'string','Service point '+point.pointId+' has string '+key);
+    assert(point[key].trim().length>0,'Service point '+point.pointId+' has non-empty '+key);
+  }
+  const hasLatitude=typeof point.latitude==='number'&&Number.isFinite(point.latitude);
+  const hasLongitude=typeof point.longitude==='number'&&Number.isFinite(point.longitude);
+  assert.equal(hasLatitude,hasLongitude,'Latitude and longitude are either both valid or both absent: '+point.pointId);
+  if(hasLatitude){
+    assert(point.latitude>=-90&&point.latitude<=90,'Latitude is in range: '+point.pointId);
+    assert(point.longitude>=-180&&point.longitude<=180,'Longitude is in range: '+point.pointId);
+  }else{
+    assert.equal(point.latitude,null,'Missing latitude is explicitly null: '+point.pointId);
+    assert.equal(point.longitude,null,'Missing longitude is explicitly null: '+point.pointId);
+    assert.equal(point.coordinateStatus,'PENDING_COORDINATE','Missing coordinates are marked pending: '+point.pointId);
+  }
+  for(const key of ['dailyCapacity','boothCount']){
+    assert(point[key]===null||(Number.isInteger(point[key])&&point[key]>=0),
+      'Service point '+point.pointId+' has non-negative integer or null '+key);
+  }
+  assert.equal(typeof point.mapsUrl,'string','mapsUrl is a string');
+  assert.equal(typeof point.hours,'string','hours is a string');
+}
+const servicePointMatch=source.match(/function getPublicTvServicePoints\(\)\{[\s\S]*?\n\}/);
+assert(servicePointMatch,'Public service-point adapter source exists');
+assert(!/\b(?:getDb_|SpreadsheetApp|DriveApp|UrlFetchApp|PropertiesService|LockService|CacheService)\s*\(/.test(servicePointMatch[0]),
+  'Public service-point projection remains a static read-only adapter without storage or external service access');
 console.log('Public TV projection contract passed: dashboard, map, narratives, manual running text, and GIS service points.');
 
 
