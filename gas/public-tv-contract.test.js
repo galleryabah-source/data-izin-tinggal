@@ -179,7 +179,7 @@ for(const marker of publicQuota.markers){
   assert.equal(Object.hasOwn(marker,'rawRow'),false);
 }
 const invalidQuotaApi=quotaApiWithReferences({[quotaApi.MPASPOR_QUOTA_SNAPSHOT.offices[0].office]:{latitude:null}});
-assert.throws(()=>invalidQuotaApi.getPublicTvMpasporQuota(),/OFFICE_REFERENCE_MISSING_FOR_QUOTA/,
+assert.throws(()=>invalidQuotaApi.getPublicTvMpasporQuota(),/OFFICE_REFERENCE_VERIFIED_ROW_INVALID/,
   'Public M-Paspor quota fails closed when an office coordinate is missing');
 const missingQuotaHeaderApi=quotaApiWithReferences({},{
   headers:['office_key','kantor_imigrasi','address','latitude','longitude','status']
