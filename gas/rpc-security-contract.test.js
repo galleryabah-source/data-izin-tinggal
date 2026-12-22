@@ -166,15 +166,19 @@ function reachesDataEffect(name,stack=new Set()){
   }
   effectMemo.set(name,false);return false;
 }
-function isAuthGuardDelegator(name,stack=new Set()){
+function isAuthGuardDelegator(name,permission,stack=new Set()){
   if(stack.has(name)||!funcs.has(name))return false;
-  const body=stripStrings(funcs.get(name).body);
-  const guard=/\brequire(?:BackOfficeAccess|Permission)_\s*\(/.exec(body);
+  const source=funcs.get(name).body;
+  const body=stripStrings(source);
+  const guard=permission==='backoffice.access'
+    ?/\brequireBackOfficeAccess_\s*\(/.exec(source)
+    :[...source.matchAll(/\brequirePermission_\s*\(\s*(['"])([^'"]+)\1\s*\)/g)].find(match=>match[2]===permission);
   if(!guard)return false;
   const next=new Set(stack);next.add(name);
   for(const match of body.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
     if(match.index>=guard.index)break;
-    if(funcs.has(match[1])&&reachesDataEffect(match[1])&&!isAuthGuardDelegator(match[1],next))return false;
+    if(match[1]==='requirePermission_'||match[1]==='requireBackOfficeAccess_')continue;
+    if(funcs.has(match[1])&&reachesDataEffect(match[1])&&!isAuthGuardDelegator(match[1],permission,next))return false;
   }
   return true;
 }
@@ -189,7 +193,8 @@ for(const [name,policy] of Object.entries(manifest)){
     const called=match[1];
     if(!funcs.has(called))continue;
     if(inlineGuard&&match.index>=inlineGuard.index)break;
-    if(!inlineGuard&&isAuthGuardDelegator(called))break;
+    if(!inlineGuard&&isAuthGuardDelegator(called,policy.permission))break;
+    if(called==='requirePermission_'||called==='requireBackOfficeAccess_')continue;
     if(reachesDataEffect(called)){
       assert.fail('Protected RPC reaches storage/service helper before authorization guard: '+name+' -> '+called);
     }
