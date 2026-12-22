@@ -4,7 +4,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 
 const source=fs.readFileSync(path.join(__dirname,'..','gas','PublicTvService.gs'),'utf8');
-const api=new Function(source+'\\nreturn getPublicTvServicePoints;')();
+const api=new Function(source+'\nreturn getPublicTvServicePoints;')();
 const result=api();
 
 assert.equal(result.contract,'SERVICE_POINT_REFERENCE_V1');
