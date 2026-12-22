@@ -137,8 +137,7 @@ const serviceNamespaces=['SpreadsheetApp','DriveApp','LockService','PropertiesSe
 function directEffectPatternFor(body){
   const executable=stripStrings(body);
   const aliases=new Set();
-  const namespacePattern=serviceNamespaces.join('|');
-  let changed=true;
+    let changed=true;
   while(changed){
     changed=false;
     const known=[...serviceNamespaces,...aliases].join('|');
