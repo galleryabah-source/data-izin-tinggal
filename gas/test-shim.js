@@ -30,6 +30,9 @@ assert(dailyInputCode.includes("function provisionDailyInputStorageV1()")&&daily
 const routeCode=read('Code.gs');
 assert(routeCode.includes("view!=='tv'&&view!=='tv-mobile'"),'INTAL TV Mobile remains in the same public read-only view access path');
 assert(routeCode.includes("view==='tv-mobile'?'tv-mobile'"),'doGet routes tv-mobile to its separate template');
+assert(routeCode.includes("if(view==='tv'||view==='tv-mobile')output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)"),'Only public TV routes explicitly allow framing');
+assert(routeCode.includes('else output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)'),'All non-TV routes use the default anti-framing policy');
+assert(!/return\s+template\.evaluate\(\)\.setTitle\(title\)\.setXFrameOptionsMode\(HtmlService\.XFrameOptionsMode\.ALLOWALL\)/.test(routeCode),'No global ALLOWALL response policy remains');
 assert(mobileHtml.includes('data-nav="menu"')&&mobileHtml.includes('data-nav="services"'),'Mobile has persistent bottom navigation');
 assert(mobileHtml.includes('body[data-screen="home"] .status')&&mobileHtml.includes("document.body.dataset.screen='home';"),'Mobile initializes and scopes app chrome by active screen');
 assert(mobileHtml.includes('max-width:560px')&&mobileHtml.includes('min-height:70px')&&mobileHtml.includes('safe-area-inset-top'),'Mobile uses app-like viewport, touch targets, and safe-area layout');
