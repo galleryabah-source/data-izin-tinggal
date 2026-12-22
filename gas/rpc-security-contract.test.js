@@ -132,7 +132,7 @@ for(const [name,policy] of Object.entries(manifest)){
   }
 }
 /* Guard dominance at the RPC boundary: auth must precede direct storage/service effects. */
-const directEffectPattern = /\b(?:getDb_|SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|appendAudit_|commitImport|ensureRunningTextSheet_|ensureDailyPermissionMigration_)\s*\(|\.(?:getDataRange|getRange|getSheetByName|getLastRow|getLastColumn|appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/g;
+const directEffectPattern = /\b(?:getDb_|appendAudit_|commitImport|ensureRunningTextSheet_|ensureDailyPermissionMigration_)\s*\(|\b(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\s*\.\s*[A-Za-z_$][\w$]*\s*\(|\.(?:getDataRange|getRange|getSheetByName|getLastRow|getLastColumn|appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/g;
 for (const [name, policy] of Object.entries(manifest)) {
   if (policy.access !== 'protected') continue;
   const root = funcs.get(name).body;
@@ -168,6 +168,14 @@ assert.equal(hasDirectEffectBefore(effectBeforeGuardFixture,effectBeforeGuardInd
   'Delegated authorization rejects direct storage effects before the guard');
 assert.equal(hasDirectEffectBefore(guardBeforeEffectFixture,guardBeforeEffectIndex),false,
   'Delegated authorization permits direct storage effects after the guard');
+const namespaceEffectFixture="SpreadsheetApp.openById('sheet-id'); requirePermission_('admin.config');";
+const namespaceGuardIndex=namespaceEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(namespaceEffectFixture,namespaceGuardIndex),true,
+  'Delegated authorization rejects direct Apps Script service access before the guard');
+const externalEffectFixture="UrlFetchApp.fetch('https://example.invalid'); requirePermission_('admin.config');";
+const externalGuardIndex=externalEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(externalEffectFixture,externalGuardIndex),true,
+  'Delegated authorization rejects external service calls before the guard');
 function reachesDataEffect(name,stack=new Set()){
   if(effectMemo.has(name))return effectMemo.get(name);
   if(stack.has(name)||!funcs.has(name))return false;
