@@ -180,10 +180,11 @@ function isAuthGuardDelegator(name,stack=new Set()){
 }
 for(const [name,policy] of Object.entries(manifest)){
   if(policy.access!=='protected')continue;
-  const root=stripStrings(funcs.get(name).body);
+  const guardSource=funcs.get(name).body;
+  const root=stripStrings(guardSource);
   const inlineGuard=policy.permission==='backoffice.access'
-    ?/\brequireBackOfficeAccess_\s*\(/.exec(root)
-    :[...root.matchAll(/\brequirePermission_\s*\(\s*(['"])([^'"]+)\1\s*\)/g)].find(match=>match[2]===policy.permission);
+    ?/\brequireBackOfficeAccess_\s*\(/.exec(guardSource)
+    :[...guardSource.matchAll(/\brequirePermission_\s*\(\s*(['"])([^'"]+)\1\s*\)/g)].find(match=>match[2]===policy.permission);
   for(const match of root.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
     const called=match[1];
     if(!funcs.has(called))continue;
