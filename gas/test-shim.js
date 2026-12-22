@@ -66,6 +66,12 @@ assert(workspaceHtml.includes('if(timedOut){await created.terminate();'),'Late w
 assert(workspaceHtml.includes('90000'),'OCR recognition has a 90-second timeout');
 assert(workspaceHtml.includes('worker.terminate()'),'OCR worker is terminated after success or failure');
 assert(workspaceHtml.includes('clearTimeout(timeoutId)'),'OCR timeout timer is cleared after recognition settles');
+const ocrFunctionStart=workspaceHtml.indexOf('async function runClipboardOcr(){');
+const ocrFunctionEnd=workspaceHtml.indexOf('async function preview(){',ocrFunctionStart);
+assert(ocrFunctionStart>=0&&ocrFunctionEnd>ocrFunctionStart,'OCR function has a bounded, extractable source region');
+const ocrFunctionSource=workspaceHtml.slice(ocrFunctionStart,ocrFunctionEnd).replace(/\\s*$/, '');
+try{new Function(ocrFunctionSource);}catch(e){throw new Error('TEST FAILED: Smart OCR function syntax: '+e.message);}
+assert(!ocrFunctionSource.includes('result&&result.data||{});\\n    if(!text)'), 'OCR result is handled only inside worker lifecycle scope');
 assert(workspaceHtml.includes('id="ocrImagePreview"')&&workspaceHtml.includes('id="ocrStatus"'),'OCR image preview and accessible status are present');
 assert(workspaceHtml.includes('function formatOcrTableText(data)'),'OCR output uses layout-aware table text reconstruction');
 assert(workspaceHtml.includes('gap>threshold')&&workspaceHtml.includes('row+='),'OCR columns are separated using word bounding-box gaps');
