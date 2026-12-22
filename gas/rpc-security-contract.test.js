@@ -137,7 +137,7 @@ const serviceNamespaces=['SpreadsheetApp','DriveApp','LockService','PropertiesSe
 function directEffectPatternFor(body){
   const executable=stripStrings(body);
   const aliases=new Set();
-    let changed=true;
+  let changed=true;
   while(changed){
     changed=false;
     const known=[...serviceNamespaces,...aliases].join('|');
@@ -148,9 +148,9 @@ function directEffectPatternFor(body){
     const destructured=new RegExp('\\b(?:const|let|var)\\s*\\{([^}]+)\\}\\s*=\\s*(?:globalThis\\s*\\.\\s*)?(?:'+known+')\\b','g');
     for(const match of executable.matchAll(destructured)){
       for(const entry of match[1].split(',')){
-        const parts=entry.trim().split(/\\s*:\\s*/);
+        const parts=entry.trim().split(/\s*:\s*/);
         const alias=parts.length>1?parts[1]:parts[0];
-        if(/^[A-Za-z_$][\\w$]*$/.test(alias)&&!aliases.has(alias)){aliases.add(alias);changed=true;}
+        if(/^[A-Za-z_$][\w$]*$/.test(alias)&&!aliases.has(alias)){aliases.add(alias);changed=true;}
       }
     }
     const methodAlias=new RegExp('\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:'+known+')\\s*\\.\\s*[A-Za-z_$][\\w$]*','g');
