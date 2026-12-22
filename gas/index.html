@@ -882,13 +882,6 @@ async function runClipboardOcr(){
       if(timeoutId)clearTimeout(timeoutId);
       if(worker)await worker.terminate();
     }
-    const text=formatOcrTableText(result&&result.data||{});
-    if(!text)throw new Error('Tidak ada teks yang berhasil dibaca. Coba screenshot dengan resolusi lebih tinggi.');
-    const textarea=document.getElementById('paste');textarea.value=text;textarea.dispatchEvent(new Event('input',{bubbles:true}));
-    importSourceMode='PASTE';const mode=document.getElementById('importSourceMode');if(mode)mode.value='PASTE';setImportSourceMode();
-    importReady=false;document.getElementById('commitBtn').disabled=true;
-    setOcrStatus('OCR selesai. Teks sudah dimasukkan ke kolom data. Periksa dan rapikan pemisah kolom sebelum Preview & Validasi.');
-    textarea.focus();
   }catch(error){setOcrStatus(String(error&&error.message||error),true);}
   finally{btn.disabled=!intalOcrImageBlob;}
 }
