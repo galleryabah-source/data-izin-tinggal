@@ -5,7 +5,7 @@ const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','gas','WorkspaceIdentityUat.gs'),'utf8');
 const executableSource=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
 
-// Static isolation guard: the UAT probe must remain a read-only leaf and must
+// Static isolation guard: the UAT probe must remain a read-only leaf and must (CI coverage)
 // never acquire a call path into canonical storage, production services, or writes.
 assert.match(executableSource,/function getWorkspaceIdentityUatProbeV1\s*\(\s*\)/);
 assert.match(executableSource,/SpreadsheetApp\.openById\(spreadsheetId\)/);
