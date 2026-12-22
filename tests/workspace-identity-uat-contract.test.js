@@ -13,9 +13,9 @@ const executableSource=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.
  assert.doesNotMatch(executableSource,/\b(?:DriveApp|LockService|CacheService)\s*\./);
  assert.doesNotMatch(executableSource,/\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\s*\(/);
  const forbiddenSheetsMutation=/\.(?:setFormula|setFormulas|setNote|setNotes|setBackground|setBackgrounds|setNumberFormat|setNumberFormats|clear|clearContent|clearContents|copyTo|moveTo|sort|protect|unprotect|hideSheet|showSheet|setName|setTabColor|setFrozenRows|setFrozenColumns|setColumnWidth|setRowHeight|appendCells|deleteCells|insertCells)\s*\(/;
- assert.doesNotMatch(source,forbiddenSheetsMutation,'Workspace UAT probe cannot call additional Sheets mutation APIs');
+ assert.doesNotMatch(executableSource,forbiddenSheetsMutation,'Workspace UAT probe cannot call additional Sheets mutation APIs');
  const forbiddenExternalService=/\b(?:UrlFetchApp|ScriptApp|MailApp|GmailApp|DriveApp|LockService|CacheService|AdminDirectory|GroupsApp|CalendarApp|FormApp|DocumentApp|SlidesApp|Jdbc)\s*\./;
- assert.doesNotMatch(source,forbiddenExternalService,'Workspace UAT probe cannot access external or stateful Apps Script services');
+ assert.doesNotMatch(executableSource,forbiddenExternalService,'Workspace UAT probe cannot access external or stateful Apps Script services');
  assert.match('sheet.setFormula("=NOW()")',forbiddenSheetsMutation,'Negative fixture detects a prohibited Sheets mutation');
  assert.match('UrlFetchApp.fetch("https://example.invalid")',forbiddenExternalService,'Negative fixture detects a prohibited external Apps Script service');
 
