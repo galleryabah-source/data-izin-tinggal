@@ -14,6 +14,56 @@ function ensureOfficeReferenceSheet(){
   return {ok:true,sheetName:sh.getName(),columns:header,rowCount:Math.max(0,sh.getLastRow()-1)};
 }
 
+/**
+ * Shared read-only identity index for verified office map projections.
+ * Deliberately uncached: reference identity changes must not be hidden by a
+ * second cache layer. Callers may cache their final projection under its
+ * existing bounded TTL.
+ */
+function getVerifiedOfficeReferenceIndex_(){
+  const ss=getDb_(),sh=ss.getSheetByName('OFFICE_REFERENCE');
+  if(!sh)throw new Error('OFFICE_REFERENCE_NOT_READY');
+  const values=sh.getDataRange().getValues();
+  const headers=(values[0]||[]).map(value=>String(value||'').trim());
+  const required=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','verified_at','status'];
+  const index={};
+  required.forEach(key=>{
+    const matches=headers.reduce((found,value,position)=>value===key?found.concat(position):found,[]);
+    if(matches.length!==1)throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
+    index[key]=matches[0];
+  });
+  const seenNames={},seenKeys={},byOffice={};
+  values.slice(1).forEach((row,offset)=>{
+    if(!row.some(value=>String(value)!==''))return;
+    const rowNumber=offset+2;
+    const name=String(row[index.kantor_imigrasi]||'').trim();
+    const key=String(row[index.office_key]||'').trim();
+    if(!name||!key)throw new Error('OFFICE_REFERENCE_IDENTITY_MISSING: row '+rowNumber);
+    if(Object.prototype.hasOwnProperty.call(seenNames,name))throw new Error('OFFICE_REFERENCE_DUPLICATE_OFFICE: '+name);
+    if(Object.prototype.hasOwnProperty.call(seenKeys,key))throw new Error('OFFICE_REFERENCE_DUPLICATE_KEY: '+key);
+    seenNames[name]=true;
+    seenKeys[key]=true;
+    const status=String(row[index.status]||'').trim().toUpperCase();
+    if(status!=='VERIFIED')return;
+    const latitude=parseOfficeCoordinate_(row[index.latitude],-90,90);
+    const longitude=parseOfficeCoordinate_(row[index.longitude],-180,180);
+    const address=String(row[index.address]||'').trim();
+    const sourceUrl=String(row[index.source_url]||'').trim();
+    if(!address||!sourceUrl||latitude===null||longitude===null){
+      throw new Error('OFFICE_REFERENCE_VERIFIED_ROW_INVALID: '+name);
+    }
+    byOffice[name]={
+      office_key:key,
+      kantor_imigrasi:name,
+      address,
+      latitude,
+      longitude,
+      source_url:sourceUrl
+    };
+  });
+  return {byOffice,officeCount:Object.keys(seenNames).length,verifiedCount:Object.keys(byOffice).length};
+}
+
 function getOfficeReferenceStatus(){
   requirePermission_('map.read');
   return getOfficeReferenceStatus_();

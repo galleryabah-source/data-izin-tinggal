@@ -109,32 +109,7 @@ function getPublicTvMpasporQuota(){
   const cacheKey=readCacheKey_('public-tv-mpaspor-quota',{contract:'PUBLIC_TV_MPASPOR_QUOTA_V1'});
   const cached=readCacheGet_(cacheKey);if(cached)return cached;
   const d=buildMpasporQuotaDashboard_();
-  const ss=getDb_(),ref=ss.getSheetByName('OFFICE_REFERENCE');
-  if(!ref)throw new Error('OFFICE_REFERENCE_NOT_READY');
-  const rv=ref.getDataRange().getValues();
-  const rh=(rv[0]||[]).map(value=>String(value||'').trim());
-  const requiredHeaders=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status'];
-  const ri={};
-  requiredHeaders.forEach(key=>{
-    const matches=rh.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
-    if(matches.length!==1)throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
-    ri[key]=matches[0];
-  });
-  const byOffice={};
-  rv.slice(1).filter(r=>r.some(v=>String(v)!=='')).forEach(r=>{
-    const name=String(r[ri.kantor_imigrasi]||'').trim();
-    if(name&&String(r[ri.status]||'').trim().toUpperCase()==='VERIFIED'){
-      if(Object.prototype.hasOwnProperty.call(byOffice,name))throw new Error('OFFICE_REFERENCE_DUPLICATE_OFFICE: '+name);
-      byOffice[name]={
-        office_key:String(r[ri.office_key]||''),
-        kantor_imigrasi:name,
-        address:String(r[ri.address]||''),
-        latitude:parseOfficeCoordinate_(r[ri.latitude],-90,90),
-        longitude:parseOfficeCoordinate_(r[ri.longitude],-180,180),
-        source_url:String(r[ri.source_url]||'')
-      };
-    }
-  });
+  const byOffice=getVerifiedOfficeReferenceIndex_().byOffice;
   const markers=d.offices.map((o,index)=>{
     const ref=byOffice[o.kantor_imigrasi];
     if(!ref||ref.latitude===null||ref.longitude===null){

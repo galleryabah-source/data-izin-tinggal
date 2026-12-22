@@ -104,4 +104,61 @@ expected.forEach(([key,name])=>verificationRows.push([key,name,'Address',-6.2,10
     'Coordinate verification rejects duplicate required headers');
   assert.equal(h.calls.writes,0);
 }
+
+/* Shared verified-office index contract used by Dashboard GIS and M-Paspor. */
+const officeIndexSource=source.slice(source.indexOf('function getVerifiedOfficeReferenceIndex_('),
+  source.indexOf('\nfunction getOfficeReferenceStatus()',source.indexOf('function getVerifiedOfficeReferenceIndex_(')));
+assert(officeIndexSource.includes('function getVerifiedOfficeReferenceIndex_()'),'Shared office index source exists');
+function sharedIndexHarness(rows){
+  const fn=new Function('getDb_','parseOfficeCoordinate_',officeIndexSource+
+    '\nreturn getVerifiedOfficeReferenceIndex_;')(
+      ()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>rows})})}),
+      (value,min,max)=>{
+        if(value===null||value===undefined||(typeof value!=='number'&&typeof value!=='string'))return null;
+        if(typeof value==='string'&&value.trim()==='')return null;
+        const number=Number(value);
+        return Number.isFinite(number)&&number>=min&&number<=max?number:null;
+      }
+    );
+  return fn();
+}
+{
+  const result=sharedIndexHarness([referenceHeaders,validRow]);
+  assert.equal(result.verifiedCount,1);
+  assert.equal(result.byOffice['OFFICE A'].office_key,'OFFICE_A');
+  assert.equal(result.byOffice['OFFICE A'].latitude,-6.2);
+}
+{
+  assert.throws(()=>sharedIndexHarness([referenceHeaders,validRow,validRow.slice()]),/OFFICE_REFERENCE_DUPLICATE_OFFICE/,
+    'Shared index rejects duplicate office names');
+}
+{
+  const second=['OFFICE_A','OFFICE B','Address',-6.3,107.2,'https://example.invalid','2026-01-01','VERIFIED'];
+  assert.throws(()=>sharedIndexHarness([referenceHeaders,validRow,second]),/OFFICE_REFERENCE_DUPLICATE_KEY/,
+    'Shared index rejects duplicate office keys');
+}
+{
+  const pending=validRow.slice();pending[7]='PENDING';
+  const missingKey=pending.slice();missingKey[0]='';
+  assert.throws(()=>sharedIndexHarness([referenceHeaders,missingKey]),/OFFICE_REFERENCE_IDENTITY_MISSING/,
+    'Shared index rejects rows with incomplete identity');
+}
+{
+  const invalid=validRow.slice();invalid[3]='91';
+  assert.throws(()=>sharedIndexHarness([referenceHeaders,invalid]),/OFFICE_REFERENCE_VERIFIED_ROW_INVALID/,
+    'Shared index rejects invalid coordinates on VERIFIED rows');
+}
+const dashboardSource=fs.readFileSync(path.join(__dirname,'DashboardService.gs'),'utf8');
+const quotaSource=fs.readFileSync(path.join(__dirname,'MpasporQuotaService.gs'),'utf8');
+const mapFunction=dashboardSource.slice(dashboardSource.indexOf('function getServiceMap_('),dashboardSource.indexOf('\nfunction csvEscape_'));
+const quotaFunction=quotaSource.slice(quotaSource.indexOf('function getPublicTvMpasporQuota('),quotaSource.indexOf('\nfunction ',quotaSource.indexOf('function getPublicTvMpasporQuota(')+10));
+assert(mapFunction.includes('getVerifiedOfficeReferenceIndex_()'),
+  'Dashboard GIS uses the shared office identity index');
+assert(quotaFunction.includes('getVerifiedOfficeReferenceIndex_()'),
+  'M-Paspor public quota uses the shared office identity index');
+assert(!/Object\.fromEntries\(rh\.map/.test(mapFunction),
+  'Dashboard GIS no longer uses last-row-wins reference indexing');
+assert(!/Object\.fromEntries\(rh\.map/.test(quotaFunction),
+  'M-Paspor no longer builds an independent reference index');
+
 console.log('Office reference integrity contract passed: unique schemas, office names, office keys, and pre-write verification guards.');

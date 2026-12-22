@@ -162,13 +162,11 @@ function getServiceMap_(datasetKey,filters,totalColumn){
   const periodOf_=r=>{const raw=r[hi.periode];return raw instanceof Date?Utilities.formatDate(raw,APP.TZ,'yyyy-MM'):String(raw||'').trim();};
   const officeOf_=r=>String(r[hi.kantor_imigrasi]||'').trim();
   const rows=values.slice(1).filter(r=>r.some(v=>String(v)!=='')).filter(r=>(!requestedYear||periodOf_(r).slice(0,4)===requestedYear)&&(!requestedPeriod||periodOf_(r)===requestedPeriod)&&(!requestedOffice||officeOf_(r)===requestedOffice));
-  const ref=getDb_().getSheetByName('OFFICE_REFERENCE'),rv=ref.getDataRange().getValues(),rh=rv[0]||[],ri=Object.fromEntries(rh.map((x,n)=>[x,n])),byOffice={};
-  rv.slice(1).filter(r=>r.some(v=>String(v)!=='')).forEach(r=>{const name=String(r[ri.kantor_imigrasi]||'').trim(),status=String(r[ri.status]||'').trim().toUpperCase();if(name&&status==='VERIFIED')byOffice[name]=r;});
+  const byOffice=getVerifiedOfficeReferenceIndex_().byOffice;
   const markers={};
   rows.forEach(r=>{
     const office=officeOf_(r),reference=byOffice[office];if(!reference)throw new Error('OFFICE_REFERENCE_MISSING_FOR_DATASET: '+office);
-    const lat=parseOfficeCoordinate_(reference[ri.latitude],-90,90),lng=parseOfficeCoordinate_(reference[ri.longitude],-180,180);if(lat===null||lng===null)throw new Error('OFFICE_REFERENCE_COORDINATE_INVALID: '+office);
-    if(!markers[office])markers[office]={office_key:String(reference[ri.office_key]||''),kantor_imigrasi:office,address:String(reference[ri.address]||''),latitude:lat,longitude:lng,source_url:String(reference[ri.source_url]||''),total:0,metricValue:0,rows:0};
+    if(!markers[office])markers[office]={office_key:reference.office_key,kantor_imigrasi:office,address:reference.address,latitude:reference.latitude,longitude:reference.longitude,source_url:reference.source_url,total:0,metricValue:0,rows:0};
     markers[office].total+=totalValueOf_(r);
     markers[office].metricValue+=Number(r[metricIndex]||0);
     markers[office].rows++;
