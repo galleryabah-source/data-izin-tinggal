@@ -25,10 +25,12 @@ function getWorkspaceIdentityUatProbeV1(){
   if(!usersSheet||!permissionsSheet)throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
 
   const users=usersSheet.getDataRange().getValues();
-  const userHeaders=users[0]||[];
-  const userIndex=Object.fromEntries(userHeaders.map((value,index)=>[String(value).trim(),index]));
+  const userHeaders=(users[0]||[]).map(value=>String(value||'').trim());
+  const userIndex={};
   ['email','status','role'].forEach(key=>{
-    if(!Object.prototype.hasOwnProperty.call(userIndex,key))throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
+    const matches=userHeaders.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
+    if(matches.length!==1)throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
+    userIndex[key]=matches[0];
   });
   const matches=users.slice(1).filter(row=>
     String(row[userIndex.email]||'').trim().toLowerCase()===identity.email
@@ -40,12 +42,13 @@ function getWorkspaceIdentityUatProbeV1(){
   if(!role)throw new Error('UNAUTHENTICATED');
 
   const permissions=permissionsSheet.getDataRange().getValues();
-  const permissionHeaders=permissions[0]||[];
-  const permissionIndex=Object.fromEntries(permissionHeaders.map((value,index)=>[String(value).trim(),index]));
-  if(!Object.prototype.hasOwnProperty.call(permissionIndex,'role')||
-     !Object.prototype.hasOwnProperty.call(permissionIndex,'permission')){
-    throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
-  }
+  const permissionHeaders=(permissions[0]||[]).map(value=>String(value||'').trim());
+  const permissionIndex={};
+  ['role','permission'].forEach(key=>{
+    const matches=permissionHeaders.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
+    if(matches.length!==1)throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
+    permissionIndex[key]=matches[0];
+  });
   const permitted=permissions.slice(1).some(row=>
     String(row[permissionIndex.role]||'').trim().toUpperCase()===role&&
     String(row[permissionIndex.permission]||'').trim()==='workspace.uat.probe'
