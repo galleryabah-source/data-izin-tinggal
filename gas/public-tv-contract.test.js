@@ -117,9 +117,9 @@ for(const point of points.points){
   assert.equal(typeof point.mapsUrl,'string','mapsUrl is a string');
   assert.equal(typeof point.hours,'string','hours is a string');
 }
-const servicePointMatch=source.match(/function getPublicTvServicePoints\\(\\)\\{[\\s\\S]*?\\n\\}/);
+const servicePointMatch=source.match(/function getPublicTvServicePoints\(\)\{[\s\S]*?\n\}/);
 assert(servicePointMatch,'Public service-point adapter source exists');
-assert(!/\\b(?:getDb_|SpreadsheetApp|DriveApp|UrlFetchApp|PropertiesService|LockService|CacheService)\\s*\\(/.test(servicePointMatch[0]),
+assert(!/\b(?:getDb_|SpreadsheetApp|DriveApp|UrlFetchApp|PropertiesService|LockService|CacheService)\s*\(/.test(servicePointMatch[0]),
   'Public service-point projection remains a static read-only adapter without storage or external service access');
 console.log('Public TV projection contract passed: dashboard, map, narratives, manual running text, and GIS service points.');
 
