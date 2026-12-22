@@ -10,8 +10,8 @@ const invoked=new Map();
 for(const page of pages){
   const source=fs.readFileSync(path.join(root,page),'utf8');
   const names=new Set([
-    ...[...source.matchAll(/\\bgetPublicTv[A-Za-z0-9_]*/g)].map(match=>match[0]),
-    ...[...source.matchAll(/(?:call|callWithTimeout)\\(\\s*['"]([A-Za-z_$][\\w$]*)['"]/g)].map(match=>match[1])
+    ...[...source.matchAll(/\bgetPublicTv[A-Za-z0-9_]*/g)].map(match=>match[0]),
+    ...[...source.matchAll(/(?:call|callWithTimeout)\(\s*['"]([A-Za-z_$][\w$]*)['"]/g)].map(match=>match[1])
   ]);
   assert(names.size>0,'Public TV page declares public RPC references: '+page);
   for(const name of names){
