@@ -97,31 +97,58 @@ const officeReferenceSource=fs.readFileSync(path.join(__dirname,'OfficeReference
 const parseOfficeCoordinate=new Function(officeReferenceSource+'\nreturn parseOfficeCoordinate_;')();
 function quotaApiWithReferences(overrides={},schemaOptions={}){
   const cache=new Map();
-  const quotaApi=new Function('getDb_','parseOfficeCoordinate_','readCacheKey_','readCacheGet_','readCachePut_','READ_CACHE_TTL_SEC',quotaSource+
+  const quotaApiSnapshotData=quotaSnapshot;
+  function referenceRows(){
+    const rows=[(schemaOptions.headers||['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status'])];
+    quotaApiSnapshotData.offices.forEach((office,index)=>{
+      const patch=overrides[office.office]||{};
+      const row=[
+        'office-'+index,office.office,patch.address||'Test address',
+        Object.hasOwn(patch,'latitude')?patch.latitude:-6.9,
+        Object.hasOwn(patch,'longitude')?patch.longitude:107.6,
+        'https://source.example.invalid/reference',
+        patch.status||'VERIFIED'
+      ];
+      rows.push(row);
+      if(schemaOptions.duplicateFirstOffice&&index===0)rows.push(row.slice());
+    });
+    return rows;
+  }
+  function getVerifiedOfficeReferenceIndex_(){
+    const rows=referenceRows(),headers=rows[0].map(value=>String(value||'').trim());
+    const required=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status'];
+    const idx={};
+    required.forEach(key=>{
+      const matches=headers.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
+      if(matches.length!==1)throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
+      idx[key]=matches[0];
+    });
+    const byOffice={},keys={};
+    rows.slice(1).forEach(row=>{
+      const name=String(row[idx.kantor_imigrasi]||'').trim(),key=String(row[idx.office_key]||'').trim();
+      if(!name||!key)throw new Error('OFFICE_REFERENCE_IDENTITY_MISSING');
+      if(Object.hasOwn(byOffice,name))throw new Error('OFFICE_REFERENCE_DUPLICATE_OFFICE: '+name);
+      if(Object.hasOwn(keys,key))throw new Error('OFFICE_REFERENCE_DUPLICATE_KEY: '+key);
+      keys[key]=true;
+      const status=String(row[idx.status]||'').trim().toUpperCase();
+      if(status!=='VERIFIED')return;
+      const latitude=parseOfficeCoordinate(row[idx.latitude],-90,90),longitude=parseOfficeCoordinate(row[idx.longitude],-180,180);
+      const address=String(row[idx.address]||'').trim(),source_url=String(row[idx.source_url]||'').trim();
+      if(latitude===null||longitude===null||!address||!source_url)throw new Error('OFFICE_REFERENCE_VERIFIED_ROW_INVALID: '+name);
+      byOffice[name]={office_key:key,kantor_imigrasi:name,address,latitude,longitude,source_url};
+    });
+    return {byOffice};
+  }
+  const quotaApi=new Function('getDb_','parseOfficeCoordinate_','readCacheKey_','readCacheGet_','readCachePut_','READ_CACHE_TTL_SEC','getVerifiedOfficeReferenceIndex_',quotaSource+
     '\nreturn {getPublicTvMpasporQuota,MPASPOR_QUOTA_SNAPSHOT};')(
-    ()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>{
-      const rows=[(schemaOptions.headers||['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status'])];
-      quotaApiSnapshot.offices.forEach((office,index)=>{
-        const patch=overrides[office.office]||{};
-        const row=[
-          'office-'+index,office.office,patch.address||'Test address',
-          Object.hasOwn(patch,'latitude')?patch.latitude:-6.9,
-          Object.hasOwn(patch,'longitude')?patch.longitude:107.6,
-          'https://source.example.invalid/reference',
-          patch.status||'VERIFIED'
-        ];
-        rows.push(row);
-        if(schemaOptions.duplicateFirstOffice&&index===0)rows.push(row.slice());
-      });
-      return rows;
-    }})})}),
+    ()=>({getSheetByName:()=>({getDataRange:()=>({getValues:referenceRows})})}),
     parseOfficeCoordinate,
     (namespace,key)=>namespace+':'+JSON.stringify(key),
     key=>cache.get(key)||null,
     (key,value)=>{cache.set(key,value);return value;},
-    10
+    10,
+    getVerifiedOfficeReferenceIndex_
   );
-  const quotaApiSnapshot=quotaApi.MPASPOR_QUOTA_SNAPSHOT;
   return quotaApi;
 }
 const quotaApi=quotaApiWithReferences();
