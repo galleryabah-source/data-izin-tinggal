@@ -3,14 +3,15 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','gas','WorkspaceIdentityUat.gs'),'utf8');
+const executableSource=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
 
  // Static isolation guard: the UAT probe must remain a read-only leaf and must
  // never acquire a call path into canonical storage, production services, or writes.
- assert.match(source,/function getWorkspaceIdentityUatProbeV1\s*\(\s*\)/);
- assert.match(source,/SpreadsheetApp\.openById\(spreadsheetId\)/);
- assert.doesNotMatch(source,/\b(?:getDb_|getCurrentUser_|commitImportInternalV1_|appendAudit_|setBackupFolder|createResidencePermitSnapshot|verifyResidencePermitSnapshot)\s*\(/);
- assert.doesNotMatch(source,/\b(?:DriveApp|LockService|CacheService)\s*\./);
- assert.doesNotMatch(source,/\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\s*\(/);
+ assert.match(executableSource,/function getWorkspaceIdentityUatProbeV1\s*\(\s*\)/);
+ assert.match(executableSource,/SpreadsheetApp\.openById\(spreadsheetId\)/);
+ assert.doesNotMatch(executableSource,/\b(?:getDb_|getCurrentUser_|commitImportInternalV1_|appendAudit_|setBackupFolder|createResidencePermitSnapshot|verifyResidencePermitSnapshot)\s*\(/);
+ assert.doesNotMatch(executableSource,/\b(?:DriveApp|LockService|CacheService)\s*\./);
+ assert.doesNotMatch(executableSource,/\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\s*\(/);
  const forbiddenSheetsMutation=/\.(?:setFormula|setFormulas|setNote|setNotes|setBackground|setBackgrounds|setNumberFormat|setNumberFormats|clear|clearContent|clearContents|copyTo|moveTo|sort|protect|unprotect|hideSheet|showSheet|setName|setTabColor|setFrozenRows|setFrozenColumns|setColumnWidth|setRowHeight|appendCells|deleteCells|insertCells)\s*\(/;
  assert.doesNotMatch(source,forbiddenSheetsMutation,'Workspace UAT probe cannot call additional Sheets mutation APIs');
  const forbiddenExternalService=/\b(?:UrlFetchApp|ScriptApp|MailApp|GmailApp|DriveApp|LockService|CacheService|AdminDirectory|GroupsApp|CalendarApp|FormApp|DocumentApp|SlidesApp|Jdbc)\s*\./;
