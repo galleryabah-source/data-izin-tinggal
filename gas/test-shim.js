@@ -57,7 +57,10 @@ assert(workspaceHtml.includes("INTAL_OCR_ALLOWED_IMAGE_TYPES=['image/png','image
 assert(workspaceHtml.includes('blob.size>INTAL_OCR_MAX_IMAGE_BYTES'),'OCR validates image size before preview and recognition');
 assert(workspaceHtml.includes('!INTAL_OCR_ALLOWED_IMAGE_TYPES.includes(String(blob.type||\'\').toLowerCase())'),'OCR validates MIME type before preview and recognition');
 assert(workspaceHtml.includes('id="ocrPasteZone"')&&workspaceHtml.includes('document.addEventListener(\'paste\''),'Screenshot clipboard paste target and listener are present');
-assert(workspaceHtml.includes('Tesseract.recognize(intalOcrImageBlob,\'eng+ind\''),'Screenshot OCR runs locally in browser using Tesseract');
+assert(workspaceHtml.includes("Tesseract.createWorker('eng+ind',1"),'OCR creates an explicit worker for controlled lifecycle');
+assert(workspaceHtml.includes('90000'),'OCR recognition has a 90-second timeout');
+assert(workspaceHtml.includes('worker.terminate()'),'OCR worker is terminated after success or failure');
+assert(workspaceHtml.includes('clearTimeout(timeoutId)'),'OCR timeout timer is cleared after recognition settles');
 assert(workspaceHtml.includes('id="ocrImagePreview"')&&workspaceHtml.includes('id="ocrStatus"'),'OCR image preview and accessible status are present');
 assert(workspaceHtml.includes('function formatOcrTableText(data)'),'OCR output uses layout-aware table text reconstruction');
 assert(workspaceHtml.includes('gap>threshold')&&workspaceHtml.includes('row+='),'OCR columns are separated using word bounding-box gaps');
