@@ -26,10 +26,7 @@ function getWorkspaceIdentityUatProbeV1(){
 
   const users=usersSheet.getDataRange().getValues();
   const userHeaders=users[0]||[];
-  const userIndex=Object.fromEntries(userHeaders.map((value,index)=>[String(value).trim(),index]));
-  ['email','status','role'].forEach(key=>{
-    if(!Object.prototype.hasOwnProperty.call(userIndex,key))throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
-  });
+  const userIndex=getUniqueWorkspaceUatHeaderIndexV1_(userHeaders,['email','status','role']);
   const matches=users.slice(1).filter(row=>
     String(row[userIndex.email]||'').trim().toLowerCase()===identity.email
   );
@@ -41,11 +38,7 @@ function getWorkspaceIdentityUatProbeV1(){
 
   const permissions=permissionsSheet.getDataRange().getValues();
   const permissionHeaders=permissions[0]||[];
-  const permissionIndex=Object.fromEntries(permissionHeaders.map((value,index)=>[String(value).trim(),index]));
-  if(!Object.prototype.hasOwnProperty.call(permissionIndex,'role')||
-     !Object.prototype.hasOwnProperty.call(permissionIndex,'permission')){
-    throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
-  }
+  const permissionIndex=getUniqueWorkspaceUatHeaderIndexV1_(permissionHeaders,['role','permission']);
   const permitted=permissions.slice(1).some(row=>
     String(row[permissionIndex.role]||'').trim().toUpperCase()===role&&
     String(row[permissionIndex.permission]||'').trim()==='workspace.uat.probe'
@@ -66,6 +59,15 @@ function getWorkspaceIdentityUatProbeV1(){
     correlationId:Utilities.getUuid(),
     checkedAt:Utilities.formatDate(new Date(),'Asia/Jakarta',"yyyy-MM-dd'T'HH:mm:ssXXX")
   };
+}
+function getUniqueWorkspaceUatHeaderIndexV1_(headers,required){
+  const index={};
+  required.forEach(key=>{
+    const matches=headers.reduce((found,value,position)=>String(value||'').trim()===key?found.concat(position):found,[]);
+    if(matches.length!==1)throw new Error('UAT_FIXTURE_SCHEMA_INVALID');
+    index[key]=matches[0];
+  });
+  return index;
 }
 function resolveWorkspaceIdentityUatPrincipalV1_(){
   const email=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
