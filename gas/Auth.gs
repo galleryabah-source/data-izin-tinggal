@@ -49,8 +49,13 @@ function getCurrentUser_(){
   const email=getCurrentIdentity_();
   if(!email)throw new Error('UNAUTHENTICATED');
   const v=getDb_().getSheetByName(SHEETS.USERS).getDataRange().getValues();
+  const h=v[0]||[],i={};
+  ['user_id','email','display_name','role','status'].forEach(key=>{
+    const matches=h.reduce((found,value,index)=>String(value||'').trim()===key?found.concat(index):found,[]);
+    if(matches.length!==1)throw new Error('USERS_SCHEMA_INVALID');
+    i[key]=matches[0];
+  });
   if(v.length<2)return {authenticated:false,email,role:null,permissions:[]};
-  const h=v[0],i=Object.fromEntries(h.map((x,n)=>[x,n]));
   const matching=v.slice(1).filter(x=>String(x[i.email]||'').trim().toLowerCase()===email);
   if(matching.length>1)throw new Error('UNAUTHENTICATED');
   const r=matching.find(x=>String(x[i.status]).toUpperCase()==='ACTIVE');
