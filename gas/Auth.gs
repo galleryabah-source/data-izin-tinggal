@@ -27,7 +27,8 @@ function ensureDailyPermissionMigration_(){
   try{
     if(props.getProperty(flag)==='true')return;
     const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS);
-    const values=sh.getDataRange().getValues(),existing=new Set(values.slice(1).map(r=>String(r[0]||'').trim().toUpperCase()+'|'+String(r[1]||'').trim()));
+    const values=sh.getDataRange().getValues(),header=getPermissionHeaderIndex_(values[0]||[]);
+    const existing=new Set(values.slice(1).map(r=>String(r[header.role]||'').trim().toUpperCase()+'|'+String(r[header.permission]||'').trim()));
     const missing=[];
     Object.keys(DEFAULT_ROLES).forEach(role=>DEFAULT_ROLES[role].filter(p=>p.indexOf('daily.')===0).forEach(permission=>{
       const key=role+'|'+permission;if(!existing.has(key))missing.push([role,permission]);
@@ -36,13 +37,24 @@ function ensureDailyPermissionMigration_(){
     props.setProperty(flag,'true');
   }finally{lock.releaseLock();}
 }
+function getPermissionHeaderIndex_(headers){
+  if(!Array.isArray(headers)||headers.length!==2)throw new Error('PERMISSIONS_SCHEMA_INVALID');
+  const index={};
+  ['role','permission'].forEach(key=>{
+    const matches=headers.reduce((found,value,position)=>String(value||'').trim()===key?found.concat(position):found,[]);
+    if(matches.length!==1)throw new Error('PERMISSIONS_SCHEMA_INVALID');
+    index[key]=matches[0];
+  });
+  return index;
+}
 function getRolePermissions_(role){
   const normalized=String(role||'').trim().toUpperCase();
   // Migrate legacy installations once. After the migration flag is set, PERMISSIONS
   // is authoritative, so subsequent revocations are not silently undone.
   ensureDailyPermissionMigration_();
   const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS),v=sh.getDataRange().getValues();
-  const assigned=v.slice(1).filter(r=>String(r[0]).trim().toUpperCase()===normalized).map(r=>String(r[1]).trim());
+  const header=getPermissionHeaderIndex_(v[0]||[]);
+  const assigned=v.slice(1).filter(r=>String(r[header.role]||'').trim().toUpperCase()===normalized).map(r=>String(r[header.permission]||'').trim()).filter(Boolean);
   return Array.from(new Set(assigned));
 }
 function getCurrentUser_(){
