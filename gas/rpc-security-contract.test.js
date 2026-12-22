@@ -151,4 +151,47 @@ for (const [name, policy] of Object.entries(manifest)) {
       'RPC without an inline guard delegates before performing direct storage/service effects: ' + name);
   }
 }
+/* Transitive guard dominance: a protected RPC may not call a helper that reads or mutates
+ * application storage before its authorization guard. This closes the gap where the
+ * guard existed somewhere in the reachable graph but was reached only after a helper. */
+const effectMemo=new Map();
+function reachesDataEffect(name,stack=new Set()){
+  if(effectMemo.has(name))return effectMemo.get(name);
+  if(stack.has(name)||!funcs.has(name))return false;
+  const next=new Set(stack);next.add(name);
+  const body=stripStrings(funcs.get(name).body);
+  if(directEffectPattern.test(body)){effectMemo.set(name,true);return true;}
+  for(const match of body.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
+    if(funcs.has(match[1])&&reachesDataEffect(match[1],next)){effectMemo.set(name,true);return true;}
+  }
+  effectMemo.set(name,false);return false;
+}
+function isAuthGuardDelegator(name,stack=new Set()){
+  if(stack.has(name)||!funcs.has(name))return false;
+  const body=stripStrings(funcs.get(name).body);
+  const guard=/\brequire(?:BackOfficeAccess|Permission)_\s*\(/.exec(body);
+  if(!guard)return false;
+  const next=new Set(stack);next.add(name);
+  for(const match of body.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
+    if(match.index>=guard.index)break;
+    if(funcs.has(match[1])&&reachesDataEffect(match[1])&&!isAuthGuardDelegator(match[1],next))return false;
+  }
+  return true;
+}
+for(const [name,policy] of Object.entries(manifest)){
+  if(policy.access!=='protected')continue;
+  const root=stripStrings(funcs.get(name).body);
+  const inlineGuard=policy.permission==='backoffice.access'
+    ?/\brequireBackOfficeAccess_\s*\(/.exec(root)
+    :new RegExp("\\brequirePermission_\\s*\\(\\s*(['\\\"])"+policy.permission.replace(/[-/\\^$*+?.()|[\]{}]/g,'\\console.log('RPC security contract passed: '+declared.size+' callable functions, '+Object.keys(manifest).length+' manifest entries.');')+"\\1\\s*\\)").exec(root);
+  for(const match of root.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
+    const called=match[1];
+    if(!funcs.has(called))continue;
+    if(inlineGuard&&match.index>=inlineGuard.index)break;
+    if(!inlineGuard&&isAuthGuardDelegator(called))break;
+    if(reachesDataEffect(called)){
+      assert.fail('Protected RPC reaches storage/service helper before authorization guard: '+name+' -> '+called);
+    }
+  }
+}
 console.log('RPC security contract passed: '+declared.size+' callable functions, '+Object.keys(manifest).length+' manifest entries.');
