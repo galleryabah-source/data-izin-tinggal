@@ -97,7 +97,7 @@ const officeReferenceSource=fs.readFileSync(path.join(__dirname,'OfficeReference
 const parseOfficeCoordinate=new Function(officeReferenceSource+'\nreturn parseOfficeCoordinate_;')();
 function quotaApiWithReferences(overrides={},schemaOptions={}){
   const cache=new Map();
-  const quotaApiSnapshotData=quotaSnapshot;
+  const quotaApiSnapshotData=new Function(quotaSource+'\nreturn MPASPOR_QUOTA_SNAPSHOT;')();
   function referenceRows(){
     const rows=[(schemaOptions.headers||['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status'])];
     quotaApiSnapshotData.offices.forEach((office,index)=>{
