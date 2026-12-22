@@ -106,6 +106,8 @@ function buildMpasporQuotaDashboard_(){
 }
 
 function getPublicTvMpasporQuota(){
+  const cacheKey=readCacheKey_('public-tv-mpaspor-quota',{contract:'PUBLIC_TV_MPASPOR_QUOTA_V1'});
+  const cached=readCacheGet_(cacheKey);if(cached)return cached;
   const d=buildMpasporQuotaDashboard_();
   const ss=getDb_(),ref=ss.getSheetByName('OFFICE_REFERENCE');
   if(!ref)throw new Error('OFFICE_REFERENCE_NOT_READY');
@@ -136,7 +138,7 @@ function getPublicTvMpasporQuota(){
       rows:1
     });
   });
-  return {
+  const result={
     datasetKey:d.datasetKey,
     period:d.period,
     periodLabel:d.periodLabel,
@@ -151,4 +153,5 @@ function getPublicTvMpasporQuota(){
     })),
     markers
   };
+  return readCachePut_(cacheKey,result,READ_CACHE_TTL_SEC);
 }
