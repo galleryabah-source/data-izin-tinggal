@@ -7,6 +7,7 @@ function ensureOfficeReferenceSheet(){
     sh=ss.insertSheet('OFFICE_REFERENCE');
     sh.getRange(1,1,1,header.length).setValues([header]);
     sh.setFrozenRows(1);
+    bumpReadCacheGeneration_();
   }else{
     const current=sh.getRange(1,1,1,header.length).getValues()[0];
     if(header.join('|')!==current.join('|'))throw new Error('OFFICE_REFERENCE_SCHEMA_MISMATCH');
@@ -120,7 +121,7 @@ function getOfficeReferenceStatus_(){
     if(!address||lat===null||lng===null||!sourceUrl||status!=='VERIFIED')invalidOffices.push(name);
   });
   const uniqueInvalidOffices=[...new Set(invalidOffices)].sort((a,b)=>a.localeCompare(b,'id'));
-  return readCachePut_(cacheKey,{ok:true,expectedOffices:expected,referenceRows:Math.max(0,rv.length-1),missingOffices,invalidOffices:uniqueInvalidOffices,ready:missingOffices.length===0&&uniqueInvalidOffices.length===0},60);
+  return readCachePut_(cacheKey,{ok:true,expectedOffices:expected,referenceRows:Math.max(0,rv.length-1),missingOffices,invalidOffices:uniqueInvalidOffices,ready:missingOffices.length===0&&uniqueInvalidOffices.length===0},READ_CACHE_TTL_SEC);
 }
 
 
@@ -148,7 +149,10 @@ function seedOfficeReferenceDraft(){
   ];
 
   const rows=draftRows.filter(r=>!existing.has(r[1]));
-  if(rows.length)sh.getRange(sh.getLastRow()+1,1,rows.length,rows[0].length).setValues(rows);
+  if(rows.length){
+    sh.getRange(sh.getLastRow()+1,1,rows.length,rows[0].length).setValues(rows);
+    bumpReadCacheGeneration_();
+  }
   appendAudit_('OFFICE_REFERENCE_DRAFT_SEED','', '',rows.length,'SUCCESS',JSON.stringify({inserted:rows.length,skipped:draftRows.length-rows.length,status:'PENDING'}));
   return {ok:true,inserted:rows.length,skipped:draftRows.length-rows.length,status:'PENDING'};
 }
@@ -170,7 +174,10 @@ function prepareOfficeReferenceDraftMetadata(){
       updated++;
     }
   });
-  if(updated) appendAudit_('OFFICE_REFERENCE_DRAFT_REPAIR','', '',updated,'SUCCESS',JSON.stringify({updated,status:'PENDING'}));
+  if(updated){
+    bumpReadCacheGeneration_();
+    appendAudit_('OFFICE_REFERENCE_DRAFT_REPAIR','', '',updated,'SUCCESS',JSON.stringify({updated,status:'PENDING'}));
+  }
   return {ok:true,updated,status:'PENDING'};
 }
 
@@ -264,7 +271,10 @@ function verifyOfficeReferenceCoordinatesV1(){
         changed.push(key);
       }
     });
-    if(changed.length)sh.getRange(2,1,values.length-1,h.length).setValues(values.slice(1));
+    if(changed.length){
+      sh.getRange(2,1,values.length-1,h.length).setValues(values.slice(1));
+      bumpReadCacheGeneration_();
+    }
     appendAudit_('OFFICE_REFERENCE_CANONICAL_VERIFY','', '',changed.length,'SUCCESS',JSON.stringify({
       version:'1',
       changedOffices:changed,

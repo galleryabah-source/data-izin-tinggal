@@ -12,6 +12,7 @@ function extract(name){
   return source.slice(start,end+2);
 }
 const statusSource=extract('getOfficeReferenceStatus_');
+assert(statusSource.includes('READ_CACHE_TTL_SEC'),'Office reference readiness uses the shared cache TTL, not a longer independent TTL');
 const verifySource=extract('verifyOfficeReferenceCoordinatesV1');
 const parseCoordinate=value=>{
   if(value===null||value===undefined||(typeof value!=='number'&&typeof value!=='string'))return null;
@@ -25,11 +26,11 @@ function statusHarness(referenceRows,sourceRows=[['kantor_imigrasi'],['OFFICE A'
     'RESIDENCE_PERMIT_SERVICE_MONTHLY':{getDataRange:()=>({getValues:()=>sourceRows})},
     OFFICE_REFERENCE:{getDataRange:()=>({getValues:()=>referenceRows})}
   };
-  const fn=new Function('readCacheKey_','readCacheGet_','readCachePut_','getDb_','APP','parseOfficeCoordinate_',statusSource+
+  const fn=new Function('readCacheKey_','readCacheGet_','readCachePut_','getDb_','APP','parseOfficeCoordinate_','READ_CACHE_TTL_SEC',statusSource+
     '\nreturn getOfficeReferenceStatus_;')(
-      ()=> 'cache-key',()=>null,(_key,value)=>value,
+      ()=> 'cache-key',()=>null,(_key,value,ttl)=>{assert.equal(ttl,10,'Office reference readiness uses the shared 10-second cache TTL');return value;},
       ()=>({getSheetByName:name=>sheets[name]||null}),
-      {SHEET_PREFIX:''},parseCoordinate
+      {SHEET_PREFIX:''},parseCoordinate,10
     );
   return fn();
 }
@@ -160,5 +161,21 @@ assert(!/Object\.fromEntries\(rh\.map/.test(mapFunction),
   'Dashboard GIS no longer uses last-row-wins reference indexing');
 assert(!/Object\.fromEntries\(rh\.map/.test(quotaFunction),
   'M-Paspor no longer builds an independent reference index');
+
+
+/* Office-reference mutations must advance the shared cache generation. */
+const ensureSource=extract('ensureOfficeReferenceSheet');
+const seedSource=extract('seedOfficeReferenceDraft');
+const repairSource=extract('prepareOfficeReferenceDraftMetadata');
+assert(ensureSource.indexOf('setValues([header])')<ensureSource.indexOf('bumpReadCacheGeneration_()'),
+  'Creating OFFICE_REFERENCE advances cache generation after sheet creation');
+assert(seedSource.includes('if(rows.length){')&&
+  seedSource.indexOf('setValues(rows)')<seedSource.indexOf('bumpReadCacheGeneration_()'),
+  'Seeding draft office references advances cache generation only after inserted rows');
+assert(repairSource.includes('if(updated){')&&repairSource.indexOf('bumpReadCacheGeneration_()')<repairSource.indexOf('appendAudit_'),
+  'Repairing draft office metadata advances cache generation only when rows changed');
+assert(verifySource.includes('if(changed.length){')&&
+  verifySource.indexOf('setValues(values.slice(1))')<verifySource.indexOf('bumpReadCacheGeneration_()'),
+  'Coordinate verification advances cache generation after canonical reference writes');
 
 console.log('Office reference integrity contract passed: unique schemas, office names, office keys, and pre-write verification guards.');
