@@ -5,6 +5,11 @@ const vm=require('node:vm');
 const assert=require('node:assert/strict');
 
 const source=fs.readFileSync(path.join(__dirname,'..','gas','MpasporQuotaService.gs'),'utf8');
+const officeReferenceSource=fs.readFileSync(path.join(__dirname,'..','gas','OfficeReferenceService.gs'),'utf8');
+const helperStart=officeReferenceSource.indexOf('function getVerifiedOfficeReferenceIndex_(');
+const helperEnd=officeReferenceSource.indexOf('\nfunction getOfficeReferenceStatus()',helperStart);
+assert.ok(helperStart>=0&&helperEnd>helperStart,'shared office reference index exists');
+const helperSource=officeReferenceSource.slice(helperStart,helperEnd);
 const start=source.indexOf('function getPublicTvMpasporQuota(){');
 assert.ok(start>=0,'public M-Paspor quota adapter exists');
 const functionSource=source.slice(start);
@@ -30,7 +35,7 @@ const sandbox={
   getDb_(){dbReads++;return {getSheetByName(){return sheet;}};},
   parseOfficeCoordinate_(value){const n=Number(value);return Number.isFinite(n)?n:null;}
 };
-vm.runInNewContext(functionSource+'\nthis.__quota=getPublicTvMpasporQuota;',sandbox);
+vm.runInNewContext(helperSource+'\n'+functionSource+'\nthis.__quota=getPublicTvMpasporQuota;',sandbox);
 const first=sandbox.__quota();
 assert.equal(first.officeCount,1);
 assert.equal(first.markers[0].office_key,'A');
