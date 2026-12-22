@@ -133,6 +133,15 @@ for(const [name,policy] of Object.entries(manifest)){
 }
 /* Guard dominance at the RPC boundary: auth must precede direct storage/service effects. */
 const directEffectPattern = /\b(?:getDb_|appendAudit_|commitImport|ensureRunningTextSheet_|ensureDailyPermissionMigration_)\s*\(|\b(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\s*\.\s*[A-Za-z_$][\w$]*\s*\(|\.(?:getDataRange|getRange|getSheetByName|getLastRow|getLastColumn|appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/g;
+const serviceNamespaces=['SpreadsheetApp','DriveApp','LockService','PropertiesService','CacheService','UrlFetchApp','GmailApp','MailApp','ScriptApp'];
+function directEffectPatternFor(body){
+  const executable=stripStrings(body);
+  const aliases=new Set();
+  const aliasDeclaration=/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:globalThis\s*\.\s*)?(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\b/g;
+  for(const match of executable.matchAll(aliasDeclaration))aliases.add(match[1]);
+  const aliasSource=aliases.size?'|\\b(?:'+[...aliases].join('|')+')\\s*\\.\\s*[A-Za-z_$][\\w$]*\\s*\\(':'';
+  return new RegExp(directEffectPattern.source+aliasSource,'g');
+}
 for (const [name, policy] of Object.entries(manifest)) {
   if (policy.access !== 'protected') continue;
   const root = funcs.get(name).body;
@@ -141,7 +150,7 @@ for (const [name, policy] of Object.entries(manifest)) {
     ? /\brequireBackOfficeAccess_\s*\(\s*\)/.exec(root)
     : [...root.matchAll(/\brequirePermission_\s*\(\s*(['"])([^'"]+)\1\s*\)/g)]
         .find(match => match[2] === policy.permission);
-  const effects = [...executableRoot.matchAll(directEffectPattern)];
+  const effects = [...executableRoot.matchAll(directEffectPatternFor(root))];
   if (guard) {
     const firstEffect = effects[0];
     assert(!firstEffect || guard.index < firstEffect.index,
@@ -154,10 +163,10 @@ for (const [name, policy] of Object.entries(manifest)) {
 /* Transitive guard dominance: reject protected RPCs that invoke data-access helpers
  * before authorization, even when a guard exists later in the reachable call graph. */
 const effectMemo=new Map();
-const directEffectCheck=new RegExp(directEffectPattern.source);
+
 function hasDirectEffectBefore(body,position){
   const executable=stripStrings(body);
-  const pattern=new RegExp(directEffectPattern.source,'g');
+  const pattern=directEffectPatternFor(body);
   return [...executable.matchAll(pattern)].some(match=>match.index<position);
 }
 const effectBeforeGuardFixture="sheet.getDataRange(); requirePermission_('admin.config');";
@@ -176,12 +185,16 @@ const externalEffectFixture="UrlFetchApp.fetch('https://example.invalid'); requi
 const externalGuardIndex=externalEffectFixture.indexOf('requirePermission_');
 assert.equal(hasDirectEffectBefore(externalEffectFixture,externalGuardIndex),true,
   'Delegated authorization rejects external service calls before the guard');
+const aliasedServiceEffectFixture="const sheets = SpreadsheetApp; sheets.openById('sheet-id'); requirePermission_('admin.config');";
+const aliasedServiceGuardIndex=aliasedServiceEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(aliasedServiceEffectFixture,aliasedServiceGuardIndex),true,
+  'Delegated authorization rejects aliased Apps Script service access before the guard');
 function reachesDataEffect(name,stack=new Set()){
   if(effectMemo.has(name))return effectMemo.get(name);
   if(stack.has(name)||!funcs.has(name))return false;
   const next=new Set(stack);next.add(name);
   const body=stripStrings(funcs.get(name).body);
-  if(directEffectCheck.test(body)){effectMemo.set(name,true);return true;}
+  if(directEffectPatternFor(body).test(body)){effectMemo.set(name,true);return true;}
   for(const match of body.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
     if(funcs.has(match[1])&&reachesDataEffect(match[1],next)){effectMemo.set(name,true);return true;}
   }
