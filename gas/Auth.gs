@@ -38,14 +38,12 @@ function ensureDailyPermissionMigration_(){
   }finally{lock.releaseLock();}
 }
 function getPermissionHeaderIndex_(headers){
-  if(!Array.isArray(headers)||headers.length!==2)throw new Error('PERMISSIONS_SCHEMA_INVALID');
-  const index={};
-  ['role','permission'].forEach(key=>{
-    const matches=headers.reduce((found,value,position)=>String(value||'').trim()===key?found.concat(position):found,[]);
-    if(matches.length!==1)throw new Error('PERMISSIONS_SCHEMA_INVALID');
-    index[key]=matches[0];
-  });
-  return index;
+  if(!Array.isArray(headers)||headers.length!==2||
+     String(headers[0]||'').trim()!=='role'||
+     String(headers[1]||'').trim()!=='permission'){
+    throw new Error('PERMISSIONS_SCHEMA_INVALID');
+  }
+  return {role:0,permission:1};
 }
 function getRolePermissions_(role){
   const normalized=String(role||'').trim().toUpperCase();
