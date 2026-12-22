@@ -50,6 +50,38 @@ assert(mobileHtml.includes("if(nav==='points'){serviceSubscreen='points';nav='se
 assert(mobileHtml.includes("$('offices').addEventListener('click'"),'Office selection retains a delegated click handler');
 assert(mobileHtml.includes('.app-map .map-wrap{height:calc(100dvh - 265px)'),'Map screen expands to the available mobile viewport');
 const workspaceHtml=read('index.html');
+assert(workspaceHtml.includes('INTAL_SMART_OCR_CLIPBOARD_V1'),'INTAL Smart OCR clipboard implementation is present');
+assert(workspaceHtml.includes('tesseract.js@5.1.1/dist/tesseract.min.js'),'OCR runtime is pinned to an exact patch version');
+assert(workspaceHtml.includes('INTAL_OCR_MAX_IMAGE_BYTES=10*1024*1024'),'OCR image input has a 10 MB upper bound');
+assert(workspaceHtml.includes("INTAL_OCR_ALLOWED_IMAGE_TYPES=['image/png','image/jpeg']"),'OCR accepts only explicit PNG/JPEG image types');
+assert(workspaceHtml.includes('blob.size>INTAL_OCR_MAX_IMAGE_BYTES'),'OCR validates image size before preview and recognition');
+assert(workspaceHtml.includes('!INTAL_OCR_ALLOWED_IMAGE_TYPES.includes(String(blob.type||\'\').toLowerCase())'),'OCR validates MIME type before preview and recognition');
+assert(workspaceHtml.includes('id="ocrPasteZone"')&&workspaceHtml.includes('document.addEventListener(\'paste\''),'Screenshot clipboard paste target and listener are present');
+assert(workspaceHtml.includes("Tesseract.createWorker('eng+ind',1"),'OCR creates an explicit worker for controlled lifecycle');
+assert(workspaceHtml.includes("workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js'"),'OCR worker asset is pinned to exact Tesseract.js version');
+assert(workspaceHtml.includes("corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1'"),'OCR WASM core assets are pinned to exact compatible version');
+assert(workspaceHtml.includes("langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/{lang}@1.0.0/4.0.0_best_int'"),'OCR language data packages are pinned to an exact npm release and traineddata version');
+assert(workspaceHtml.includes("typeof Tesseract.createWorker!=='function'"),'OCR validates the worker API actually invoked');
+assert(workspaceHtml.includes('const timeoutPromise=')&&workspaceHtml.indexOf('const timeoutPromise=')<workspaceHtml.indexOf("Tesseract.createWorker('eng+ind',1"),'OCR timeout is armed before worker initialization and also races recognition');
+assert(workspaceHtml.includes('if(timedOut){await created.terminate();'),'Late worker initialization is terminated after timeout');
+assert(workspaceHtml.includes('90000'),'OCR recognition has a 90-second timeout');
+assert(workspaceHtml.includes('worker.terminate()'),'OCR worker is terminated after success or failure');
+assert(workspaceHtml.includes('clearTimeout(timeoutId)'),'OCR timeout timer is cleared after recognition settles');
+const ocrFunctionStart=workspaceHtml.indexOf('async function runClipboardOcr(){');
+const ocrFunctionEnd=workspaceHtml.indexOf('async function preview(){',ocrFunctionStart);
+assert(ocrFunctionStart>=0&&ocrFunctionEnd>ocrFunctionStart,'OCR function has a bounded, extractable source region');
+const ocrFunctionSource=workspaceHtml.slice(ocrFunctionStart,ocrFunctionEnd).replace(/\\s*$/, '');
+try{new Function(ocrFunctionSource);}catch(e){throw new Error('TEST FAILED: Smart OCR function syntax: '+e.message);}
+assert(!ocrFunctionSource.includes('result&&result.data||{});\\n    if(!text)'), 'OCR result is handled only inside worker lifecycle scope');
+assert(workspaceHtml.includes('id="ocrImagePreview"')&&workspaceHtml.includes('id="ocrStatus"'),'OCR image preview and accessible status are present');
+assert(workspaceHtml.includes('function formatOcrTableText(data)'),'OCR output uses layout-aware table text reconstruction');
+assert(workspaceHtml.includes('gap>threshold')&&workspaceHtml.includes('row+='),'OCR columns are separated using word bounding-box gaps');
+assert(workspaceHtml.includes('const text=formatOcrTableText(result&&result.data||{});'),'OCR pipeline uses reconstructed table text before manual review');
+assert(workspaceHtml.includes('textarea.value=text')&&workspaceHtml.includes('document.getElementById(\'commitBtn\').disabled=true'),'OCR output is editable and cannot bypass canonical preview validation');
+assert(workspaceHtml.includes('target===zone||zone.contains(target)||document.activeElement===zone'),'Image clipboard capture is scoped to the OCR paste area');
+assert(workspaceHtml.includes('URL.revokeObjectURL(intalOcrPreviewUrl)'),'OCR preview object URLs are released when replaced or cleared');
+assert(workspaceHtml.includes('function clearImport(){clearOcrImage();'),'Clear import also clears OCR image state');
+
 assert(workspaceHtml.includes('Input Layanan Kanwil')&&workspaceHtml.includes('>STAGING</span>')&&!workspaceHtml.includes('REVIEW ONLY</span>'),'Kanwil navigation no longer advertises review-only mode and does not falsely claim live activation');
 assert(workspaceHtml.includes('href="<?= WEB_APP_URL ?>?view=kanwil" target="_top"')&&!workspaceHtml.includes('href="?view=kanwil" target="_blank"'),'Kanwil navigation opens the deployed web app in the current top-level tab using its canonical URL');
 assert(workspaceHtml.includes('INTAL TV Smartphone')&&workspaceHtml.includes("WEB_APP_URL+'?view=tv-mobile'"),'Workspace provides a dedicated INTAL TV Smartphone menu entry');
