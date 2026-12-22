@@ -16,7 +16,7 @@ function invoke(rows,identity='operator@agency.go.id'){
   const sheet={getDataRange:()=>({getValues:()=>rows})};
   const getCurrentUser=new Function(
     'getCurrentIdentity_','getDb_','SHEETS','getRolePermissions_',
-    functionSource+'\\nreturn getCurrentUser_;'
+    functionSource+'\nreturn getCurrentUser_;'
   )(
     ()=>identity,
     ()=>({getSheetByName:name=>{assert.equal(name,'USERS');return sheet;}}),
@@ -29,7 +29,7 @@ function rejects(rows,code='AUTH_USER_SCHEMA_INVALID'){
   let permissionLookups=0;
   const getCurrentUser=new Function(
     'getCurrentIdentity_','getDb_','SHEETS','getRolePermissions_',
-    functionSource+'\\nreturn getCurrentUser_;'
+    functionSource+'\nreturn getCurrentUser_;'
   )(
     ()=>'operator@agency.go.id',
     ()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>rows})})}),
