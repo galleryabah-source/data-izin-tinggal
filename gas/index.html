@@ -858,7 +858,18 @@ async function runClipboardOcr(){
   try{
     if(!window.Tesseract||typeof Tesseract.recognize!=='function')throw new Error('Library OCR tidak tersedia. Periksa koneksi internet lalu muat ulang halaman.');
     setOcrStatus('Membaca teks pada screenshot…');
-    const result=await Tesseract.recognize(intalOcrImageBlob,'eng+ind',{logger:m=>{if(m.status==='recognizing text')setOcrStatus('OCR berjalan: '+Math.round((m.progress||0)*100)+'%');}});
+    const worker=await Tesseract.createWorker('eng+ind',1,{logger:m=>{if(m.status==='recognizing text')setOcrStatus('OCR berjalan: '+Math.round((m.progress||0)*100)+'%');}});
+    let timeoutId;
+    let result;
+    try{
+      result=await Promise.race([
+        worker.recognize(intalOcrImageBlob),
+        new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('OCR melewati batas waktu 90 detik. Coba gambar yang lebih kecil atau resolusi lebih rendah.')),90000);})
+      ]);
+    }finally{
+      if(timeoutId)clearTimeout(timeoutId);
+      await worker.terminate();
+    }
     const text=formatOcrTableText(result&&result.data||{});
     if(!text)throw new Error('Tidak ada teks yang berhasil dibaca. Coba screenshot dengan resolusi lebih tinggi.');
     const textarea=document.getElementById('paste');textarea.value=text;textarea.dispatchEvent(new Event('input',{bubbles:true}));
