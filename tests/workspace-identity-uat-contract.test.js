@@ -11,6 +11,8 @@ assert.match(source,/SpreadsheetApp\.openById\(spreadsheetId\)/);
 assert.doesNotMatch(source,/\b(?:getDb_|getCurrentUser_|commitImportInternalV1_|appendAudit_|setBackupFolder|createResidencePermitSnapshot|verifyResidencePermitSnapshot)\s*\(/);
 assert.doesNotMatch(source,/\b(?:DriveApp|LockService|CacheService)\s*\./);
 assert.doesNotMatch(source,/\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\s*\(/);
+assert.doesNotMatch(source,/\\.(?:setFormula|setFormulas|setNote|setNotes|setBackground|setBackgrounds|setNumberFormat|setNumberFormats|clear|clearContent|clearContents|copyTo|moveTo|sort|protect|unprotect|hideSheet|showSheet|setName|setTabColor|setFrozenRows|setFrozenColumns|setColumnWidth|setRowHeight|appendCells|deleteCells|insertCells)\\s*\\(/,'Workspace UAT probe cannot call additional Sheets mutation APIs');
+assert.doesNotMatch(source,/\\b(?:UrlFetchApp|ScriptApp|MailApp|GmailApp|DriveApp|LockService|CacheService|AdminDirectory|GroupsApp|CalendarApp|FormApp|DocumentApp|SlidesApp|Jdbc)\\s*\\./,'Workspace UAT probe cannot access external or stateful Apps Script services');
 
 const baseUsers=[
   ['user_id','email','display_name','role','status'],
