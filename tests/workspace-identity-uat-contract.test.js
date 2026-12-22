@@ -87,19 +87,19 @@ assert.deepEqual(rejects({users:[['user_id','display_name','role','status'],['u-
 assert.deepEqual(rejects({permissions:[['role'],['ADMIN']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({users:[baseUsers[0],['u-1','test@agency.go.id','Synthetic Admin','','ACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
 
+const forbiddenCoreSheetsMutation=/\\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\\s*\\(/;
 for (const fixture of [
-  'sheet.setValues([[1]])',
-  'sheet.clearContent()',
-  'sheet.copyTo(target)',
-  'sheet.protect()',
-  'UrlFetchApp.fetch("https://example.invalid")',
-  'ScriptApp.newTrigger("handler")',
-  'DriveApp.getRootFolder()',
-  'LockService.getScriptLock()',
-  'CacheService.getScriptCache()',
-  'MailApp.sendEmail("x@example.invalid","subject","body")',
-  'Jdbc.getConnection("jdbc:test")'
+  ['sheet.setValues([[1]])',forbiddenCoreSheetsMutation],
+  ['sheet.clearContent()',forbiddenSheetsMutation],
+  ['sheet.copyTo(target)',forbiddenSheetsMutation],
+  ['sheet.protect()',forbiddenSheetsMutation],
+  ['UrlFetchApp.fetch("https://example.invalid")',forbiddenExternalService],
+  ['ScriptApp.newTrigger("handler")',forbiddenExternalService],
+  ['DriveApp.getRootFolder()',forbiddenExternalService],
+  ['LockService.getScriptLock()',forbiddenExternalService],
+  ['CacheService.getScriptCache()',forbiddenExternalService],
+  ['MailApp.sendEmail("x@example.invalid","subject","body")',forbiddenExternalService],
+  ['Jdbc.getConnection("jdbc:test")',forbiddenExternalService]
 ]) {
-  assert.match(fixture, forbiddenSheetsMutation.test(fixture) ? forbiddenSheetsMutation : forbiddenExternalService,
-    'Negative isolation fixture is rejected: ' + fixture);
+  assert.match(fixture[0], fixture[1], 'Negative isolation fixture is rejected: ' + fixture[0]);
 }
