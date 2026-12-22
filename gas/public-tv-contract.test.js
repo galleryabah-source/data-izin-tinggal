@@ -162,7 +162,7 @@ const yoyFixture={
   }
 };
 const yoyApi=new Function('getPassportYearOverYearAnalytics_',source+
-  '\\nreturn getPublicTvPassportYoYContext;')(()=>yoyFixture);
+  '\nreturn getPublicTvPassportYoYContext;')(()=>yoyFixture);
 const publicYoy=yoyApi();
 assert.deepEqual(Object.keys(publicYoy).sort(),[
   'contract','readOnly','baseYear','compareYear','monthCount','latestPeriod',
@@ -177,7 +177,7 @@ assert.deepEqual(Object.keys(publicYoy.offices[0]).sort(),
   'Public Passport YoY office rows expose aggregate fields only');
 
 const serviceYoYApi=new Function('getServiceDashboard_',source+
-  '\\nreturn getPublicTvPassportServiceYoYContext;')(()=>({
+  '\nreturn getPublicTvPassportServiceYoYContext;')(()=>({
     services:[{key:'biasa_24',total:12,email:'private@example.com'}],
     grandTotal:12,rawRows:[['private']]
   }));
@@ -195,7 +195,7 @@ assert.deepEqual(Object.keys(publicServiceYoY.services[0]).sort(),
   'Public service YoY category rows expose aggregate fields only');
 
 const officeYoYApi=new Function('getPassportYearOverYearAnalytics_','getServiceDashboard_',source+
-  '\\nreturn getPublicTvPassportOfficeYoYContext;')(
+  '\nreturn getPublicTvPassportOfficeYoYContext;')(
     ()=>yoyFixture,
     (dataset,keys,filters,metric)=>({
       monthly:[{periode:dataset.endsWith('_2025')?'2025-01':'2026-01',total:dataset.endsWith('_2025')?80:100,email:'private@example.com'}],
