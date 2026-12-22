@@ -291,4 +291,16 @@ for(const [name,policy] of Object.entries(manifest)){
     }
   }
 }
+/* Anonymous stateless validators must remain pure across their entire call graph. */
+const statelessEntries=Object.entries(manifest).filter(([,policy])=>policy.access==='stateless_validation');
+assert.deepEqual(statelessEntries.map(([name])=>name),['validateDailyInputPayloadV1'],
+  'The stateless-validation surface is explicit and narrowly scoped');
+for(const [name] of statelessEntries){
+  assert.equal(reachesDataEffect(name),false,
+    'Stateless validation RPC does not reach storage, external services, or mutation helpers: '+name);
+  const graph=reachable(name);
+  const executable=graph.map(item=>stripStrings(item.body)).join('\\n');
+  assert(!/\\b(?:getCurrentUser_|requirePermission_|requireBackOfficeAccess_|getDb_|SpreadsheetApp|DriveApp|UrlFetchApp|PropertiesService|LockService|CacheService)\\s*\\(/.test(executable),
+    'Stateless validation RPC does not depend on identity or Apps Script service gateways: '+name);
+}
 console.log('RPC security contract passed: '+declared.size+' callable functions, '+Object.keys(manifest).length+' manifest entries.');
