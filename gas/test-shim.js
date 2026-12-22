@@ -289,7 +289,7 @@ assert(dashboard.includes("function getResidencePermitMap(filters){\n  requirePe
 assert(!dashboard.match(/function exportResidencePermitMonthly\(filters\)\{[\s\S]*?d\.contract\.measures/), 'Residence export does not reference map-only metric contract');
 assert(dashboard.match(/function getServiceMap_\(datasetKey,filters,totalColumn\)\{[\s\S]*?const metricIndex=requestedMetric==='total'\?hi\[totalKey\]:hi\[requestedMetric\];/), 'GIS map declares metric index inside map seam');
 assert(dashboard.includes('const readiness=getOfficeReferenceStatus_();'), 'map core enforces office reference readiness through the private seam');
-assert(dashboard.includes("status==='VERIFIED'"), 'map endpoint reads verified office references only');
+assert(dashboard.includes('getVerifiedOfficeReferenceIndex_().byOffice'), 'map endpoint uses the shared verified office reference index');
 assert(dashboard.includes('OFFICE_REFERENCE_MISSING_FOR_DATASET'), 'map endpoint rejects missing office reference');
 assert(dashboard.includes("requirePermission_('dataset.read')"), 'drill-down is RBAC protected');
 const ui=read('index.html');
