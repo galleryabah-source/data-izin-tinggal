@@ -12,6 +12,7 @@ function extract(name){
   return source.slice(start,end+2);
 }
 const statusSource=extract('getOfficeReferenceStatus_');
+assert(statusSource.includes('READ_CACHE_TTL_SEC'),'Office reference readiness uses the shared cache TTL, not a longer independent TTL');
 const verifySource=extract('verifyOfficeReferenceCoordinatesV1');
 const parseCoordinate=value=>{
   if(value===null||value===undefined||(typeof value!=='number'&&typeof value!=='string'))return null;
@@ -25,11 +26,11 @@ function statusHarness(referenceRows,sourceRows=[['kantor_imigrasi'],['OFFICE A'
     'RESIDENCE_PERMIT_SERVICE_MONTHLY':{getDataRange:()=>({getValues:()=>sourceRows})},
     OFFICE_REFERENCE:{getDataRange:()=>({getValues:()=>referenceRows})}
   };
-  const fn=new Function('readCacheKey_','readCacheGet_','readCachePut_','getDb_','APP','parseOfficeCoordinate_',statusSource+
+  const fn=new Function('readCacheKey_','readCacheGet_','readCachePut_','getDb_','APP','parseOfficeCoordinate_','READ_CACHE_TTL_SEC',statusSource+
     '\nreturn getOfficeReferenceStatus_;')(
-      ()=> 'cache-key',()=>null,(_key,value)=>value,
+      ()=> 'cache-key',()=>null,(_key,value,ttl)=>{assert.equal(ttl,10,'Office reference readiness uses the shared 10-second cache TTL');return value;},
       ()=>({getSheetByName:name=>sheets[name]||null}),
-      {SHEET_PREFIX:''},parseCoordinate
+      {SHEET_PREFIX:''},parseCoordinate,10
     );
   return fn();
 }
