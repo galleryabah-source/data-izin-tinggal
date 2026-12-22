@@ -50,13 +50,29 @@ function getCurrentUser_(){
   if(!email)throw new Error('UNAUTHENTICATED');
   const v=getDb_().getSheetByName(SHEETS.USERS).getDataRange().getValues();
   if(v.length<2)return {authenticated:false,email,role:null,permissions:[]};
-  const h=v[0],i=Object.fromEntries(h.map((x,n)=>[x,n]));
-  const matching=v.slice(1).filter(x=>String(x[i.email]||'').trim().toLowerCase()===email);
+  const h=(v[0]||[]).map(x=>String(x||'').trim());
+  const required=['user_id','email','display_name','role','status'];
+  const indexes={};
+  required.forEach(key=>{
+    const matches=h.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
+    if(matches.length!==1)throw new Error('AUTH_USER_SCHEMA_INVALID');
+    indexes[key]=matches[0];
+  });
+  const matching=v.slice(1).filter(row=>
+    String(row[indexes.email]||'').trim().toLowerCase()===email
+  );
   if(matching.length>1)throw new Error('UNAUTHENTICATED');
-  const r=matching.find(x=>String(x[i.status]).toUpperCase()==='ACTIVE');
-  if(!r)return {authenticated:false,email,role:null,permissions:[]};
-  const role=String(r[i.role]).toUpperCase();
-  return {authenticated:true,email,userId:String(r[i.user_id]),displayName:String(r[i.display_name]),role,permissions:getRolePermissions_(role)};
+  const active=matching.filter(row=>
+    String(row[indexes.status]||'').trim().toUpperCase()==='ACTIVE'
+  );
+  if(active.length>1)throw new Error('UNAUTHENTICATED');
+  if(!active.length)return {authenticated:false,email,role:null,permissions:[]};
+  const row=active[0];
+  const userId=String(row[indexes.user_id]||'').trim();
+  const displayName=String(row[indexes.display_name]||'').trim();
+  const role=String(row[indexes.role]||'').trim().toUpperCase();
+  if(!userId||!role)throw new Error('UNAUTHENTICATED');
+  return {authenticated:true,email,userId,displayName,role,permissions:getRolePermissions_(role)};
 }
 const BACKOFFICE_ROLES_ = Object.freeze(['ADMIN','SUPERVISOR']);
 function requirePermission_(permission){const u=getCurrentUser_();if(!u.authenticated)throw new Error('UNAUTHENTICATED');if(!u.permissions.includes(permission))throw new Error('FORBIDDEN: '+permission);return u;}
