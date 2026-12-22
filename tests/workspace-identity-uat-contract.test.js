@@ -86,3 +86,20 @@ console.log('Workspace identity UAT probe contract passed: UAT-only storage, dom
 assert.deepEqual(rejects({users:[['user_id','display_name','role','status'],['u-1','Synthetic Admin','ADMIN','ACTIVE']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({permissions:[['role'],['ADMIN']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({users:[baseUsers[0],['u-1','test@agency.go.id','Synthetic Admin','','ACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
+
+for (const fixture of [
+  'sheet.setValues([[1]])',
+  'sheet.clearContent()',
+  'sheet.copyTo(target)',
+  'sheet.protect()',
+  'UrlFetchApp.fetch("https://example.invalid")',
+  'ScriptApp.newTrigger("handler")',
+  'DriveApp.getRootFolder()',
+  'LockService.getScriptLock()',
+  'CacheService.getScriptCache()',
+  'MailApp.sendEmail("x@example.invalid","subject","body")',
+  'Jdbc.getConnection("jdbc:test")'
+]) {
+  assert.match(fixture, forbiddenSheetsMutation.test(fixture) ? forbiddenSheetsMutation : forbiddenExternalService,
+    'Negative isolation fixture is rejected: ' + fixture);
+}
