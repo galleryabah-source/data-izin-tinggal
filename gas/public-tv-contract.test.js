@@ -96,7 +96,8 @@ const quotaSource=fs.readFileSync(path.join(__dirname,'MpasporQuotaService.gs'),
 const officeReferenceSource=fs.readFileSync(path.join(__dirname,'OfficeReferenceService.gs'),'utf8');
 const parseOfficeCoordinate=new Function(officeReferenceSource+'\nreturn parseOfficeCoordinate_;')();
 function quotaApiWithReferences(overrides={}){
-  const quotaApi=new Function('getDb_','parseOfficeCoordinate_',quotaSource+
+  const cache=new Map();
+  const quotaApi=new Function('getDb_','parseOfficeCoordinate_','readCacheKey_','readCacheGet_','readCachePut_','READ_CACHE_TTL_SEC',quotaSource+
     '\nreturn {getPublicTvMpasporQuota,MPASPOR_QUOTA_SNAPSHOT};')(
     ()=>({getSheetByName:()=>({getDataRange:()=>({getValues:()=>{
       const rows=[['office_key','kantor_imigrasi','address','latitude','longitude','source_url','status']];
@@ -112,7 +113,11 @@ function quotaApiWithReferences(overrides={}){
       });
       return rows;
     }})})}),
-    parseOfficeCoordinate
+    parseOfficeCoordinate,
+    (namespace,key)=>namespace+':'+JSON.stringify(key),
+    key=>cache.get(key)||null,
+    (key,value)=>{cache.set(key,value);return value;},
+    10
   );
   const quotaApiSnapshot=quotaApi.MPASPOR_QUOTA_SNAPSHOT;
   return quotaApi;
