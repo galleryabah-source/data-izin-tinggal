@@ -18,7 +18,7 @@ assert.ok(yoy.indexOf('readCacheGet_(cacheKey)')<yoy.indexOf('getPassportYoyData
 assert.ok(publicTv.includes("const requestedEnd=String(f.periodEnd||'').trim();"));
 assert.ok(!publicTv.includes("const requestedEnd=String(f.periodEnd||'').trim().slice(0,7);"));
 const sandbox={};
-vm.runInNewContext(yoy+'\\nthis.__normalizePeriodEnd=normalizePassportYoyPeriodEnd_;',sandbox);
+vm.runInNewContext(yoy+'\nthis.__normalizePeriodEnd=normalizePassportYoyPeriodEnd_;',sandbox);
 assert.equal(sandbox.__normalizePeriodEnd('2026-01','2026'),'2026-01');
 assert.equal(sandbox.__normalizePeriodEnd('','2026'),'');
 for(const invalid of ['2025-01','2026-00','2026-13','2026-1','2026-01-extra','garbage']){
