@@ -232,7 +232,7 @@ function getPublicTvPassportServiceYoYContext(){
 function getPublicTvPassportOfficeYoYContext(filters){
   const f=filters||{},office=String(f.kantor_imigrasi||'').trim().slice(0,200);
   if(!office)throw new Error('PASSPORT_YOY_OFFICE_REQUIRED');
-  const requestedEnd=String(f.periodEnd||'').trim().slice(0,7);
+  const requestedEnd=String(f.periodEnd||'').trim();
   const report=getPassportYearOverYearAnalytics_({baseYear:'2025',compareYear:'2026',periodEnd:requestedEnd});
   const row=(report.offices?.rows||[]).find(x=>String(x.kantor_imigrasi||'')===office);
   if(!row)throw new Error('PASSPORT_YOY_OFFICE_NOT_FOUND: '+office);
