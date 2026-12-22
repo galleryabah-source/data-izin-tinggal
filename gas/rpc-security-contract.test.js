@@ -158,8 +158,13 @@ function directEffectPatternFor(body){
       if(!aliases.has(match[1])){aliases.add(match[1]);changed=true;}
     }
   }
-  const aliasSource=aliases.size?'|\\b(?:'+[...aliases].join('|')+')\\s*\\(|\\b(?:'+[...aliases].join('|')+')\\s*\\.\\s*[A-Za-z_$][\\w$]*\\s*\\(':'';
-  return new RegExp(directEffectPattern.source+aliasSource,'g');
+  const aliasNames=[...aliases];
+  const aliasSource=aliasNames.length?'|\\b(?:'+aliasNames.join('|')+')\\s*\\(|\\b(?:'+aliasNames.join('|')+')\\s*\\.\\s*[A-Za-z_$][\\w$]*\\s*\\(':'';
+  // Computed service access is treated as an effect, even when the property name
+  // is dynamic. This intentionally fails closed for reflective Apps Script access.
+  const computedNames=[...new Set([...serviceNamespaces,...aliasNames])].join('|');
+  const computedAccessSource='|\\b(?:'+computedNames+')\\s*\\[[^\\]]+\\]|\\bglobalThis\\s*\\[[^\\]]+\\]';
+  return new RegExp(directEffectPattern.source+aliasSource+computedAccessSource,'g');
 }
 for (const [name, policy] of Object.entries(manifest)) {
   if (policy.access !== 'protected') continue;
@@ -224,6 +229,22 @@ const chainedDestructureEffectFixture="const services = SpreadsheetApp; const {o
 const chainedDestructureGuardIndex=chainedDestructureEffectFixture.indexOf('requirePermission_');
 assert.equal(hasDirectEffectBefore(chainedDestructureEffectFixture,chainedDestructureGuardIndex),true,
   'Delegated authorization rejects destructured aliases from service aliases before the guard');
+const computedNamespaceEffectFixture="SpreadsheetApp['openById']('sheet-id'); requirePermission_('admin.config');";
+const computedNamespaceGuardIndex=computedNamespaceEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(computedNamespaceEffectFixture,computedNamespaceGuardIndex),true,
+  'Delegated authorization rejects computed Apps Script namespace access before the guard');
+const dynamicNamespaceEffectFixture="SpreadsheetApp[methodName]('sheet-id'); requirePermission_('admin.config');";
+const dynamicNamespaceGuardIndex=dynamicNamespaceEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(dynamicNamespaceEffectFixture,dynamicNamespaceGuardIndex),true,
+  'Delegated authorization rejects reflective Apps Script namespace access before the guard');
+const computedAliasEffectFixture="const services = SpreadsheetApp; services['openById']('sheet-id'); requirePermission_('admin.config');";
+const computedAliasGuardIndex=computedAliasEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(computedAliasEffectFixture,computedAliasGuardIndex),true,
+  'Delegated authorization rejects computed service alias access before the guard');
+const computedGlobalEffectFixture="globalThis['SpreadsheetApp'].openById('sheet-id'); requirePermission_('admin.config');";
+const computedGlobalGuardIndex=computedGlobalEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(computedGlobalEffectFixture,computedGlobalGuardIndex),true,
+  'Delegated authorization rejects computed global service access before the guard');
 function reachesDataEffect(name,stack=new Set()){
   if(effectMemo.has(name))return effectMemo.get(name);
   if(stack.has(name)||!funcs.has(name))return false;
@@ -269,5 +290,17 @@ for(const [name,policy] of Object.entries(manifest)){
       assert.fail('Protected RPC reaches storage/service helper before authorization guard: '+name+' -> '+called);
     }
   }
+}
+/* Anonymous stateless validators must remain pure across their entire call graph. */
+const statelessEntries=Object.entries(manifest).filter(([,policy])=>policy.access==='stateless_validation');
+assert.deepEqual(statelessEntries.map(([name])=>name),['validateDailyInputPayloadV1'],
+  'The stateless-validation surface is explicit and narrowly scoped');
+for(const [name] of statelessEntries){
+  assert.equal(reachesDataEffect(name),false,
+    'Stateless validation RPC does not reach storage, external services, or mutation helpers: '+name);
+  const graph=reachable(name);
+  const executable=graph.map(item=>stripStrings(item.body)).join('\n');
+  assert(!/\b(?:getCurrentUser_|requirePermission_|requireBackOfficeAccess_|getDb_|SpreadsheetApp|DriveApp|UrlFetchApp|PropertiesService|LockService|CacheService)\s*\(/.test(executable),
+    'Stateless validation RPC does not depend on identity or Apps Script service gateways: '+name);
 }
 console.log('RPC security contract passed: '+declared.size+' callable functions, '+Object.keys(manifest).length+' manifest entries.');
