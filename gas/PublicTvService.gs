@@ -232,7 +232,9 @@ function getPublicTvPassportServiceYoYContext(){
 function getPublicTvPassportOfficeYoYContext(filters){
   const f=filters||{},office=String(f.kantor_imigrasi||'').trim().slice(0,200);
   if(!office)throw new Error('PASSPORT_YOY_OFFICE_REQUIRED');
-  const requestedEnd=String(f.periodEnd||'').trim().slice(0,7);
+  const requestedEnd=normalizePassportYoyPeriodEnd_(f.periodEnd,'2026');
+  const cacheKey=readCacheKey_('public-passport-yoy-office',{office,periodEnd:requestedEnd});
+  const cached=readCacheGet_(cacheKey);if(cached)return cached;
   const report=getPassportYearOverYearAnalytics_({baseYear:'2025',compareYear:'2026',periodEnd:requestedEnd});
   const row=(report.offices?.rows||[]).find(x=>String(x.kantor_imigrasi||'')===office);
   if(!row)throw new Error('PASSPORT_YOY_OFFICE_NOT_FOUND: '+office);
@@ -245,7 +247,7 @@ function getPublicTvPassportOfficeYoYContext(filters){
     const b=Number(baseByPeriod[p25]||0),c=Number(compareByPeriod[p26]||0),delta=c-b;
     return {periode2025:p25,periode2026:p26,base2025:b,compare2026:c,delta,growthPct:b===0?null:(delta/b)*100};
   });
-  return {
+  const result={
     contract:String(report.contract||''),readOnly:true,kantor_imigrasi:office,
     baseYear:'2025',compareYear:'2026',status:String(row.status||''),
     monthCount:Number(report.period?.monthCount||0),
@@ -254,8 +256,8 @@ function getPublicTvPassportOfficeYoYContext(filters){
     delta:Number(row.delta||0),growthPct:row.growthPct===null?null:Number(row.growthPct),
     monthly
   };
+  return readCachePut_(cacheKey,result,READ_CACHE_TTL_SEC);
 }
-
 
 /** Read-only GIS reference layer for service points. */
 function getPublicTvServicePoints(){

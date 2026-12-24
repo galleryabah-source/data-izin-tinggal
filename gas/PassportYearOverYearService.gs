@@ -18,15 +18,24 @@ function getPassportYearOverYearAnalytics(filters){
   return getPassportYearOverYearAnalytics_(filters||{});
 }
 
+function normalizePassportYoyPeriodEnd_(value,compareYear){
+  const requested=String(value||'').trim();
+  if(!requested)return '';
+  if(!new RegExp('^'+compareYear+'-(0[1-9]|1[0-2])$').test(requested))throw new Error('PASSPORT_YOY_PERIOD_END_INVALID');
+  return requested;
+}
+
 function getPassportYearOverYearAnalytics_(filters){
   const baseYear=String(filters.baseYear||'2025').trim(),compareYear=String(filters.compareYear||'2026').trim();
   if(baseYear!=='2025'||compareYear!=='2026')throw new Error('PASSPORT_YOY_ONLY_2025_VS_2026');
+  const requestedEnd=normalizePassportYoyPeriodEnd_(filters.periodEnd,compareYear);
+  const cacheKey=readCacheKey_('passport-yoy',{baseYear,compareYear,periodEnd:requestedEnd});
+  const cached=readCacheGet_(cacheKey);if(cached)return cached;
   const base=getPassportYoyDataset_(PASSPORT_YOY_V1.baseDataset),compare=getPassportYoyDataset_(PASSPORT_YOY_V1.compareDataset);
   const basePeriods=Object.keys(base.periods).filter(p=>p.slice(0,4)===baseYear).sort();
   const comparePeriods=Object.keys(compare.periods).filter(p=>p.slice(0,4)===compareYear).sort();
   const commonPeriods=basePeriods.map(p=>p.slice(5)).filter(mm=>comparePeriods.indexOf(compareYear+'-'+mm)>=0).map(mm=>baseYear+'-'+mm);
-  const requestedEnd=String(filters.periodEnd||'').trim();
-  const endMonth=requestedEnd?String(requestedEnd).slice(0,7).split('-')[1]:'';
+  const endMonth=requestedEnd?requestedEnd.split('-')[1]:'';
   let matchedPeriods=commonPeriods;
   if(endMonth){
     const n=Number(endMonth);
@@ -70,7 +79,7 @@ function getPassportYearOverYearAnalytics_(filters){
   const comparableDelta=comparableCompare-comparableBase;
   const comparableGrowthPct=comparableBase===0?null:(comparableDelta/comparableBase)*100;
   const newOfficeContributionPct=compareTotal===0?null:(newOfficeContribution/compareTotal)*100;
-  return {
+  const result={
     contract:PASSPORT_YOY_V1.contract,readOnly:true,measure:'total_permohonan/total',baseYear,compareYear,
     period:{requestedEnd:requestedEnd||compareMatchedPeriods[compareMatchedPeriods.length-1],matchedPeriods,monthCount:matchedPeriods.length,basePeriodsAvailable:basePeriods,comparePeriodsAvailable:comparePeriods},
     datasets:[
@@ -82,6 +91,7 @@ function getPassportYearOverYearAnalytics_(filters){
     insights:{peakGrowth,lowestGrowth},
     monthly,services
   };
+  return readCachePut_(cacheKey,result,READ_CACHE_TTL_SEC);
 }
 
 function getPassportYoyDataset_(datasetKey){
