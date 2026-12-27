@@ -76,6 +76,32 @@ function getCurrentUser_(){
 const BACKOFFICE_ROLES_ = Object.freeze(['ADMIN','SUPERVISOR']);
 function requirePermission_(permission){const u=getCurrentUser_();if(!u.authenticated)throw new Error('UNAUTHENTICATED');if(!u.permissions.includes(permission))throw new Error('FORBIDDEN: '+permission);return u;}
 function requireBackOfficeAccess_(){const u=getCurrentUser_();if(!u.authenticated)throw new Error('BACKOFFICE_AUTH_REQUIRED');if(!BACKOFFICE_ROLES_.includes(u.role))throw new Error('BACKOFFICE_ACCESS_DENIED');return u;}
+const USER_WRITE_HEADERS_V1_ = Object.freeze([
+  'user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at'
+]);
+function getUserWriteHeaderIndexV1_(headers){
+  if(!Array.isArray(headers)||headers.length!==USER_WRITE_HEADERS_V1_.length)throw new Error('USERS_SCHEMA_INVALID');
+  const index={};
+  USER_WRITE_HEADERS_V1_.forEach(key=>{
+    const matches=headers.reduce((found,value,position)=>String(value||'').trim()===key?found.concat(position):found,[]);
+    if(matches.length!==1)throw new Error('USERS_SCHEMA_INVALID');
+    index[key]=matches[0];
+  });
+  return index;
+}
+function buildUserWriteRowV1_(headers,index,user,now){
+  const row=new Array(headers.length).fill('');
+  row[index.user_id]=user.userId;
+  row[index.email]=user.email;
+  row[index.display_name]=user.displayName;
+  row[index.role]=user.role;
+  row[index.status]='ACTIVE';
+  row[index.password_hash]='';
+  row[index.salt]='';
+  row[index.created_at]=now;
+  row[index.updated_at]=now;
+  return row;
+}
 function adminCreateUser(email,displayName,role){
   requirePermission_('admin.users');
   const normalized=String(email||'').trim().toLowerCase();
@@ -102,14 +128,13 @@ function adminCreateUser(email,displayName,role){
 
     const sh=getDb_().getSheetByName(SHEETS.USERS);
     const values=sh.getDataRange().getValues();
-    const headers=values[0]||[];
-    const emailIndex=headers.indexOf('email');
-    if(emailIndex<0)throw new Error('USERS_SCHEMA_INVALID: email column missing');
-    const duplicate=values.slice(1).some(row=>String(row[emailIndex]||'').trim().toLowerCase()===normalized);
+    const headers=values[0]||[],index=getUserWriteHeaderIndexV1_(headers);
+    const duplicate=values.slice(1).some(row=>String(row[index.email]||'').trim().toLowerCase()===normalized);
     if(duplicate)throw new Error('USER_EMAIL_ALREADY_EXISTS');
 
     const id=Utilities.getUuid(),now=nowIso_();
-    sh.appendRow([id,normalized,name,normalizedRole,'ACTIVE','','',now,now]);
+    const row=buildUserWriteRowV1_(headers,index,{userId:id,email:normalized,displayName:name,role:normalizedRole},now);
+    sh.appendRow(row);
     appendAudit_('USER_CREATE','', '',1,'SUCCESS',JSON.stringify({email:normalized,role:normalizedRole}));
     return {ok:true,userId:id};
   }finally{
@@ -121,6 +146,8 @@ function bootstrapAdmin_(email,displayName){
   const ss=getDb_(),sh=ss.getSheetByName(SHEETS.USERS),normalized=String(email||'').trim().toLowerCase();
   if(!normalized||normalized.indexOf('@')<1)throw new Error('Email admin tidak valid.');
   if(sh.getLastRow()>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
-  const id=Utilities.getUuid();sh.appendRow([id,normalized,String(displayName||'Administrator'),'ADMIN','ACTIVE','','',nowIso_(),nowIso_()]);
+  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0],index=getUserWriteHeaderIndexV1_(headers);
+  const id=Utilities.getUuid(),now=nowIso_();
+  sh.appendRow(buildUserWriteRowV1_(headers,index,{userId:id,email:normalized,displayName:String(displayName||'Administrator'),role:'ADMIN'},now));
   return {ok:true,email:normalized,role:'ADMIN',userId:id};
 }
