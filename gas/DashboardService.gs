@@ -1,3 +1,35 @@
+function normalizeReadFiltersV1_(filters,options){
+  const input=filters&&typeof filters==='object'&&!Array.isArray(filters)?filters:{};
+  const opts=options&&typeof options==='object'?options:{};
+  const output={};
+  const text=(key,max,pattern,code)=>{
+    const value=String(input[key]===null||input[key]===undefined?'':input[key]).trim();
+    if(value.length>max)throw new Error(code+'_TOO_LONG');
+    if(value&&pattern&&!pattern.test(value))throw new Error(code+'_INVALID');
+    output[key]=value;
+  };
+  if(opts.year!==false){
+    text('tahun',4,/^[0-9]{4}$/,'READ_FILTER_YEAR');
+  }
+  text('periode',7,/^[0-9]{4}-(0[1-9]|1[0-2])$/,'READ_FILTER_PERIOD');
+  text('kantor_imigrasi',160,null,'READ_FILTER_OFFICE');
+  text('metric',64,/^[a-zA-Z0-9_]*$/,'READ_FILTER_METRIC');
+  if(opts.search)text('search',120,null,'READ_FILTER_SEARCH');
+  if(opts.sort){
+    text('sortBy',64,/^[a-zA-Z0-9_]*$/,'READ_FILTER_SORT');
+    const direction=String(input.sortDir||'asc').trim().toLowerCase();
+    if(direction!=='asc'&&direction!=='desc')throw new Error('READ_FILTER_SORT_DIRECTION_INVALID');
+    output.sortDir=direction;
+    const pageRaw=input.page===undefined||input.page===null||input.page===''?1:Number(input.page);
+    const sizeRaw=input.pageSize===undefined||input.pageSize===null||input.pageSize===''?20:Number(input.pageSize);
+    if(!Number.isSafeInteger(pageRaw)||pageRaw<1||pageRaw>100000)throw new Error('READ_FILTER_PAGE_INVALID');
+    if(!Number.isSafeInteger(sizeRaw)||sizeRaw<1||sizeRaw>100)throw new Error('READ_FILTER_PAGE_SIZE_INVALID');
+    output.page=pageRaw;
+    output.pageSize=Math.max(10,sizeRaw);
+  }
+  return output;
+}
+
 function getDashboardSummary(){
   requirePermission_('dashboard.read');
   const datasets=listDatasets();
@@ -12,6 +44,7 @@ function getResidencePermitDashboard(filters){
 }
 
 function getResidencePermitDashboard_(filters){
+  filters=normalizeReadFiltersV1_(filters);
   const cacheKey=readCacheKey_('dashboard',{dataset:'RESIDENCE_PERMIT_SERVICE_MONTHLY',filters:filters||{}});
   const cached=readCacheGet_(cacheKey);if(cached)return cached;
   const datasetKey='RESIDENCE_PERMIT_SERVICE_MONTHLY';
@@ -75,13 +108,14 @@ function getResidencePermitDashboard_(filters){
 
 function getPassportDashboard(filters){
   requirePermission_('dashboard.read');
-  const f=filters||{};
+  const f=normalizeReadFiltersV1_(filters);
   const year=String(f.tahun||'2026').trim();
   if(year==='2025')return getServiceDashboard_('PASSPORT_SERVICE_MONTHLY_2025',['m_paspor','walk_in','prioritas','percepatan','eazy','inovasi','bap'],f,'total_permohonan');
   return getServiceDashboard_('PASSPORT_SERVICE_MONTHLY',['biasa_24','biasa_48','elektronik_48','e_polikarbonat'],f,'total');
 }
 
 function getServiceDashboard_(datasetKey,serviceColumns,filters,totalColumn){
+  filters=normalizeReadFiltersV1_(filters);
   const cacheKey=readCacheKey_('dashboard',{dataset:datasetKey,filters:filters||{}});
   const cached=readCacheGet_(cacheKey);if(cached)return cached;
   const d=getActiveDatasetContract_(datasetKey);
@@ -132,11 +166,12 @@ function getServiceDashboard_(datasetKey,serviceColumns,filters,totalColumn){
 
 function getPassportMap(filters){
   requirePermission_('map.read');
-  const f=filters||{},year=String(f.tahun||'2026').trim();
+  const f=normalizeReadFiltersV1_(filters),year=String(f.tahun||'2026').trim();
   return year==='2025'?getServiceMap_('PASSPORT_SERVICE_MONTHLY_2025',f,'total_permohonan'):getServiceMap_('PASSPORT_SERVICE_MONTHLY',f,'total');
 }
 
 function getServiceMap_(datasetKey,filters,totalColumn){
+  filters=normalizeReadFiltersV1_(filters);
   const cacheKey=readCacheKey_('map',{dataset:datasetKey,filters:filters||{}});
   const cached=readCacheGet_(cacheKey);if(cached)return cached;
   const readiness=getOfficeReferenceStatus_();
@@ -181,6 +216,7 @@ function csvEscape_(value){
 
 function exportResidencePermitMonthly(filters){
   const user=requirePermission_('dataset.export');
+  filters=normalizeReadFiltersV1_(filters);
   const datasetKey='RESIDENCE_PERMIT_SERVICE_MONTHLY';
   const ss=getDb_();
   const registry=ss.getSheetByName(SHEETS.DATASET_REGISTRY);
@@ -221,6 +257,7 @@ function getPassportDrilldown(filters){
 
 function getServiceDrilldown_(datasetKey,filters,periodMode){
   requirePermission_('dataset.read');
+  filters=normalizeReadFiltersV1_(filters,{search:true,sort:true});
   const d=getActiveDatasetContract_(datasetKey),values=d.sheet.getDataRange().getValues();
   if(values.length<2)return {datasetKey,columns:[],rows:[],rowCount:0,totalRows:0,totalPages:0,page:1,pageSize:0};
   const header=values[0],hi=Object.fromEntries(header.map((x,n)=>[x,n]));
@@ -279,7 +316,7 @@ function getCrossServiceReporting(filters){
   return getCrossServiceReporting_(filters);
 }
 function getCrossServiceReporting_(filters){
-  const f=filters||{},periode=String(f.periode||'').trim().slice(0,7),kantor=String(f.kantor_imigrasi||'').trim().slice(0,200);
+  const f=normalizeReadFiltersV1_(filters),periode=f.periode,kantor=f.kantor_imigrasi;
   const residence=getResidencePermitDashboard_({periode,kantor_imigrasi:kantor,metric:'total'});
   const passport=getServiceDashboard_('PASSPORT_SERVICE_MONTHLY',['biasa_24','biasa_48','elektronik_48','e_polikarbonat'],{periode,kantor_imigrasi:kantor,metric:'total'});
   return buildCrossServiceReport_(residence,passport,{periode,kantor_imigrasi:kantor});
