@@ -17,15 +17,25 @@ function record(name,file,kind){
 function skipSpace(source,index){while(index<source.length&&/\s/.test(source[index]))index++;return index;}
 function skipCallArguments(source,index){
   if(source[index]!=='(')return index;
-  let depth=0,quote='',state='code';
+  let depth=0,quote='',state='code',inClass=false;
   for(let i=index;i<source.length;i++){
     const c=source[i],n=source[i+1];
     if(state==='line'){if(c==='\n')state='code';continue;}
     if(state==='block'){if(c==='*'&&n==='/'){i++;state='code';}continue;}
     if(state==='string'){if(c==='\\'){i++;continue;}if(c===quote)state='code';continue;}
+    if(state==='regex'){
+      if(c==='\\'){i++;continue;}
+      if(c==='[')inClass=true;else if(c===']')inClass=false;else if(c==='/'&&!inClass)state='code';
+      continue;
+    }
     if(c==='/'&&n==='/'){i++;state='line';continue;}
     if(c==='/'&&n==='*'){i++;state='block';continue;}
     if(c==="'"||c==='"'||c.charCodeAt(0)===96){quote=c;state='string';continue;}
+    if(c==='/'){
+      const prefix=source.slice(0,i).trimEnd(),previous=prefix.slice(-1);
+      const canStart="=(:,;!?{[|&".includes(previous)||['return','throw','case','delete','void','typeof','instanceof','in','of','yield','await'].some(word=>prefix.endsWith(word));
+      if(canStart){state='regex';inClass=false;continue;}
+    }
     if(c==='(')depth++;
     if(c===')'&&--depth===0)return i+1;
   }
