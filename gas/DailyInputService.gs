@@ -118,6 +118,42 @@ function provisionDailyInputStorageV1(){
 }
 function dailyStagingReady_(){return dailyStagingReadinessV1_().ready;}
 function getDailyStagingDb_(){return SpreadsheetApp.openById(dailyStagingId_());}
+function dailyRollbackAppendedRecordV1_(sh,recordId,submissionId){
+  if(!sh||!recordId||!submissionId)throw new Error('DAILY_ROLLBACK_INPUT_INVALID');
+  const lastColumn=sh.getLastColumn();
+  if(lastColumn<1)throw new Error('DAILY_ROLLBACK_SCHEMA_MISSING');
+  const headers=sh.getRange(1,1,1,lastColumn).getValues()[0].map(value=>String(value||'').trim());
+  const positions={};
+  ['record_id','submission_id'].forEach(key=>{
+    const matches=headers.reduce((found,value,index)=>value===key?found.concat(index):found,[]);
+    if(matches.length!==1)throw new Error('DAILY_ROLLBACK_SCHEMA_INVALID');
+    positions[key]=matches[0];
+  });
+  const lastRow=sh.getLastRow();
+  if(lastRow<2)return {ok:true,removed:false};
+  const rows=sh.getRange(2,1,lastRow-1,lastColumn).getValues();
+  const matches=[];
+  rows.forEach((row,index)=>{
+    if(String(row[positions.record_id]||'')===String(recordId))matches.push({rowNumber:index+2,submissionId:String(row[positions.submission_id]||'')});
+  });
+  if(matches.length===0)return {ok:true,removed:false};
+  if(matches.length!==1)throw new Error('DAILY_ROLLBACK_RECORD_ID_NOT_UNIQUE');
+  if(matches[0].submissionId!==String(submissionId))throw new Error('DAILY_ROLLBACK_SUBMISSION_ID_MISMATCH');
+  sh.deleteRow(matches[0].rowNumber);
+  SpreadsheetApp.flush();
+  const afterLast=sh.getLastRow();
+  if(afterLast>=2){
+    const after=sh.getRange(2,1,afterLast-1,lastColumn).getValues();
+    if(after.some(row=>String(row[positions.record_id]||'')===String(recordId)))
+      throw new Error('DAILY_ROLLBACK_VERIFICATION_FAILED');
+  }
+  return {ok:true,removed:true};
+}
+function dailyThrowAuditRollbackFailureV1_(recordId,auditError,rollbackError){
+  throw new Error('DAILY_AUDIT_RECONCILIATION_REQUIRED: '+String(recordId||'')+
+    ': audit='+String(auditError&&auditError.message||auditError)+
+    '; rollback='+String(rollbackError&&rollbackError.message||rollbackError));
+}
 function dailyAppendAudit_(user,action,datasetKey,batchId,affectedRows,status,details){
   const ss=getDailyStagingDb_(),name='DAILY_INPUT_AUDIT';
   let sh=ss.getSheetByName(name);
@@ -331,7 +367,7 @@ function saveDailyDraft(payload){
     const rec=dailyRowArray_(p,office,'DRAFT',1,null,'',user,now,dailyPayloadHash_(p));
     sh.appendRow(rec);
     try{dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey}));}
-    catch(e){sh.deleteRow(sh.getLastRow());throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
+    catch(e){try{dailyRollbackAppendedRecordV1_(sh,rec[0],p.submissionId);}catch(rollbackError){dailyThrowAuditRollbackFailureV1_(rec[0],e,rollbackError);}throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
     return {ok:true,recordId:rec[0],status:'DRAFT'};
   }finally{lock.releaseLock();}
 }
@@ -363,7 +399,7 @@ function submitDailyInput(payload){
     const nextRevision=latest?latest.revision+1:1,source=(latest&&(latest.status==='VOID'||latest.status==='REJECTED'))?latest:null;
     const rec=dailyRowArray_(p,office,'SUBMITTED',nextRevision,source,'',user,now,hash);sh.appendRow(rec);
     try{dailyAppendAudit_(user,'DAILY_SUBMIT',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,total:p.total}));}
-    catch(e){sh.deleteRow(sh.getLastRow());throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
+    catch(e){try{dailyRollbackAppendedRecordV1_(sh,rec[0],p.submissionId);}catch(rollbackError){dailyThrowAuditRollbackFailureV1_(rec[0],e,rollbackError);}throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
     return {ok:true,recordId:rec[0],status:'SUBMITTED',total:p.total};
   }finally{lock.releaseLock();}
 }
@@ -408,7 +444,7 @@ function correctDailySubmission(recordId,payload,reason){
     const office=dailyOffice_(p.officeKey),now=nowIso_(),revision=source.revision+1,rec=dailyRowArray_(p,office,'SUBMITTED',revision,source,why,user,now,hash);
     rec[22]=why;sh.appendRow(rec);
     try{dailyAppendAudit_(user,'DAILY_CORRECTION_SUBMIT',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({sourceRecordId:source.recordId,revision,reason:why,total:p.total}));}
-    catch(e){sh.deleteRow(sh.getLastRow());throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
+    catch(e){try{dailyRollbackAppendedRecordV1_(sh,rec[0],p.submissionId);}catch(rollbackError){dailyThrowAuditRollbackFailureV1_(rec[0],e,rollbackError);}throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
     return {ok:true,recordId:rec[0],sourceRecordId:source.recordId,revision,status:'SUBMITTED'};
   }finally{lock.releaseLock();}
 }
@@ -429,7 +465,7 @@ function voidDailySubmission(recordId,reason){
     const office=dailyOffice_(p.officeKey),rec=dailyRowArray_(p,office,'VOID',source.revision+1,source,why,user,userNow,dailyPayloadHash_(p));
     rec[21]=why;sh.appendRow(rec);
     try{dailyAppendAudit_(user,'DAILY_VOID',contract.datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({sourceRecordId:source.recordId,reason:why,revision:source.revision+1}));}
-    catch(e){sh.deleteRow(sh.getLastRow());throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
+    catch(e){try{dailyRollbackAppendedRecordV1_(sh,rec[0],p.submissionId);}catch(rollbackError){dailyThrowAuditRollbackFailureV1_(rec[0],e,rollbackError);}throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
     return {ok:true,recordId:rec[0],sourceRecordId:source.recordId,status:'VOID',revision:source.revision+1};
   }finally{lock.releaseLock();}
 }
@@ -458,7 +494,7 @@ function reopenDailySubmission(recordId,reason){
     sh.appendRow(rec);
     try{dailyAppendAudit_(user,'DAILY_REOPEN',contract.datasetKey,p.submissionId,1,'SUCCESS',
       JSON.stringify({sourceRecordId:source.recordId,revision:source.revision+1,reason:why}));}
-    catch(e){sh.deleteRow(sh.getLastRow());throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
+    catch(e){try{dailyRollbackAppendedRecordV1_(sh,rec[0],p.submissionId);}catch(rollbackError){dailyThrowAuditRollbackFailureV1_(rec[0],e,rollbackError);}throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
     return {ok:true,recordId:rec[0],sourceRecordId:source.recordId,status:'DRAFT',revision:source.revision+1};
   }finally{lock.releaseLock();}
 }
