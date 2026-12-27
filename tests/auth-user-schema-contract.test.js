@@ -80,4 +80,43 @@ for(const invalidHeaders of [
     'Ambiguous or noncanonical PERMISSIONS schema fails closed');
 }
 
+
+const writeHelperStart=auth.indexOf('const USER_WRITE_HEADERS_V1_ = Object.freeze([');
+const writeHelperEnd=auth.indexOf('\nfunction adminCreateUser(',writeHelperStart);
+assert(writeHelperStart>=0&&writeHelperEnd>writeHelperStart,'User write schema helpers exist');
+const writeSource=auth.slice(writeHelperStart,writeHelperEnd);
+const writeHarness=new Function(writeSource+'\nreturn {getUserWriteHeaderIndexV1_,buildUserWriteRowV1_};')();
+{
+  const canonical=['user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at'];
+  const reordered=['email','user_id','role','display_name','status','created_at','updated_at','salt','password_hash'];
+  const index=writeHarness.getUserWriteHeaderIndexV1_(reordered);
+  const row=writeHarness.buildUserWriteRowV1_(reordered,index,{
+    userId:'u-2',email:'admin@agency.go.id',displayName:'Admin',role:'ADMIN'
+  },'2026-12-28T06:00:00+07:00');
+  assert.equal(row[index.email],'admin@agency.go.id');
+  assert.equal(row[index.user_id],'u-2');
+  assert.equal(row[index.display_name],'Admin');
+  assert.equal(row[index.role],'ADMIN');
+  assert.equal(row[index.status],'ACTIVE');
+  assert.equal(row[index.created_at],row[index.updated_at]);
+  assert.equal(row.length,canonical.length,'Mapped row retains exact schema width');
+}
+for(const invalid of [
+  ['user_id','email','display_name','role','status','password_hash','salt','created_at','created_at'],
+  ['user_id','email','display_name','role','status','password_hash','salt','created_at'],
+  ['user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at','extra'],
+  ['user_id','mail','display_name','role','status','password_hash','salt','created_at','updated_at']
+]){
+  assert.throws(()=>writeHarness.getUserWriteHeaderIndexV1_(invalid),/USERS_SCHEMA_INVALID/,
+    'Admin user writes reject missing, duplicate, or extra USERS columns');
+}
+assert(/getUserWriteHeaderIndexV1_\(headers\)/.test(auth.slice(auth.indexOf('function adminCreateUser('))),
+  'Admin create validates USERS schema');
+assert(!/headers\.indexOf\('email'\)/.test(auth.slice(auth.indexOf('function adminCreateUser('))),
+  'Admin create does not assume email column position');
+assert(/buildUserWriteRowV1_\(headers,index/.test(auth.slice(auth.indexOf('function adminCreateUser('))),
+  'Admin create writes by validated header index');
+assert(/buildUserWriteRowV1_\(headers,index/.test(auth.slice(auth.indexOf('function bootstrapAdmin_('))),
+  'Private bootstrap writes by validated header index');
+
 console.log('Auth user schema contract passed: USERS and PERMISSIONS schema integrity, duplicate identity rejection, and active-user mapping.');
