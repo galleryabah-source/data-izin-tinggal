@@ -90,6 +90,19 @@ function sha256Hex_(text){
 }
 function createResidencePermitSnapshot(){
   requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    // Reauthorize after waiting before reading source or creating Drive artifacts.
+    requirePermission_('admin.config');
+    return createResidencePermitSnapshotLocked_();
+  }finally{
+    lock.releaseLock();
+  }
+}
+
+function createResidencePermitSnapshotLocked_(){
+  requirePermission_('admin.config');
   const cfg=backupConfig_();
   if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
   const source=getDb_(),datasetKey='RESIDENCE_PERMIT_SERVICE_MONTHLY';
