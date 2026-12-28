@@ -85,7 +85,14 @@ jobs:
             cat "$RUNNER_TEMP/deployments-before.txt"
             exit 1
           fi
-          echo "Rollback target exists and the configured production deployment ID resolves exactly once."
+          current_version="$(printf '%s\\n' "$deployment_matches" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\\1/p')"
+          if ! [[ "$current_version" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Unable to resolve the current production deployment to a numeric immutable version."
+            printf '%s\\n' "$deployment_matches"
+            exit 1
+          fi
+          echo "CURRENT_APPS_SCRIPT_VERSION=$current_version" >> "$GITHUB_ENV"
+          echo "Rollback target exists; current production version $current_version will be recorded."
 
       - name: Update the existing production deployment to the selected version
         working-directory: gas
@@ -105,6 +112,7 @@ jobs:
         env:
           TARGET_VERSION: ${{ inputs.target_version }}
           ROLLBACK_REASON: ${{ inputs.reason }}
+          CURRENT_APPS_SCRIPT_VERSION: ${{ env.CURRENT_APPS_SCRIPT_VERSION }}
         run: |
           set -euo pipefail
           mkdir -p ../artifacts
@@ -130,6 +138,7 @@ jobs:
             ref: process.env.GITHUB_REF,
             environment: "production",
             appsScriptDeploymentId: process.env.APPS_SCRIPT_DEPLOYMENT_ID,
+            previousAppsScriptVersion: Number(process.env.CURRENT_APPS_SCRIPT_VERSION),
             targetVersion: Number(process.env.TARGET_VERSION),
             reason: process.env.ROLLBACK_REASON
           };
