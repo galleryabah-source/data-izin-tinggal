@@ -77,7 +77,8 @@ function getBackupSnapshotReconciliationPreviewV1(){
     item.lifecycleAssessment=evaluateBackupSnapshotAuditLifecycleV1_(item.auditCorrelation,item.manifestStatus);
     items.push(item);
   }
-  return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,returned:items.length,truncated,auditCorrelationSummary:{available:auditIndex.available,invalidEventCount:auditIndex.invalidEventCount||0,duplicateEventCount:auditIndex.duplicateEventCount||0},items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
+  const lifecycleSummary={};items.forEach(item=>{const status=String(item.lifecycleAssessment&&item.lifecycleAssessment.status||'UNAVAILABLE');lifecycleSummary[status]=(lifecycleSummary[status]||0)+1;});
+  return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,returned:items.length,truncated,auditCorrelationSummary:{available:auditIndex.available,invalidEventCount:auditIndex.invalidEventCount||0,duplicateEventCount:auditIndex.duplicateEventCount||0},lifecycleSummary,items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
 }
 
 
