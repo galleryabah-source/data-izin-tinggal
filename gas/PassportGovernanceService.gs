@@ -117,9 +117,11 @@ function createPassportServiceSnapshotLocked_(){
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
   const filename='BACKUP_PASSPORT_SERVICE_MONTHLY_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
-  const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
-  let manifest=null,finalizationStarted=false;
+  const backup=SpreadsheetApp.create(filename);
+  let backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
   try{
+  backupId=backup.getId();
+  dataSheet=backup.getSheets()[0];
   dataSheet.setName('PASSPORT_SERVICE_MONTHLY');
   dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);
   manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
@@ -201,9 +203,11 @@ function createPassportServiceMonthly2025SnapshotLocked_(){
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
   const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
-  const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
-  let manifest=null,finalizationStarted=false;
+  const backup=SpreadsheetApp.create(filename);
+  let backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
   try{
+  backupId=backup.getId();
+  dataSheet=backup.getSheets()[0];
   dataSheet.setName(datasetKey);
   dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);
   manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
