@@ -155,6 +155,16 @@ function kanwilBuildExistingIdempotencyIndexV1_(rows,keyIndex,hashIndex){
   return index;
 }
 function kanwilCheckpointV1_(sheets,names){const out={};names.forEach(name=>out[name]=sheets[name].getLastRow());return out;}
+function kanwilRollbackOrThrowV1_(sheets,checkpoint,operation,originalError){
+  try{
+    kanwilRollbackV1_(sheets,checkpoint);
+    return {ok:true,rolledBack:true};
+  }catch(rollbackError){
+    throw new Error('KANWIL_RECONCILIATION_REQUIRED:'+String(operation||'UNKNOWN')+
+      ': write='+String(originalError&&originalError.message||originalError)+
+      '; rollback='+String(rollbackError&&rollbackError.message||rollbackError));
+  }
+}
 function kanwilRollbackV1_(sheets,checkpoint){
   Object.keys(checkpoint).reverse().forEach(name=>{
     const extra=sheets[name].getLastRow()-checkpoint[name];
@@ -239,7 +249,7 @@ function saveKanwilApplication(payload){
       kanwilAppendEventV1_(sheets,'',stagingId,'INTAKE_CREATED','',intakeState,1,hash,user.email,reason,correlationId);
       kanwilAppendAuditV1_(sheets,batchId,'',stagingId,user.email,'INTAKE_CREATED',reason,correlationId);
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
+      kanwilRollbackOrThrowV1_(sheets,checkpoint,'KANWIL_TRANSACTION',error);
       throw new Error('KANWIL_STAGING_WRITE_FAILED: '+String(error&&error.message||error));
     }
     return {ok:true,batchId,stagingId,state:intakeState,validationErrors:completenessErrors,idempotent:false};
@@ -428,7 +438,7 @@ function saveKanwilImportBatch(payload){
       sheets.events.getRange(sheets.events.getLastRow()+1,1,eventRows.length,eventRows[0].length).setValues(eventRows);
       kanwilAppendAuditV1_(sheets,batchId,'','',user.email,'FILE_IMPORT','Imported '+stageRows.length+' rows; '+invalidCount+' require validation',correlationId,fileId);
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
+      kanwilRollbackOrThrowV1_(sheets,checkpoint,'KANWIL_TRANSACTION',error);
       if(driveFile){try{driveFile.setTrashed(true);}catch(cleanupError){}}
       throw new Error('KANWIL_IMPORT_WRITE_FAILED: '+String(error&&error.message||error));
     }
@@ -599,7 +609,7 @@ function reconcileKanwilBatch(batchId){
       kanwilAppendAuditV1_(sheets,id,'','',user.email,'BATCH_RECONCILIATION',
         result.status+'; '+result.mismatches.length+' mismatch(es)',correlationId);
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
+      kanwilRollbackOrThrowV1_(sheets,checkpoint,'KANWIL_TRANSACTION',error);
       throw new Error('KANWIL_RECONCILIATION_WRITE_FAILED: '+String(error&&error.message||error));
     }
     return {ok:true,reconciliationId,batchId:id,...result,createdAt,canonicalWrites:false};
@@ -954,7 +964,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
         kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVIEW_REJECT',why,correlationId);
       }
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
+      kanwilRollbackOrThrowV1_(sheets,checkpoint,'KANWIL_TRANSACTION',error);
       if(existingRecordIndex>0&&previousRecordRow){try{sheets.records.getRange(existingRecordIndex+1,1,1,previousRecordRow.length).setValues([previousRecordRow]);}catch(recordRollbackError){}}
       sheets.staging.getRange(index+1,h.review_state+1).setValue(previous.review);
       sheets.staging.getRange(index+1,h.state+1).setValue(previous.state);
@@ -1023,7 +1033,7 @@ function commitKanwilApplication(stagingId,reason){
       kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,why,correlationId);
       kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'COMMIT',why,correlationId);
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
+      kanwilRollbackOrThrowV1_(sheets,checkpoint,'KANWIL_TRANSACTION',error);
       sheets.staging.getRange(index+1,h.state+1).setValue(state);
       sheets.staging.getRange(index+1,h.review_state+1).setValue(String(row[h.review_state]||''));
       sheets.staging.getRange(index+1,h.updated_at+1).setValue(previousUpdatedAt);
