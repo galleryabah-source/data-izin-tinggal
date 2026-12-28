@@ -88,4 +88,5 @@ assert.equal(liveResult.checks.live_snapshotChecksumMatches,true);
 assert.equal(liveResult.checks.live_manifestChecksumMatches,true);
 assert.equal(liveResult.checks.live_schemaSignatureMatches,true);
 assert.equal(liveResult.checks.live_folderMembershipMatches,true);
-\nconsole.log('Snapshot verification evidence reader contract: PASS');
+
+console.log('Snapshot verification evidence reader contract: PASS');
