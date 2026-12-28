@@ -12,6 +12,8 @@ assert(workflow.includes('group: deploy-gas-refs/heads/main'),'rollback shares t
 assert(workflow.includes('clasp versions'),'rollback target is checked against retained immutable versions');
 assert(workflow.includes("awk -v target=\"$TARGET_VERSION\""),'rollback target must exactly match a listed version');
 assert(workflow.includes('clasp deployments'),'deployment mapping is captured for evidence');
+assert(workflow.includes('deployment_match_count')&&workflow.includes('Expected exactly one existing deployment'),'rollback requires exactly one existing production deployment match');
+assert(workflow.includes('deployment_after_count'),'rollback requires a unique post-update deployment match');
 assert(workflow.includes('clasp deploy \\\n            --deploymentId "$APPS_SCRIPT_DEPLOYMENT_ID" \\\n            --versionNumber "$TARGET_VERSION"'),'rollback updates the existing deployment to the selected version');
 assert(!workflow.includes('clasp push'),'rollback must not push source');
 assert(!workflow.includes('clasp version '),'rollback must not create a new Apps Script version');
