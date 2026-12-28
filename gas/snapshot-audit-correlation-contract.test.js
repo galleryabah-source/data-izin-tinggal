@@ -45,10 +45,10 @@ result=run([header,row('e1','BACKUP_SNAPSHOT_CREATE','SUCCESS')],{throwRead:true
 assert.equal(result.available,false,'audit read failure remains unavailable');
 
 const assessmentStart=source.indexOf('function evaluateBackupSnapshotAuditLifecycleV1_(');
-const assessmentEnd=source.indexOf('\\nfunction ',assessmentStart+10);
+const assessmentEnd=source.indexOf('\nfunction ',assessmentStart+10);
 assert(assessmentStart>=0&&assessmentEnd>assessmentStart,'snapshot lifecycle assessment helper exists');
 const assessmentSource=source.slice(assessmentStart,assessmentEnd);
-const assess=new Function(assessmentSource+'\\nreturn evaluateBackupSnapshotAuditLifecycleV1_;')();
+const assess=new Function(assessmentSource+'\nreturn evaluateBackupSnapshotAuditLifecycleV1_;')();
 const base={available:true,eventCount:3,createStatus:'PENDING_FINALIZATION',finalizeStatus:'SUCCESS',verifyStatus:'NOT_FOUND'};
 assert.equal(assess(base,'COMPLETE').status,'LIVE_VERIFY_REQUIRED');
 assert.equal(assess({...base,verifyStatus:'FAILED'},'COMPLETE').status,'LATEST_VERIFY_FAILED');
