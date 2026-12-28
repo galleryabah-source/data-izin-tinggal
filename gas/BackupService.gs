@@ -30,6 +30,7 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
   const duplicateEventId=!eventId||values.slice(1).filter(r=>String(r[i.event_id]||'')===eventId).length!==1;
   let details;
   try{details=JSON.parse(String(row[i.details]||''));}catch(error){return {available:true,valid:false,integrityVerified:false,status:'AUDIT_DETAILS_INVALID',eventId};}
+  if(!details||typeof details!=='object'||Array.isArray(details))return {available:true,valid:false,integrityVerified:false,status:'AUDIT_DETAILS_INVALID',eventId};
   const checks={
     eventIdMatches:Boolean(eventId)&&details.auditEventId===eventId&&!duplicateEventId,
     identityMatches:details.datasetKey===key&&details.snapshotSpreadsheetId===snapshotId,
