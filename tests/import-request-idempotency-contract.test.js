@@ -25,7 +25,12 @@ assert.ok(lookup.includes("latest.status==='SUCCESS'")&&lookup.includes('replay:
 assert.ok(lookup.includes('IMPORT_IDEMPOTENCY_RECONCILIATION_REQUIRED'),'ambiguous in-flight requests fail closed');
 const commit=fn(importer,'commitImportInternalV1_');
 assert.ok(commit.includes('normalizeImportRequestKeyV1_(requestKey)'),'canonical import transaction requires a validated request key');
-assert.ok(commit.includes('fingerprintImportRequestV1_(schema,matrix.slice(1),check.valid,sourceProvenance)')&&commit.includes('findImportRequestV1_('),'idempotency lookup runs under the import transaction');
+const validation=fn(importer,'validateRows_');
+assert.ok(validation.includes('options&&options.ignoreExisting'),'replay fingerprint validation can ignore already-committed business keys');
+assert.ok(commit.includes('validateRows_(schema,sourceRows,{ignoreExisting:true})')&&commit.includes('fingerprintImportRequestV1_(schema,sourceRows,candidate.valid,sourceProvenance)')&&commit.includes('findImportRequestV1_('),
+  'request fingerprint is built from payload-only validation before existing-row duplicate checks');
+assert.ok(commit.indexOf('findImportRequestV1_(')<commit.indexOf('const check=validateRows_(schema,sourceRows)'),'successful replay is resolved before ordinary existing-row duplicate validation');
+assert.ok(commit.indexOf('findImportRequestV1_(')<commit.indexOf('assertPeriodsOpenForImport_('),'a replay returns prior success without being blocked by a subsequently closed period');
 assert.ok(commit.indexOf('findImportRequestV1_(')<commit.indexOf('ensureDatasetLockedV1_('),'retry is resolved before dataset provisioning');
 assert.ok(commit.includes('idempotentReplay:true'),'retry response is explicitly marked');
 assert.ok(fn(importer,'commitImport').includes('commitImportInternalV1_(pastedText,null,requestKey)'),

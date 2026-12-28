@@ -38,7 +38,7 @@ function assertImportCellSafeV1_(value,key){
   const candidate=value.replace(/^[\s\uFEFF]+/,'');
   if(/^[=+\-@]/.test(candidate))throw new Error('IMPORT_FORMULA_INJECTION_BLOCKED: '+String(key||'cell'));
 }
-function validateRows_(schema,rows){
+function validateRows_(schema,rows,options){
   if(rows.length>APP.MAX_IMPORT_ROWS)throw new Error('Maksimum '+APP.MAX_IMPORT_ROWS+' baris per import.');
   const errors=[],valid=[],duplicateRows=[];
   const contract=schema.contractKey?DATASET_CONTRACTS[schema.contractKey]:null;
@@ -52,7 +52,7 @@ function validateRows_(schema,rows){
   }
   const seen={};
   let existing={};
-  if(contract){
+  if(contract&&!(options&&options.ignoreExisting)){
     const dataset=getDatasetBySignature_(schema.signature);
     if(dataset){
       const sh=getDb_().getSheetByName(dataset.sheetName),values=sh.getDataRange().getValues(),header=values[0]||[],hi=Object.fromEntries(header.map((x,i)=>[x,i])),pi=hi.periode,oi=hi.kantor_imigrasi;
@@ -181,17 +181,25 @@ function commitImportInternalV1_(pastedText,sourceProvenance,requestKey){
   try{
     // Reauthorize after waiting. All transaction state is evaluated under one lock.
     const user=requirePermission_('dataset.import');
-    const check=validateRows_(schema,matrix.slice(1));if(!check.valid.length)throw new Error('Tidak ada baris valid untuk diimpor.');
-    if(DATASET_CONTRACTS[schema.contractKey||''])assertPeriodsOpenForImport_(schema.contractKey,check.valid);
+    const sourceRows=matrix.slice(1);
+    // First validate the submitted payload without comparing it to already-committed
+    // business keys. A successful retry must be recognized before existing rows can
+    // make every submitted row look like a duplicate.
+    const candidate=validateRows_(schema,sourceRows,{ignoreExisting:true});
+    if(!candidate.valid.length)throw new Error('Tidak ada baris valid untuk diimpor.');
     // Validate both journals before dataset provisioning to avoid orphan metadata
     // when the import/audit schema is absent or malformed.
     const journal=assertImportJournalReadyV1_(getDb_());
-    const fingerprint=fingerprintImportRequestV1_(schema,matrix.slice(1),check.valid,sourceProvenance),batchId=normalizedRequestKey+'.'+fingerprint;
+    const fingerprint=fingerprintImportRequestV1_(schema,sourceRows,candidate.valid,sourceProvenance),batchId=normalizedRequestKey+'.'+fingerprint;
     const prior=findImportRequestV1_(journal.importLog,normalizedRequestKey,fingerprint);
     if(prior&&prior.replay){
       const existingDataset=getDatasetBySignature_(schema.signature);
       return {ok:true,idempotentReplay:true,batchId,datasetKey:prior.datasetKey,inserted:prior.inserted,rejected:prior.rejected,duplicates:prior.duplicates,rowCount:existingDataset?existingDataset.rowCount:null,cacheGeneration:null};
     }
+    // New request keys still obey the ordinary business-duplicate and period gates.
+    const check=validateRows_(schema,sourceRows);
+    if(!check.valid.length)throw new Error('Tidak ada baris valid untuk diimpor.');
+    if(DATASET_CONTRACTS[schema.contractKey||''])assertPeriodsOpenForImport_(schema.contractKey,check.valid);
     const dataset=ensureDatasetLockedV1_(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName);
     const start=sh.getLastRow()+1,importLog=journal.importLog;
     const statusIndex=journal.statusIndex,errorIndex=journal.errorIndex;
