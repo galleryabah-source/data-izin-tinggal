@@ -8,7 +8,7 @@ const source=fs.readFileSync(path.join(__dirname,'..','gas/ImportService.gs'),'u
 function extract(name){
   const start=source.indexOf('function '+name+'(');
   assert.notEqual(start,-1,'missing helper '+name);
-  const end=source.indexOf('\\nfunction ',start+1);
+  const end=source.indexOf('\nfunction ',start+1);
   return source.slice(start,end<0?source.length:end);
 }
 const context={
@@ -19,7 +19,7 @@ const context={
   }
 };
 vm.createContext(context);
-vm.runInContext(extract('normalizeImportRequestKeyV1_')+'\\n'+extract('fingerprintImportRequestV1_')+'\\n'+extract('findImportRequestV1_'),context);
+vm.runInContext(extract('normalizeImportRequestKeyV1_')+'\n'+extract('fingerprintImportRequestV1_')+'\n'+extract('findImportRequestV1_'),context);
 const key='123e4567-e89b-42d3-a456-426614174000';
 assert.equal(context.normalizeImportRequestKeyV1_(key),key);
 assert.throws(()=>context.normalizeImportRequestKeyV1_('not-a-uuid'),/IMPORT_REQUEST_KEY_INVALID/);
