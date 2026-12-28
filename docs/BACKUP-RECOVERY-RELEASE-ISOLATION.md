@@ -165,3 +165,18 @@ This closes a Node-level behavioral coverage gap around cleanup outcomes. It doe
 ## CI finding — snapshot handle-state assertion — 2026-12-28
 
 The first workflow pair after registering the artifact cleanup test failed at the existing snapshot creation serialization contract. The implementation's declaration had been expanded to include `backupId` and `dataSheet` in the same `let` statement, while the test still searched for the earlier exact substring `let manifest=null,finalizationStarted=false;`. The assertion was stale; the failure occurred before the new cleanup helper test ran. Updated the assertion to match the complete handle-state declaration while retaining the checks for try/catch placement, ordering, and finalization ownership. No production Apps Script logic was changed for this correction. Fresh CI is required.
+
+
+## Read-only orphan/reconciliation inventory preview — 2026-12-28
+
+Added `getBackupSnapshotReconciliationPreviewV1()` as a protected, read-only RPC (`audit.read`) and classified it in `RpcManifest.js`. It enumerates backup-named files in the configured folder, caps the returned inventory at 200 items, and inspects manifest identity/status without modifying Drive or Sheets.
+
+Current classifications deliberately remain review-only:
+- missing or unreadable manifest;
+- duplicate manifest keys;
+- dataset identity mismatch;
+- spreadsheet ID mismatch;
+- incomplete/non-COMPLETE manifest;
+- COMPLETE manifest that still requires live verification evidence.
+
+The response declares `readOnly:true`, `restoreEnabled:false`, and `PREVIEW_ONLY_NO_DELETE_NO_REPAIR`. It performs no trash, delete, manifest repair, audit append, or spreadsheet write. A COMPLETE manifest is not treated as proof of integrity. This is an inventory preview, not an automated orphan detector or reconciler; manual/external Drive files outside the configured folder and files whose names do not match the known prefixes are not enumerated. CI and UI integration remain pending.
