@@ -207,8 +207,9 @@ function saveKanwilApplication(payload){
   if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
   const completenessErrors=kanwilOperationalCompletenessErrorsV1_(p);
   const intakeState=completenessErrors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED';
-  const hash=kanwilHashV1_(p),lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();
+  const hash=kanwilHashV1_(p),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const existing=values.slice(1).find(r=>String(r[h.idempotency_key]||'')===submissionId);
     if(existing){
@@ -291,8 +292,9 @@ function saveKanwilImportBatch(payload){
   const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
   if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
   const contractVersion='KANWIL_PERMIT_APPLICATION_V1',parserVersion=kanwilSafeCellTextV1_(String(x.parserVersion||'browser-parser-v1').slice(0,80));
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),files=sheets.files.getDataRange().getValues(),fh=kanwilHeader_(sheets.files);
     const batchRows=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
     const priorFileMatches=files.slice(1).filter(r=>
@@ -577,8 +579,9 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
 function reconcileKanwilBatch(batchId){
   let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
   if(!id)throw new Error('KANWIL_RECONCILIATION_BATCH_REQUIRED');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),batchRows=kanwilRowsAsObjectsV1_(sheets.batches);
     const matches=batchRows.filter(row=>String(row.batch_id||'')===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_BATCH_ID_NOT_UNIQUE':'KANWIL_BATCH_NOT_FOUND');
@@ -713,8 +716,9 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
 function inspectKanwilRecovery(batchId){
   let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
   if(!id)throw new Error('KANWIL_RECOVERY_BATCH_REQUIRED');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),batchRows=kanwilRowsAsObjectsV1_(sheets.batches);
     const matches=batchRows.filter(row=>String(row.batch_id||'')===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_BATCH_ID_NOT_UNIQUE':'KANWIL_BATCH_NOT_FOUND');
@@ -739,8 +743,9 @@ function permanentlyDeleteKanwilUatSampleV1(stagingId,reason){
   let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
   if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
   if(!id||!why)throw new Error('KANWIL_UAT_DELETE_INPUT_REQUIRED');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=rows.findIndex((row,i)=>i>0&&String(row[h.staging_id]||'')===id);
     if(index<1)throw new Error('KANWIL_UAT_SAMPLE_NOT_FOUND');
@@ -763,8 +768,9 @@ function cancelKanwilIncompleteEntriesV1(reason){
   let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),why=String(reason||'').trim();
   if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
   if(!why)throw new Error('KANWIL_CANCELLATION_REASON_REQUIRED');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const records=kanwilRowsAsObjectsV1_(sheets.records),committedStages=new Set(records.map(r=>String(r.source_staging_id||'')));
     const targets=[];
@@ -808,8 +814,9 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
   let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
   const expected=Number(expectedRevision);
   if(!id||!Number.isInteger(expected)||expected<1||!why)throw new Error('KANWIL_REVISION_REQUEST_INVALID');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const matches=rows.map((r,i)=>({r,i})).filter(x=>x.i>0&&String(x.r[h.staging_id])===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND');
@@ -877,8 +884,9 @@ function reviewKanwilApplication(stagingId,decision,reason){
   const action=String(decision||'').trim().toUpperCase(),why=String(reason||'').trim();
   if(!id||!['APPROVE','REJECT'].includes(action))throw new Error('KANWIL_REVIEW_REQUEST_INVALID');
   if(!why)throw new Error('KANWIL_REVIEW_REASON_REQUIRED');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),v=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=v.findIndex((r,i)=>i>0&&String(r[h.staging_id])===id);if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
     const row=v[index],state=String(row[h.state]),now=nowIso_(),hash=String(row[h.payload_sha256]||'');
@@ -967,8 +975,9 @@ function reviewKanwilApplication(stagingId,decision,reason){
 function commitKanwilApplication(stagingId,reason){
   let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
   if(!id||!why)throw new Error('KANWIL_COMMIT_FIELDS_REQUIRED');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),v=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=v.findIndex((r,i)=>i>0&&String(r[h.staging_id])===id);if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
     const row=v[index],state=String(row[h.state]);
@@ -1106,8 +1115,9 @@ function resolveKanwilDuplicateV1(stagingId,resolution,reason){
   const choice=String(resolution||'').trim().toUpperCase(),why=String(reason||'').trim();
   const allowed=['CONFIRMED_DUPLICATE','POSSIBLE_REVISION','ESCALATE'];
   if(!id||!allowed.includes(choice)||why.length<8)throw new Error('KANWIL_DUPLICATE_RESOLUTION_INVALID');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);user=requireBackOfficeAccess_();
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),header=kanwilHeader_(sheets.staging);
     const index=values.findIndex((row,i)=>i>0&&String(row[header.staging_id]||'')===id);
     if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
