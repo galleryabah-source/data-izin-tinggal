@@ -15,6 +15,7 @@ function getBackupRecoveryCenterV1(){
       freshnessBasis:d.snapshot&&d.snapshot.freshnessBasis||'UNKNOWN',
       integrityVerified:d.snapshot&&d.snapshot.integrityVerified===true,
       integrityStatus:d.snapshot&&d.snapshot.integrityStatus||'UNKNOWN',
+      verificationEvidence:d.snapshot&&d.snapshot.spreadsheetId?getLatestSnapshotVerificationEvidenceV1_(d.datasetKey,d.snapshot.spreadsheetId):{available:false,valid:false,integrityVerified:false,status:'NO_SNAPSHOT'},
       lastUpdated:d.snapshot&&d.snapshot.lastUpdated||''
     }
   }));
