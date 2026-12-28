@@ -122,6 +122,7 @@ function saveRunningText(payload){
   if(startAt&&!Number.isFinite(startMs))throw new Error('Waktu mulai tidak valid.');
   if(endAt&&!Number.isFinite(endMs))throw new Error('Waktu selesai tidak valid.');
   if(startAt&&endAt&&startMs>endMs)throw new Error('Waktu mulai tidak boleh melewati waktu selesai.');
+  requirePermission_('admin.config');
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try{
@@ -141,6 +142,7 @@ function saveRunningText(payload){
 function deleteRunningText(contentId){
   const id=String(contentId||'').trim();
   if(!id)throw new Error('contentId wajib diisi.');
+  requirePermission_('admin.config');
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try{
