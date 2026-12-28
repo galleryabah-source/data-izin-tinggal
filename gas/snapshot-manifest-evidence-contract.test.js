@@ -22,5 +22,5 @@ assert.notEqual(first,api.getSnapshotManifestFingerprintV1_([manifest[0],manifes
 assert(backup.includes('manifestFingerprint=getSnapshotManifestFingerprintV1_(manifestValues)'),'Residence verifier fingerprints complete manifest');
 assert(backup.includes('result.auditEventId=eventId') && backup.includes('JSON.stringify(result),eventId'),'Residence verifier returns persisted audit event ID');
 assert(passport.includes('manifestFingerprint=getSnapshotManifestFingerprintV1_(mv)') && passport.includes('appendSnapshotVerificationAuditV1_(result)'),'Passport verifiers fingerprint complete manifest');
-assert((passport.match(/result\.auditEventId=appendAudit_\(/g)||[]).length===2,'Both Passport verifiers return persisted audit event IDs');
+assert((passport.match(/appendSnapshotVerificationAuditV1_\(result\)/g)||[]).length===2,'Both Passport verifiers append correlated persisted audit event IDs');
 console.log('Snapshot manifest evidence fingerprint contract: PASS');
