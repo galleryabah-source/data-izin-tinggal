@@ -25,4 +25,4 @@ const fallbackId=api.appendAudit_('TEST','','',0,undefined,undefined);
 assert.equal(fallbackId,'evidence-event-uuid');
 assert.equal(storedRow[7],'SUCCESS','existing default status behavior is preserved');
 assert.equal(storedRow[8],'','existing empty details behavior is preserved');
-console.log('Audit event correlation ID contract: PASS');
+const beforeOverrideCalls=uuidCalls;\nstoredRow=null;\nconst suppliedId=api.appendAudit_('BACKUP_SNAPSHOT_VERIFY','DATASET_X','snapshot-2',12,'SUCCESS','{\\\"auditEventId\\\":\\\"pre-generated-event\\\"}','pre-generated-event');\nassert.equal(suppliedId,'pre-generated-event','caller-supplied event ID is preserved');\nassert.equal(storedRow[0],'pre-generated-event','pre-generated event ID is persisted');\nassert.equal(uuidCalls,beforeOverrideCalls,'supplied event ID avoids generating a second UUID');\nconsole.log('Audit event correlation ID contract: PASS');
