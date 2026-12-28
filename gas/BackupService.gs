@@ -238,9 +238,11 @@ function createResidencePermitSnapshotLocked_(){
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n');
   const checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
   const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
-  const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
-  let manifest=null,finalizationStarted=false;
+  const backup=SpreadsheetApp.create(filename);
+  let backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
   try{
+  backupId=backup.getId();
+  dataSheet=backup.getSheets()[0];
   dataSheet.setName(datasetKey);
   if(values.length&&values[0].length){dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);}
   manifest=backup.insertSheet('SNAPSHOT_MANIFEST');
