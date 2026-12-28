@@ -8,7 +8,7 @@ const userHeaders=['user_id','email','display_name','role','status'];
 const permissionHeaders=['role','permission'];
 
 function harness(options={}){
-  const properties=Object.assign({INTAL_WORKSPACE_IDENTITY_ENFORCEMENT:'true'},options.properties||{});
+  const properties=Object.assign({INTAL_WORKSPACE_IDENTITY_ENFORCEMENT:'true',INTAL_WORKSPACE_ALLOWED_DOMAINS:'agency.go.id'},options.properties||{});
   const users=options.users||[
     userHeaders,
     ['admin-1','admin@agency.go.id','Admin','ADMIN','ACTIVE']
