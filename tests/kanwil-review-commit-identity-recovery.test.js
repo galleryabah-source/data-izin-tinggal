@@ -13,24 +13,24 @@ function extract(name,nextName){
  const helper=extract('kanwilRestoreFieldsByIdentityV1_','kanwilRestoreRecordByIdentityV1_');
  const fn=new Function('kanwilHeader_',helper+'\nreturn kanwilRestoreFieldsByIdentityV1_;')(
   sheet=>Object.fromEntries(sheet.headers.map((key,index)=>[key,index])));
- const state=[['stage-1','REVIEW_REQUIRED','PENDING','old'],['stage-2','REVIEW_REQUIRED','PENDING','untouched']];
+ const state=[['staging_id','state','review_state','updated_at'],['stage-1','REVIEW_REQUIRED','PENDING','old'],['stage-2','REVIEW_REQUIRED','PENDING','untouched']];
  const sheet={headers:['staging_id','state','review_state','updated_at'],
   getDataRange(){return {getValues:()=>state.map(row=>row.slice())};},
   getRange(row,col){return {setValue(value){state[row-1][col-1]=value;}};}};
  fn(sheet,'staging_id','stage-1',{state:'APPROVED',review_state:'COMMITTED',updated_at:'restored'});
- assert.deepEqual(state,[['stage-1','APPROVED','COMMITTED','restored'],['stage-2','REVIEW_REQUIRED','PENDING','untouched']]);
+ assert.deepEqual(state,[['staging_id','state','review_state','updated_at'],['stage-1','APPROVED','COMMITTED','restored'],['stage-2','REVIEW_REQUIRED','PENDING','untouched']]);
  assert.throws(()=>fn(sheet,'staging_id','missing',{state:'X'}),/KANWIL_RESTORE_IDENTITY_NOT_UNIQUE/);
 }
 {
  const helper=extract('kanwilRestoreRecordByIdentityV1_','kanwilRecoverIdentityTransactionV1_');
  const fn=new Function('kanwilHeader_',helper+'\nreturn kanwilRestoreRecordByIdentityV1_;')(
   sheet=>Object.fromEntries(sheet.headers.map((key,index)=>[key,index])));
- const state=[['record-1','new'],['record-2','unchanged']];
+ const state=[['record_id','payload'],['record-1','new'],['record-2','unchanged']];
  const sheet={headers:['record_id','payload'],
   getDataRange(){return {getValues:()=>state.map(row=>row.slice())};},
   getRange(row,col,count,width){return {setValues(rows){state.splice(row-1,1,rows[0].slice());}};}};
  fn(sheet,'record-1',['record-1','previous']);
- assert.deepEqual(state,[['record-1','previous'],['record-2','unchanged']]);
+ assert.deepEqual(state,[['record_id','payload'],['record-1','previous'],['record-2','unchanged']]);
  assert.throws(()=>fn(sheet,'missing',['missing','old']),/KANWIL_RECORD_RESTORE_IDENTITY_NOT_UNIQUE/);
 }
 {
