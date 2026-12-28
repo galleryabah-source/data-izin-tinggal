@@ -4,6 +4,60 @@ function appendSnapshotVerificationAuditV1_(result){
   appendAudit_('BACKUP_SNAPSHOT_VERIFY',result.datasetKey,result.snapshotSpreadsheetId,result.sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result),eventId);
   return eventId;
 }
+
+function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheetId){
+  requirePermission_('audit.read');
+  const key=String(datasetKey||'').trim(),snapshotId=String(snapshotSpreadsheetId||'').trim();
+  if(!key||!snapshotId)return {available:false,valid:false,integrityVerified:false,status:'IDENTITY_REQUIRED'};
+  const db=getDb_(),audit=db.getSheetByName(SHEETS.AUDIT_LOG);
+  if(!audit||audit.getLastRow()<2)return {available:false,valid:false,integrityVerified:false,status:'NO_AUDIT_EVIDENCE'};
+  const values=audit.getDataRange().getValues(),header=values[0]||[],i=Object.fromEntries(header.map((v,n)=>[String(v),n]));
+  const required=['event_id','timestamp','actor','action','dataset_key','batch_id','status','details'];
+  if(required.some(name=>i[name]===undefined))return {available:false,valid:false,integrityVerified:false,status:'AUDIT_SCHEMA_INVALID'};
+  const matches=[];
+  for(let n=1;n<values.length;n++){
+    const row=values[n];
+    if(String(row[i.action]||'')!=='BACKUP_SNAPSHOT_VERIFY'||String(row[i.dataset_key]||'')!==key||String(row[i.batch_id]||'')!==snapshotId)continue;
+    matches.push({row,rowNumber:n+1});
+  }
+  if(!matches.length)return {available:false,valid:false,integrityVerified:false,status:'NO_AUDIT_EVIDENCE'};
+  const selected=matches[matches.length-1],row=selected.row,eventId=String(row[i.event_id]||'');
+  const duplicateEventId=values.slice(1).filter(r=>String(r[i.event_id]||'')===eventId).length!==1;
+  let details;
+  try{details=JSON.parse(String(row[i.details]||''));}catch(error){return {available:true,valid:false,integrityVerified:false,status:'AUDIT_DETAILS_INVALID',eventId};}
+  const checks={
+    eventIdMatches:Boolean(eventId)&&details.auditEventId===eventId&&!duplicateEventId,
+    identityMatches:details.datasetKey===key&&details.snapshotSpreadsheetId===snapshotId,
+    success:String(row[i.status]||'').toUpperCase()==='SUCCESS'&&details.ok===true,
+    issuesClear:Array.isArray(details.issues)&&details.issues.length===0,
+    sourceStable:details.sourceStableDuringVerification===true,
+    fingerprintsPresent:Boolean(details.manifestFingerprint&&details.sourceChecksum&&details.snapshotChecksum&&details.manifestChecksum),
+    actorPresent:Boolean(String(row[i.actor]||'').trim()&&String(details.actor||'').trim()),
+    verifiedAtPresent:Boolean(details.verifiedAt)
+  };
+  let currentManifestFingerprint='',manifestStatus='',manifestStatusCount=0,manifestReadable=false;
+  try{
+    const snapshot=SpreadsheetApp.openById(snapshotId),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
+    if(manifest){
+      const manifestValues=manifest.getDataRange().getValues();
+      currentManifestFingerprint=getSnapshotManifestFingerprintV1_(manifestValues);
+      manifestValues.slice(1).forEach(r=>{if(String(r[0]||'').trim()==='status'){manifestStatusCount++;manifestStatus=String(r[1]||'');}});
+      manifestReadable=true;
+    }
+  }catch(error){}
+  checks.currentManifestReadable=manifestReadable;
+  checks.currentManifestUnchanged=Boolean(manifestReadable&&currentManifestFingerprint===details.manifestFingerprint);
+  checks.manifestComplete=manifestStatusCount===1&&manifestStatus==='COMPLETE';
+  const valid=Object.keys(checks).every(name=>checks[name]===true);
+  return {
+    available:true,valid,integrityVerified:false,status:valid?'EVIDENCE_CORRELATED_MANIFEST_CURRENT':'EVIDENCE_INVALID_OR_STALE',
+    eventId,timestamp:String(row[i.timestamp]||''),actor:String(row[i.actor]||''),datasetKey:key,
+    snapshotSpreadsheetId:snapshotId,manifestFingerprint:details.manifestFingerprint,
+    currentManifestFingerprint,checks,verifiedAt:String(details.verifiedAt||''),
+    limitation:'AUDIT_AND_MANIFEST_CORRELATION_ONLY_SOURCE_AND_SNAPSHOT_MUST_BE_REVALIDATED'
+  };
+}
+
 function getSnapshotManifestFingerprintV1_(manifestValues){
   const rows=(manifestValues||[]).map(row=>(row||[]).map(value=>value instanceof Date?Utilities.formatDate(value,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):String(value===null||value===undefined?'':value)));
   return sha256Hex_(JSON.stringify(rows));
