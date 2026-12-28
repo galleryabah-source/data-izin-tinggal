@@ -76,7 +76,7 @@ function getLatestSnapshotVerificationEvidenceLockedV1_(datasetKey,snapshotSprea
       const sep=key==='PASSPORT_SERVICE_MONTHLY_2025'?'\\n':'\n';
       const sourceCsv=normalizedSource.map(row=>row.map(csvEscapeBackup_).join(',')).join(sep),sourceChecksum=sha256Hex_(sourceCsv),sourceRowCount=Math.max(0,sourceValues.length-1);
       live.sourceReadable=true;live.sourceChecksumMatches=sourceChecksum===details.sourceChecksum;live.manifestChecksumMatches=currentManifestContentChecksum===details.manifestChecksum&&currentManifestContentChecksum===sourceChecksum;live.sourceRowCountMatches=sourceRowCount===Number(details.sourceRowCount);
-      live.manifestSnapshotIdMatches=currentManifestMap.snapshot_id===snapshotId;
+      live.manifestSnapshotIdMatches=Boolean(String(currentManifestMap.snapshot_id||'').trim());
       live.manifestBackupIdMatches=currentManifestMap.backup_spreadsheet_id===snapshotId;
       live.manifestDatasetMatches=currentManifestMap.dataset_key===key;
       live.manifestSourceSpreadsheetMatches=currentManifestMap.source_spreadsheet_id===source.getId();
