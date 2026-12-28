@@ -113,7 +113,7 @@ function createPassportServiceSnapshot(){
 function createPassportServiceSnapshotLocked_(){
   requirePermission_('admin.config');
   const cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
-  const d=getActiveDatasetContract_('PASSPORT_SERVICE_MONTHLY'),source=getDb_(),values=d.sheet.getDataRange().getValues();
+  const datasetKey='PASSPORT_SERVICE_MONTHLY',d=getActiveDatasetContract_(datasetKey),source=getDb_(),values=d.sheet.getDataRange().getValues();
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
   const filename='BACKUP_PASSPORT_SERVICE_MONTHLY_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
