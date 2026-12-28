@@ -21,7 +21,8 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
     matches.push({row,rowNumber:n+1});
   }
   if(!matches.length)return {available:false,valid:false,integrityVerified:false,status:'NO_AUDIT_EVIDENCE'};
-  const selected=matches[matches.length-1],row=selected.row,eventId=String(row[i.event_id]||'');
+  if(matches.length!==1)return {available:true,valid:false,integrityVerified:false,status:'AMBIGUOUS_AUDIT_EVIDENCE',matchingEventCount:matches.length};
+  const selected=matches[0],row=selected.row,eventId=String(row[i.event_id]||'');
   const duplicateEventId=values.slice(1).filter(r=>String(r[i.event_id]||'')===eventId).length!==1;
   let details;
   try{details=JSON.parse(String(row[i.details]||''));}catch(error){return {available:true,valid:false,integrityVerified:false,status:'AUDIT_DETAILS_INVALID',eventId};}
@@ -32,7 +33,7 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
     issuesClear:Array.isArray(details.issues)&&details.issues.length===0,
     sourceStable:details.sourceStableDuringVerification===true,
     fingerprintsPresent:Boolean(details.manifestFingerprint&&details.sourceChecksum&&details.snapshotChecksum&&details.manifestChecksum),
-    actorPresent:Boolean(String(row[i.actor]||'').trim()&&String(details.actor||'').trim()),
+    actorMatches:Boolean(String(row[i.actor]||'').trim()&&String(row[i.actor]||'')===String(details.actor||'')),
     verifiedAtPresent:Boolean(details.verifiedAt)
   };
   let currentManifestFingerprint='',manifestStatus='',manifestStatusCount=0,manifestReadable=false;
