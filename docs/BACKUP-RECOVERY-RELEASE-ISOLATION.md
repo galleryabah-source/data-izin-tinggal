@@ -4,7 +4,7 @@
 **Base:** `main`  
 **Status:** RELEASE CANDIDATE — LATEST CODE CI PASSED; PRODUCTION GATES OPEN  
 **PR:** #442  
-**Verified PR head:** `66c70542e04d84c2a34c1f2e1a2d2726af9cfc0e`
+**Verified PR head:** `1bf699ae25a7402c82b85c6f911191501a46d295`
 
 ## Objective
 
@@ -36,13 +36,13 @@ Source-level dependency mapping has been completed for the release candidate.
 
 ## Automated verification
 
-Verified on the exact current PR head `66c70542e04d84c2a34c1f2e1a2d2726af9cfc0e`:
+Verified on PR source/test head `1bf699ae25a7402c82b85c6f911191501a46d295`:
 
-- RPC Security Contract workflow run `52251368339`: **success**; job “RPC manifest and guard contract” completed successfully and ran the repository test suite.
-- Deploy Google Apps Script workflow run `52251368255`: validation job **success**, including `npm test`.
-- Google Apps Script deployment job: **skipped** because this was a pull-request event. No production deployment is implied.
+- RPC Security Contract workflow run `52251580579`: **success**; job “RPC manifest and guard contract” completed successfully and ran the repository test suite.
+- Deploy Google Apps Script workflow run `52251580657`: validation job “validate” completed `npm test` successfully. The workflow was still completing its post-job cleanup at the time this record was updated.
+- Google Apps Script deployment is not authorized by this PR event and has not been performed.
 
-The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation. The test currently proves fail-closed behavior when the canonical source cannot be reopened; it does not yet provide a positive end-to-end fixture in which every live revalidation check passes. This is a test-coverage improvement opportunity, not evidence of a production defect.
+The snapshot evidence contract test now includes both fail-closed negative cases and a positive Residence fixture that exercises matching live source, snapshot, manifest fingerprint, schema signature, row counts, audit correlation, and configured-folder membership. The fixture asserts that every evidence check is true and the result is `INTEGRITY_REVALIDATED_LIVE`.
 
 ## Release gates
 
