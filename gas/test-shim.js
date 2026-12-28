@@ -234,6 +234,7 @@ assert(backupCode.includes('const manifestMap={},manifestKeys=new Set();let dupl
 assert(backupCode.includes("if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');"), 'Residence snapshot verifier fails closed on duplicate manifest keys');
 assert((passportBackupSource.match(/let duplicateManifestKeys=false/g)||[]).length===2, 'Both Passport snapshot verifiers detect duplicate manifest keys');
 assert((passportBackupSource.match(/if\(duplicateManifestKeys\)issues\.push\('Manifest memiliki key duplikat\.'\)/g)||[]).length===2, 'Both Passport snapshot verifiers fail closed on duplicate manifest keys');
+for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly2025Snapshot']){const start=passportBackupSource.indexOf('function '+fn),end=passportBackupSource.indexOf('\n}\n',start);const block=passportBackupSource.slice(start,end);assert(block.includes("if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');"),fn+' rejects duplicate manifest keys exactly once');assert((block.match(/Manifest memiliki key duplikat/g)||[]).length===1,fn+' emits one duplicate-key issue');}
 const recoveryCode=read('BackupRecoveryService.gs');
 assert(recoveryCode.includes("if(key==='PASSPORT_SERVICE_MONTHLY_2025')return verifyPassportServiceMonthly2025Snapshot(id);"), 'Recovery dispatcher routes Passport 2025 snapshot verification');
 
