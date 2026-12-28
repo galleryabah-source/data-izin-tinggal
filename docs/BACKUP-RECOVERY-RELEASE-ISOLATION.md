@@ -37,10 +37,10 @@ Source-level dependency mapping has been completed for the release candidate.
 
 ## Automated verification
 
-Verified at code head `81bba5cd1244e0837efb911dfda1a02109ac5f89`:
+Verified by the latest PR workflow run on release head `090da2d95c370974aa3eb33dcdc171ba7cede19f` (documentation-only commit; production source unchanged):
 
-- RPC Security Contract workflow run `52250738626`: **success**; job “RPC manifest and guard contract” completed successfully, including the repository test suite.
-- Deploy Google Apps Script workflow run `52250738657`: validation job **success**, including `npm test`.
+- RPC Security Contract workflow run `52250912269`: **success**; job “RPC manifest and guard contract” completed successfully, including the repository test suite.
+- Deploy Google Apps Script workflow run `52250912176`: validation job **success**, including `npm test`.
 - Google Apps Script deployment job: **skipped** because this was a pull-request event. No production deployment is implied.
 
 The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation.
@@ -69,4 +69,4 @@ Do not merge or deploy before the remaining release gates and explicit owner app
 
 ## Current state
 
-PR #442 remains Draft and unmerged. The branch is 28 commits ahead of `main` and 0 commits behind; GitHub currently reports it mergeable. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
+PR #442 remains Draft and unmerged. The branch is based on `main` with no commits behind at the latest comparison; GitHub currently reports it mergeable. The exact ahead count is intentionally not pinned here because documentation updates also advance the release branch. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
