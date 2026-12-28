@@ -29,6 +29,6 @@ assert(deployWorkflow.includes('Current production version is not present in the
 assert(deployWorkflow.includes('Verify deployed production version and capture mapping'),'deployment verifies its post-update version mapping');
 assert(deployWorkflow.includes('deployments-before.txt')&&deployWorkflow.includes('deployments-after.txt'),'deployment evidence contains before and after mappings');
 assert(deployWorkflow.includes('artifacts/deployments-before.txt')&&deployWorkflow.includes('artifacts/deployments-after.txt'),'deployment mapping evidence is included in the uploaded artifact');
-assert(deployWorkflow.includes('path: |\\n            artifacts/deployment-evidence.json\\n            artifacts/deployments-before.txt'),'deployment artifact paths use a valid YAML block scalar');
+assert(/path: \\|\\s+artifacts\\/deployment-evidence\\.json\\s+artifacts\\/deployments-before\\.txt/.test(deployWorkflow),'deployment artifact paths use a valid YAML block scalar');
 assert(deployWorkflow.includes('PREVIOUS_APPS_SCRIPT_VERSION: ${{ env.PREVIOUS_APPS_SCRIPT_VERSION }}'),'previous production version is passed into the evidence manifest');
 console.log('Apps Script rollback and deployment evidence workflow contract: PASS');
