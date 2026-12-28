@@ -74,11 +74,27 @@ function getBackupSnapshotReconciliationPreviewV1(){
         else{item.reason='COMPLETE_MANIFEST_REQUIRES_LIVE_EVIDENCE';}
       }
     }catch(error){item.reason='SNAPSHOT_INSPECTION_FAILED';item.error=String(error&&error.message||error);}
+    item.lifecycleAssessment=evaluateBackupSnapshotAuditLifecycleV1_(item.auditCorrelation,item.manifestStatus);
     items.push(item);
   }
   return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,returned:items.length,truncated,auditCorrelationSummary:{available:auditIndex.available,invalidEventCount:auditIndex.invalidEventCount||0,duplicateEventCount:auditIndex.duplicateEventCount||0},items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
 }
 
+
+
+function evaluateBackupSnapshotAuditLifecycleV1_(audit,manifestStatus){
+  if(!audit||audit.available!==true)return {status:'AUDIT_UNAVAILABLE',integrityVerified:false,reason:'AUDIT_LOG_UNAVAILABLE'};
+  if(Number(audit.eventCount||0)===0)return {status:'AUDIT_LIFECYCLE_MISSING',integrityVerified:false,reason:'NO_MATCHING_AUDIT_EVENTS'};
+  if(!audit.createStatus||audit.createStatus==='NOT_FOUND')return {status:'CREATE_AUDIT_MISSING',integrityVerified:false,reason:'CREATE_EVENT_NOT_FOUND'};
+  if(['SUCCESS','PENDING_FINALIZATION'].indexOf(String(audit.createStatus))<0)return {status:'CREATE_AUDIT_NOT_SUCCESS',integrityVerified:false,reason:'CREATE_EVENT_STATUS_'+String(audit.createStatus)};
+  if(String(manifestStatus||'')==='COMPLETE'){
+    if(!audit.finalizeStatus||audit.finalizeStatus==='NOT_FOUND')return {status:'FINALIZE_AUDIT_MISSING',integrityVerified:false,reason:'COMPLETE_MANIFEST_WITHOUT_FINALIZE_EVENT'};
+    if(audit.finalizeStatus!=='SUCCESS')return {status:'FINALIZE_AUDIT_NOT_SUCCESS',integrityVerified:false,reason:'FINALIZE_EVENT_STATUS_'+String(audit.finalizeStatus)};
+  }else return {status:'SNAPSHOT_INCOMPLETE',integrityVerified:false,reason:'MANIFEST_NOT_COMPLETE'};
+  if(audit.verifyStatus==='FAILED')return {status:'LATEST_VERIFY_FAILED',integrityVerified:false,reason:'LATEST_VERIFY_EVENT_FAILED'};
+  if(audit.verifyStatus==='SUCCESS')return {status:'VERIFY_RECORDED_REQUIRES_LIVE_REVALIDATION',integrityVerified:false,reason:'AUDIT_VERIFY_EVENT_IS_NOT_LIVE_PROOF'};
+  return {status:'LIVE_VERIFY_REQUIRED',integrityVerified:false,reason:'NO_SUCCESSFUL_VERIFY_EVENT'};
+}
 
 function buildBackupSnapshotAuditCorrelationIndexV1_(){
   const result={available:false,bySnapshot:{},invalidEventCount:0,duplicateEventCount:0};
