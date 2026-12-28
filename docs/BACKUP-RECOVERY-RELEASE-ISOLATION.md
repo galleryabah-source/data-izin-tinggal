@@ -4,7 +4,7 @@
 **Base:** `main`  
 **Status:** RELEASE CANDIDATE — SOURCE/CI GATES PASSED; PRODUCTION GATES OPEN  
 **PR:** #442  
-**Latest verified head:** `9b1dcb50f0b299976fb13162e556e27ce7c955b7`
+**Latest verified head:** `07c0983556b91dd3bf8c441a17de82ad05179ca1`
 
 ## Objective
 
@@ -36,11 +36,11 @@ Source-level dependency mapping has been completed for the release candidate.
 
 ## Automated verification
 
-At head `9b1dcb50f0b299976fb13162e556e27ce7c955b7`:
+At head `07c0983556b91dd3bf8c441a17de82ad05179ca1`:
 
-- RPC Security Contract workflow: **success**.
+- RPC Security Contract workflow run `52250394482`: **success**.
 - Repository test suite: **success**.
-- Deploy Google Apps Script validation and `npm test`: **success**.
+- Deploy Google Apps Script validation workflow run `52250394485`, including `npm test`: **success**.
 - Google Apps Script deployment job: **skipped** because this was a pull-request event. No production deployment is implied.
 
 The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation.
