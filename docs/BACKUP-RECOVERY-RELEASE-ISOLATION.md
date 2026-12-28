@@ -2,10 +2,10 @@
 
 **Branch:** `release/backup-recovery-production-2026-12-28`  
 **Base:** `main`  
-**Status:** RELEASE CANDIDATE — LATEST CODE CI PASSED; PRODUCTION GATES OPEN  
+**Status:** RELEASE CANDIDATE — CI PASSED THROUGH `bc456065`; FINALIZATION OWNERSHIP CORRECTION AWAITS CI; PRODUCTION GATES OPEN  
 **PR:** #442  
-**Verified code/test head:** `1bf699ae25a7402c82b85c6f911191501a46d295`  
-**Latest documentation/PR head at this update:** `48ab4cb123c57230c057fde91223754fcbdefc37`
+**Last CI-verified code/test head:** `bc456065630f6d9945630918856f6961fed96cd1`  
+**Latest documentation/PR head at this update:** `848a2174e224f619cde4d4a8167980c44b0ba8a7`
 
 ## Objective
 
@@ -91,7 +91,7 @@ Do not merge or deploy before the remaining release gates and explicit owner app
 
 ## Current state
 
-PR #442 remains Draft and unmerged. The branch is based on `main`, is 35 commits ahead and 0 behind at the latest comparison, and GitHub currently reports it mergeable. The latest executable code/test head remains `1bf699ae25a7402c82b85c6f911191501a46d295`, with successful validation workflows. Documentation-only commits after that head do not alter executable source or tests. The exact ahead count is intentionally not pinned here because documentation updates also advance the release branch. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
+PR #442 remains Draft and unmerged. At the latest comparison, the branch is 58 commits ahead and 0 behind `main`; GitHub reports it mergeable. CI passed for executable code/test head `bc456065630f6d9945630918856f6961fed96cd1`. The subsequent explicit-finalization-ownership correction at `848a2174e224f619cde4d4a8167980c44b0ba8a7` changes executable source and a contract test; workflow results for that correction have not yet appeared in the GitHub workflow-run query. Do not describe the latest head as CI-verified until both required workflows pass. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
 
 ## Latest cross-dataset fixture and CI update
 
