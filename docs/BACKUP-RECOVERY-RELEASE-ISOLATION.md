@@ -330,3 +330,12 @@ CI on head `65ee4c6d4411629d7262829006c8aaf6db442285`:
 - Deploy Google Apps Script run `52261908038` (1561): **success**, validation and `npm test` passed; production deployment job was skipped for the pull-request event.
 
 This verifies the repository contract suite and workflow source assertions. It does not verify actual `clasp versions` / `clasp deployments` output from the live Apps Script project. Runtime UAT remains PREPARED — NOT EXECUTED. No production deployment, rollback, restore activation, or canonical data mutation was performed.
+
+
+## CI recheck after reverse-rollback guard — 2026-12-28
+
+The current PR head `6b8d70bca2b944eeac99205c758308799c52c41a` was rechecked after the workflow and test changes:
+- RPC Security Contract run `52261984609` (961): **success**; repository test suite passed.
+- Deploy Google Apps Script run `52261984465` (1562): validation and `npm test` **success**; deploy job **skipped** because this is a pull-request event.
+
+The latest workflow source confirms the rollback guard uses `printf '%s\\n' "$versions"` before the retained-version lookup. The PR is still Draft and unmerged. No independent review is present in the PR review list, and no review threads are currently returned. Runtime UAT and live `clasp` output compatibility remain unverified; no production deployment or rollback was performed.
