@@ -2,9 +2,10 @@
 
 **Branch:** `release/backup-recovery-production-2026-12-28`  
 **Base:** `main`  
-**Status:** RELEASE CANDIDATE — SOURCE/CI GATES PASSED; PRODUCTION GATES OPEN  
+**Status:** RELEASE CANDIDATE — CODE CI PASSED AT VERIFIED CODE HEAD; PRODUCTION GATES OPEN  
 **PR:** #442  
-**Latest verified head:** `07c0983556b91dd3bf8c441a17de82ad05179ca1`
+**Latest verified code head:** `07c0983556b91dd3bf8c441a17de82ad05179ca1`  
+**Current PR head:** `dbab6a119f69529937b8fee7c70a765177e6f59f` (documentation-only commit after the verified code head)
 
 ## Objective
 
@@ -36,12 +37,13 @@ Source-level dependency mapping has been completed for the release candidate.
 
 ## Automated verification
 
-At head `07c0983556b91dd3bf8c441a17de82ad05179ca1`:
+Verified at code head `07c0983556b91dd3bf8c441a17de82ad05179ca1`:
 
-- RPC Security Contract workflow run `52250394482`: **success**.
-- Repository test suite: **success**.
-- Deploy Google Apps Script validation workflow run `52250394485`, including `npm test`: **success**.
+- RPC Security Contract workflow run `52250394482`: **success**; job “RPC manifest and guard contract” and repository test suite passed.
+- Deploy Google Apps Script workflow run `52250394485`: validation job **success**, including `npm test`.
 - Google Apps Script deployment job: **skipped** because this was a pull-request event. No production deployment is implied.
+
+The current PR head `dbab6a119f69529937b8fee7c70a765177e6f59f` adds only this release-control documentation update. GitHub returned no workflow run for that documentation-only head; therefore CI is not claimed as newly rerun on the current head. The production source code was not changed by that documentation commit.
 
 The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation.
 
@@ -50,7 +52,7 @@ The snapshot evidence contract test covers repeated success, success followed by
 - [x] Source-level dependency map completed.
 - [x] Only selected Backup/Recovery hunks ported and scope reviewed.
 - [x] Contract tests included in the canonical `npm test` suite.
-- [x] Latest release-branch CI passes at the recorded head SHA.
+- [x] Code CI passes at the recorded verified code head.
 - [x] Source-level review by the implementation owner completed.
 - [ ] Independent review by another reviewer completed.
 - [ ] Runtime Apps Script verification completed in an approved non-production or controlled environment.
@@ -67,4 +69,4 @@ Do not merge or deploy before the remaining release gates and explicit owner app
 
 ## Current state
 
-PR #442 remains Draft and unmerged. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
+PR #442 remains Draft and unmerged. The branch is 26 commits ahead of `main` and 0 commits behind; GitHub currently reports it mergeable. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
