@@ -103,3 +103,27 @@ For head `0270d152ecc18e1c23dc1fda3cdeb198492d1b0c`:
 - Positive live-evidence reader fixtures now cover Residence, Passport monthly, and Passport 2025. Passport monthly uses the canonical newline separator; Passport 2025 uses the historical literal backslash-n separator. These are Node.js contract fixtures, not real Apps Script/Drive/Sheets runtime verification.
 
 No production deployment occurred. Independent review, controlled Apps Script runtime verification, production version capture, rollback validation, and explicit owner release authorization remain open.
+
+
+## Snapshot selection and finalization hardening — 2026-12-28
+
+- Snapshot candidate ordering in `getLatestSnapshotHealth_` now uses Drive creation time (`getDateCreated()`) rather than mutable last-modified time. Equal creation timestamps use the Drive file ID as a deterministic tie-breaker. This prevents edits to an older snapshot from promoting it ahead of a newer-created snapshot.
+- The integrity-status contract asserts immutable creation-time ordering, the deterministic tie-break, and absence of the former mutable last-updated ordering.
+- Added `gas/snapshot-finalization-failure-contract.test.js` to the canonical `npm test` command. It covers successful finalization ordering, create-audit failure with successful cleanup, create-audit failure with cleanup failure requiring reconciliation, final-audit failure, and failure to mark the manifest COMPLETE.
+- These are Node.js contract tests with stubs. They do not prove actual Google Drive trash behavior, Apps Script runtime behavior, or production rollback.
+
+Latest change sequence:
+- `b351fa4666c31119551ca6a3a8378dbf3b7071f2`: immutable snapshot creation-time selection.
+- `a711b210dee15bacde1335ab1acc604f04319036`: contract assertions for snapshot ordering.
+- `7930b19e0eafff61f0a501b6134181da7fcc0892`: finalization interruption and cleanup failure contract.
+- `cea879aad500fde9ed7a41139233b741ced837d4`: register the finalization contract in `npm test`.
+
+The CI run for the snapshot ordering changes passed:
+- RPC Security Contract run `52252835171`: **success**.
+- Deploy Google Apps Script run `52252835489`: validation and `npm test` **success**; deployment job **skipped** for the pull-request event.
+
+The latest finalization-test commits are awaiting workflow discovery/completion. Do not treat them as CI-verified until the new head has successful workflow results.
+
+## Current release gate state
+
+PR #442 remains Draft and unmerged. No production deployment, production RPC, restore activation, production Script Properties change, or canonical dataset mutation was performed. Independent review, controlled Apps Script runtime verification, production deployment/version capture, rollback rehearsal, and explicit owner release authorization remain open.
