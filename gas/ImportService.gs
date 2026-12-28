@@ -145,12 +145,37 @@ function assertImportJournalReadyV1_(spreadsheet){
   return {importLog,statusIndex:importHeaders.indexOf('status'),errorIndex:importHeaders.indexOf('error_summary')};
 }
 
-function commitImport(pastedText){return commitImportInternalV1_(pastedText,null);}
+function normalizeImportRequestKeyV1_(value){
+  const key=String(value||'').trim().toLowerCase();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key))
+    throw new Error('IMPORT_REQUEST_KEY_INVALID: request key UUID v4 wajib disertakan.');
+  return key;
+}
+function fingerprintImportRequestV1_(schema,rows,sourceProvenance){
+  const canonical=JSON.stringify({schemaSignature:schema.signature,contractVersion:schema.contractVersion||'1',rows,sourceProvenance:sourceProvenance||null});
+  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,canonical,Utilities.Charset.UTF_8);
+  return digest.map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
+}
+function findImportRequestV1_(importLog,requestKey,fingerprint){
+  const values=importLog.getDataRange().getValues(),headers=values[0].map(String);
+  const batchIndex=headers.indexOf('batch_id'),statusIndex=headers.indexOf('status'),acceptedIndex=headers.indexOf('accepted'),rejectedIndex=headers.indexOf('rejected'),duplicatesIndex=headers.indexOf('duplicates'),datasetIndex=headers.indexOf('dataset_key');
+  const prefix=requestKey+'.',matches=values.slice(1).map((row,index)=>({row,rowNumber:index+2,batchId:String(row[batchIndex]||''),status:String(row[statusIndex]||'').trim().toUpperCase()})).filter(x=>x.batchId.startsWith(prefix));
+  if(matches.some(x=>x.batchId!==prefix+fingerprint))throw new Error('IMPORT_IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD');
+  if(!matches.length)return null;
+  const latest=matches[matches.length-1];
+  if(latest.status==='SUCCESS')return {replay:true,batchId:latest.batchId,datasetKey:String(latest.row[datasetIndex]||''),inserted:Number(latest.row[acceptedIndex]||0),rejected:Number(latest.row[rejectedIndex]||0),duplicates:Number(latest.row[duplicatesIndex]||0)};
+  if(latest.status==='PENDING'||latest.status==='RECONCILIATION_REQUIRED')
+    throw new Error('IMPORT_IDEMPOTENCY_RECONCILIATION_REQUIRED:'+latest.batchId);
+  if(latest.status!=='FAILED')throw new Error('IMPORT_IDEMPOTENCY_STATE_UNKNOWN:'+latest.batchId+':'+latest.status);
+  return null;
+}
 
-function commitImportInternalV1_(pastedText,sourceProvenance){
+function commitImport(pastedText,requestKey){return commitImportInternalV1_(pastedText,null,requestKey);}
+
+function commitImportInternalV1_(pastedText,sourceProvenance,requestKey){
   requirePermission_('dataset.import');
   const matrix=parseDelimited_(pastedText);if(matrix.length<2)throw new Error('Header dan minimal satu baris data diperlukan.');
-  const schema=detectSchema_(matrix[0]),lock=LockService.getScriptLock();lock.waitLock(30000);
+  const schema=detectSchema_(matrix[0]),normalizedRequestKey=normalizeImportRequestKeyV1_(requestKey),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     // Reauthorize after waiting. All transaction state is evaluated under one lock.
     const user=requirePermission_('dataset.import');
@@ -159,7 +184,13 @@ function commitImportInternalV1_(pastedText,sourceProvenance){
     // Validate both journals before dataset provisioning to avoid orphan metadata
     // when the import/audit schema is absent or malformed.
     const journal=assertImportJournalReadyV1_(getDb_());
-    const dataset=ensureDatasetLockedV1_(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName),batchId=Utilities.getUuid();
+    const fingerprint=fingerprintImportRequestV1_(schema,check.valid,sourceProvenance),batchId=normalizedRequestKey+'.'+fingerprint;
+    const prior=findImportRequestV1_(journal.importLog,normalizedRequestKey,fingerprint);
+    if(prior&&prior.replay){
+      const existingDataset=getDatasetBySignature_(schema.signature);
+      return {ok:true,idempotentReplay:true,batchId,datasetKey:prior.datasetKey,inserted:prior.inserted,rejected:prior.rejected,duplicates:prior.duplicates,rowCount:existingDataset?existingDataset.rowCount:null,cacheGeneration:null};
+    }
+    const dataset=ensureDatasetLockedV1_(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName);
     const start=sh.getLastRow()+1,importLog=journal.importLog;
     const statusIndex=journal.statusIndex,errorIndex=journal.errorIndex;
     // Script Lock does not serialize manual edits or writes from other Apps Script projects.
