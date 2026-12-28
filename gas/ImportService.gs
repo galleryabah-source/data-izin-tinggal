@@ -110,20 +110,37 @@ function rollbackImportRowsV1_(sheet,start,expectedRows){
   return {ok:true,removedRows:actualCount};
 }
 
+function assertImportJournalReadyV1_(spreadsheet){
+  const importLog=spreadsheet.getSheetByName(SHEETS.IMPORT_LOG);
+  const auditLog=spreadsheet.getSheetByName(SHEETS.AUDIT_LOG);
+  if(!importLog||importLog.getLastRow()<1||importLog.getLastColumn()<1)throw new Error('IMPORT_LOG_NOT_READY');
+  if(!auditLog||auditLog.getLastRow()<1||auditLog.getLastColumn()<1)throw new Error('AUDIT_LOG_NOT_READY');
+  const importHeaders=importLog.getRange(1,1,1,importLog.getLastColumn()).getValues()[0].map(String);
+  const auditHeaders=auditLog.getRange(1,1,1,auditLog.getLastColumn()).getValues()[0].map(String);
+  const requiredImport=['batch_id','timestamp','actor','dataset_key','schema_version','row_count','accepted','rejected','duplicates','status','error_summary'];
+  const requiredAudit=['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details'];
+  if(JSON.stringify(importHeaders)!==JSON.stringify(requiredImport))throw new Error('IMPORT_LOG_SCHEMA_INVALID');
+  if(JSON.stringify(auditHeaders)!==JSON.stringify(requiredAudit))throw new Error('AUDIT_LOG_SCHEMA_INVALID');
+  return {importLog,statusIndex:importHeaders.indexOf('status'),errorIndex:importHeaders.indexOf('error_summary')};
+}
+
 function commitImport(pastedText){return commitImportInternalV1_(pastedText,null);}
 
 function commitImportInternalV1_(pastedText,sourceProvenance){
-  const user=requirePermission_('dataset.import'),matrix=parseDelimited_(pastedText);if(matrix.length<2)throw new Error('Header dan minimal satu baris data diperlukan.');
+  requirePermission_('dataset.import');
+  const matrix=parseDelimited_(pastedText);if(matrix.length<2)throw new Error('Header dan minimal satu baris data diperlukan.');
   const schema=detectSchema_(matrix[0]),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
-    // Validation and dataset creation stay under the same script lock as the write.
+    // Reauthorize after waiting. All transaction state is evaluated under one lock.
+    const user=requirePermission_('dataset.import');
     const check=validateRows_(schema,matrix.slice(1));if(!check.valid.length)throw new Error('Tidak ada baris valid untuk diimpor.');
     if(DATASET_CONTRACTS[schema.contractKey||''])assertPeriodsOpenForImport_(schema.contractKey,check.valid);
-    const dataset=ensureDataset_(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName),batchId=Utilities.getUuid();
-    const start=sh.getLastRow()+1,importLog=getDb_().getSheetByName(SHEETS.IMPORT_LOG);
-    const logHeader=importLog.getRange(1,1,1,importLog.getLastColumn()).getValues()[0].map(String);
-    const statusIndex=logHeader.indexOf('status'),errorIndex=logHeader.indexOf('error_summary');
-    if(statusIndex<0||errorIndex<0)throw new Error('IMPORT_LOG_SCHEMA_INVALID');
+    // Validate both journals before dataset provisioning to avoid orphan metadata
+    // when the import/audit schema is absent or malformed.
+    const journal=assertImportJournalReadyV1_(getDb_());
+    const dataset=ensureDatasetLockedV1_(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName),batchId=Utilities.getUuid();
+    const start=sh.getLastRow()+1,importLog=journal.importLog;
+    const statusIndex=journal.statusIndex,errorIndex=journal.errorIndex;
     let logRow=0,writeAttempted=false,auditCommitted=false,cacheGeneration=null;
     try{
       logRow=importLog.getLastRow()+1;

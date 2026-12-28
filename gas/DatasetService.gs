@@ -11,24 +11,29 @@ function getDatasetBySignature_(signature){
   return identity;
 }
 function ensureDataset_(schema,actor){
-  const existing=getDatasetBySignature_(schema.signature);if(existing)return existing;const lock=LockService.getScriptLock();lock.waitLock(30000);
-  try{
-    const again=getDatasetBySignature_(schema.signature);if(again)return again;
-    const snapshot=getDatasetRegistrySnapshot_();
-    const conflicting=snapshot.rows.map((row,n)=>({row,rowNumber:n+2,status:String(row[snapshot.index.status]||'').trim().toUpperCase()}))
-      .filter(x=>x.status==='ACTIVE'&&String(x.row[snapshot.index.dataset_key]||'').trim()===schema.datasetKey);
-    if(conflicting.length)throw new Error('DATASET_IDENTITY_CONFLICT: active dataset_key already exists with a different identity: '+schema.datasetKey);
-    const ss=getDb_(),sheetName=APP.SHEET_PREFIX+schema.datasetKey,sh=ss.getSheetByName(sheetName);
-    if(sh){
-      const header=sh.getLastRow()?sh.getRange(1,1,1,schema.columns.length).getValues()[0].map(String):[];
-      if(header.length&&JSON.stringify(header)!==JSON.stringify(schema.columns))throw new Error('DATASET_IDENTITY_SHEET_DRIFT: '+sheetName);
-      if(sh.getLastRow()>1)throw new Error('DATASET_IDENTITY_ORPHAN_SHEET: '+sheetName);
-    }
-    const target=sh||ss.insertSheet(sheetName);
-    if(target.getLastRow()===0){target.getRange(1,1,1,schema.columns.length).setValues([schema.columns]);target.setFrozenRows(1);}
-    ss.getSheetByName(SHEETS.DATASET_REGISTRY).appendRow([schema.datasetKey,sheetName,schema.signature,JSON.stringify(schema.columns),0,'ACTIVE',nowIso_(),nowIso_(),actor]);
-    return {datasetKey:schema.datasetKey,sheetName,signature:schema.signature,columns:schema.columns,rowCount:0};
-  }finally{lock.releaseLock();}
+  const existing=getDatasetBySignature_(schema.signature);if(existing)return existing;
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{return ensureDatasetLockedV1_(schema,actor);}
+  finally{lock.releaseLock();}
+}
+// Caller must already hold the Script Lock. This avoids non-reentrant nested
+// lock acquisition when an import transaction creates its first dataset.
+function ensureDatasetLockedV1_(schema,actor){
+  const again=getDatasetBySignature_(schema.signature);if(again)return again;
+  const snapshot=getDatasetRegistrySnapshot_();
+  const conflicting=snapshot.rows.map((row,n)=>({row,rowNumber:n+2,status:String(row[snapshot.index.status]||'').trim().toUpperCase()}))
+    .filter(x=>x.status==='ACTIVE'&&String(x.row[snapshot.index.dataset_key]||'').trim()===schema.datasetKey);
+  if(conflicting.length)throw new Error('DATASET_IDENTITY_CONFLICT: active dataset_key already exists with a different identity: '+schema.datasetKey);
+  const ss=getDb_(),sheetName=APP.SHEET_PREFIX+schema.datasetKey,sh=ss.getSheetByName(sheetName);
+  if(sh){
+    const header=sh.getLastRow()?sh.getRange(1,1,1,schema.columns.length).getValues()[0].map(String):[];
+    if(header.length&&JSON.stringify(header)!==JSON.stringify(schema.columns))throw new Error('DATASET_IDENTITY_SHEET_DRIFT: '+sheetName);
+    if(sh.getLastRow()>1)throw new Error('DATASET_IDENTITY_ORPHAN_SHEET: '+sheetName);
+  }
+  const target=sh||ss.insertSheet(sheetName);
+  if(target.getLastRow()===0){target.getRange(1,1,1,schema.columns.length).setValues([schema.columns]);target.setFrozenRows(1);}
+  ss.getSheetByName(SHEETS.DATASET_REGISTRY).appendRow([schema.datasetKey,sheetName,schema.signature,JSON.stringify(schema.columns),0,'ACTIVE',nowIso_(),nowIso_(),actor]);
+  return {datasetKey:schema.datasetKey,sheetName,signature:schema.signature,columns:schema.columns,rowCount:0};
 }
 function updateDatasetRowCount_(dataset){
   const snapshot=getDatasetRegistrySnapshot_();
