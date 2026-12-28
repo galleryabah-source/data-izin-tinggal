@@ -273,3 +273,16 @@ No production push, version creation, deployment update, or rollback was perform
 ## Deployment workflow artifact-path correction — 2026-12-28
 
 A source reinspection found the final deployment artifact `path` had been serialized as literal backslash-n characters rather than a YAML block scalar. This was corrected to a proper multiline `path: |` list. The rollback workflow contract test now asserts the multiline artifact path and verifies that the previous production version is passed into the evidence-manifest step. This was a source-level correction; the latest commit did not return a new Actions run in the available workflow-run lookup, so YAML execution on GitHub Actions remains unverified for this exact head.
+
+
+## Deployment version parser and YAML contract CI — 2026-12-28
+
+Added `gas/deployment-version-contract.test.js` to exercise the exact `sed -nE` expression extracted from `deploy-gas.yml` against valid numeric, trailing-whitespace, non-numeric, and missing-version deployment mappings. Registered it in `npm test`. Clarified the rollback workflow test to assert binding to the `production` environment without implying that required reviewers have been configured.
+
+The first CI attempt exposed a false-negative in the YAML block-scalar test assertion (the workflow file had a valid multiline YAML block, while the test compared an incorrectly escaped string). The assertion was corrected to a whitespace-tolerant regular expression.
+
+On code/test head `065483b41c6964a86730b600b4812b22d2854baf`:
+- Deploy Google Apps Script run `52259090382` (1540): validation and `npm test` **success**; deploy job **skipped** for pull-request event.
+- RPC Security Contract run `52259090373` (939): **success**, repository test suite completed.
+
+This validates Node contract behavior and the PR validation job, not live Apps Script deployment mapping, the clasp CLI against production, or runtime application behavior. No production deployment or rollback was executed.
