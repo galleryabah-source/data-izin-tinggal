@@ -68,10 +68,11 @@ function getBackupSnapshotReconciliationPreviewV1(){
         values.slice(1).forEach(row=>{const key=String(row[0]||'').trim();if(!key)return;if(Object.prototype.hasOwnProperty.call(map,key))duplicates.push(key);map[key]=String(row[1]??'');});
         item.manifestStatus=map.status||'MISSING';
         if(duplicates.length){item.reason='DUPLICATE_MANIFEST_KEYS';item.duplicateKeys=duplicates;}
-        else if(map.dataset_key!==definition.datasetKey){item.reason='DATASET_IDENTITY_MISMATCH';}
-        else if(map.backup_spreadsheet_id!==item.spreadsheetId){item.reason='SPREADSHEET_IDENTITY_MISMATCH';}
-        else if(item.manifestStatus!=='COMPLETE'){item.reason='INCOMPLETE_MANIFEST_STATUS';}
-        else{item.reason='COMPLETE_MANIFEST_REQUIRES_LIVE_EVIDENCE';}
+        else{
+          const manifestAssessment=assessBackupSnapshotManifestV1_(map,definition.datasetKey,item.spreadsheetId);
+          item.manifestAssessment=manifestAssessment;
+          item.reason=manifestAssessment.reason;
+        }
       }
     }catch(error){item.reason='SNAPSHOT_INSPECTION_FAILED';item.error=String(error&&error.message||error);}
     item.lifecycleAssessment=evaluateBackupSnapshotAuditLifecycleV1_(item.auditCorrelation,item.manifestStatus);
@@ -82,6 +83,20 @@ function getBackupSnapshotReconciliationPreviewV1(){
 }
 
 
+
+
+function assessBackupSnapshotManifestV1_(manifest,datasetKey,spreadsheetId){
+  const map=manifest||{},required=['snapshot_id','backup_spreadsheet_id','dataset_key','schema_version','schema_signature','source_spreadsheet_id','source_sheet','row_count','content_sha256','status'];
+  const missing=required.filter(key=>!String(map[key]===undefined?'':map[key]).trim());
+  if(missing.length)return {valid:false,reason:'MANIFEST_REQUIRED_KEYS_MISSING',missingKeys:missing};
+  if(map.snapshot_id!==spreadsheetId||map.backup_spreadsheet_id!==spreadsheetId)return {valid:false,reason:'SPREADSHEET_IDENTITY_MISMATCH'};
+  if(map.dataset_key!==datasetKey)return {valid:false,reason:'DATASET_IDENTITY_MISMATCH'};
+  if(map.schema_version!=='1')return {valid:false,reason:'MANIFEST_SCHEMA_VERSION_UNSUPPORTED'};
+  if(!/^(0|[1-9][0-9]*)$/.test(String(map.row_count)))return {valid:false,reason:'MANIFEST_ROW_COUNT_INVALID'};
+  if(!/^[a-f0-9]{64}$/i.test(String(map.content_sha256)))return {valid:false,reason:'MANIFEST_CHECKSUM_INVALID'};
+  if(map.status!=='COMPLETE')return {valid:false,reason:'INCOMPLETE_MANIFEST_STATUS'};
+  return {valid:true,reason:'COMPLETE_MANIFEST_REQUIRES_LIVE_EVIDENCE'};
+}
 
 function evaluateBackupSnapshotAuditLifecycleV1_(audit,manifestStatus){
   if(!audit||audit.available!==true)return {status:'AUDIT_UNAVAILABLE',integrityVerified:false,reason:'AUDIT_LOG_UNAVAILABLE'};
