@@ -7,7 +7,7 @@ const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetAp
 let auditRows=[],manifestRows=[['key','value'],['status','COMPLETE']];
 const auditSheet={getLastRow:()=>auditRows.length,getDataRange:()=>({getValues:()=>auditRows})};
 const snapshot={getSheetByName:name=>name==='SNAPSHOT_MANIFEST'?{getDataRange:()=>({getValues:()=>manifestRows})}:null};
-const fn=factory(()=>true,()=>({getSheetByName:()=>auditSheet}),{AUDIT_LOG:'AUDIT_LOG'},{openById:()=>snapshot},{TZ:'Asia/Jakarta'},{formatDate:value=>value.toISOString()},value=>value);
+const fn=factory(()=>true,()=>({getSheetByName:()=>auditSheet}),{AUDIT_LOG:'AUDIT_LOG'},{openById:()=>snapshot},{TZ:'Asia/Jakarta'},{formatDate:value=>value.toISOString(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF-8'},computeDigest:(algorithm,value)=>Array.from(crypto.createHash('sha256').update(String(value)).digest()).map(byte=>byte>127?byte-256:byte)},value=>value);
 const eventId='event-001',details={auditEventId:eventId,ok:true,issues:[],datasetKey:'DATASET_X',snapshotSpreadsheetId:'snapshot-001',sourceStableDuringVerification:true,manifestFingerprint:crypto.createHash('sha256').update(JSON.stringify(manifestRows)).digest('hex'),sourceChecksum:'source-hash',snapshotChecksum:'snapshot-hash',manifestChecksum:'manifest-hash',actor:'operator@example.test',verifiedAt:'2026-12-28T00:00:00+07:00'};
 const header=['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details'];
 const row=[eventId,'2026-12-28T00:00:00+07:00','operator@example.test','BACKUP_SNAPSHOT_VERIFY','DATASET_X','snapshot-001',3,'SUCCESS',JSON.stringify(details)];
