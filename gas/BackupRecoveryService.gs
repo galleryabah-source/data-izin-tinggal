@@ -91,7 +91,7 @@ function assessBackupSnapshotManifestV1_(manifest,datasetKey,spreadsheetId){
   if(missing.length)return {valid:false,reason:'MANIFEST_REQUIRED_KEYS_MISSING',missingKeys:missing};
   if(map.backup_spreadsheet_id!==spreadsheetId)return {valid:false,reason:'SPREADSHEET_IDENTITY_MISMATCH'};
   if(map.dataset_key!==datasetKey)return {valid:false,reason:'DATASET_IDENTITY_MISMATCH'};
-  if(map.schema_version!=='1')return {valid:false,reason:'MANIFEST_SCHEMA_VERSION_UNSUPPORTED'};
+  if(!/^[1-9][0-9]*$/.test(String(map.schema_version)))return {valid:false,reason:'MANIFEST_SCHEMA_VERSION_INVALID'};
   if(!/^(0|[1-9][0-9]*)$/.test(String(map.row_count)))return {valid:false,reason:'MANIFEST_ROW_COUNT_INVALID'};
   if(!/^[a-f0-9]{64}$/i.test(String(map.content_sha256)))return {valid:false,reason:'MANIFEST_CHECKSUM_INVALID'};
   if(map.status!=='COMPLETE')return {valid:false,reason:'INCOMPLETE_MANIFEST_STATUS'};
