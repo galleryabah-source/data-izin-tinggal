@@ -92,3 +92,14 @@ Do not merge or deploy before the remaining release gates and explicit owner app
 ## Current state
 
 PR #442 remains Draft and unmerged. The branch is based on `main`, is 35 commits ahead and 0 behind at the latest comparison, and GitHub currently reports it mergeable. The latest executable code/test head remains `1bf699ae25a7402c82b85c6f911191501a46d295`, with successful validation workflows. Documentation-only commits after that head do not alter executable source or tests. The exact ahead count is intentionally not pinned here because documentation updates also advance the release branch. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
+
+## Latest cross-dataset fixture and CI update
+
+On test commit `fdcd76c7cdae22c340fdd661a8743087950e015f`, the first CI run exposed a test-harness source-string escaping error in the newly added Passport positive fixtures. The production Apps Script source was not changed by that correction. The test factory string was corrected in commit `0270d152ecc18e1c23dc1fda3cdeb198492d1b0c`.
+
+For head `0270d152ecc18e1c23dc1fda3cdeb198492d1b0c`:
+- RPC Security Contract run `52252425813`: **success**.
+- Deploy Google Apps Script run `52252425764`: validation and `npm test` **success**; deploy job **skipped** because this was a pull-request event.
+- Positive live-evidence reader fixtures now cover Residence, Passport monthly, and Passport 2025. Passport monthly uses the canonical newline separator; Passport 2025 uses the historical literal backslash-n separator. These are Node.js contract fixtures, not real Apps Script/Drive/Sheets runtime verification.
+
+No production deployment occurred. Independent review, controlled Apps Script runtime verification, production version capture, rollback validation, and explicit owner release authorization remain open.
