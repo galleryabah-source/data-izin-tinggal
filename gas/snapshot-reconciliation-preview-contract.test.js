@@ -29,4 +29,21 @@ assert(ui.includes("getBackupSnapshotReconciliationPreviewV1"),'Recovery Center 
 assert(ui.includes('refreshBackupReconciliation()'),'Recovery Center exposes explicit manual scan action');
 assert(ui.includes('backupReconciliationItems'),'Recovery Center renders reconciliation findings');
 assert(ui.includes('x.auditCorrelation'),'Recovery Center displays audit correlation summary');
+
+const manifestStart=source.indexOf('function assessBackupSnapshotManifestV1_(');
+const manifestEnd=source.indexOf('\\nfunction ',manifestStart+10);
+assert(manifestStart>=0&&manifestEnd>manifestStart,'manifest assessment helper exists');
+const manifestSource=source.slice(manifestStart,manifestEnd);
+const assessManifest=new Function(manifestSource+'\\nreturn assessBackupSnapshotManifestV1_;')();
+const validManifest={snapshot_id:'snapshot-1',backup_spreadsheet_id:'snapshot-1',dataset_key:'PASSPORT_SERVICE_MONTHLY',schema_version:'1',schema_signature:'schema-v1',source_spreadsheet_id:'source-1',source_sheet:'PASSPORT_SERVICE_MONTHLY',row_count:'80',content_sha256:'a'.repeat(64),status:'COMPLETE'};
+assert.equal(assessManifest(validManifest,'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'COMPLETE_MANIFEST_REQUIRES_LIVE_EVIDENCE');
+assert.equal(assessManifest({...validManifest,snapshot_id:'other'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'SPREADSHEET_IDENTITY_MISMATCH');
+assert.equal(assessManifest({...validManifest,dataset_key:'OTHER'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'DATASET_IDENTITY_MISMATCH');
+assert.equal(assessManifest({...validManifest,source_sheet:''},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_REQUIRED_KEYS_MISSING');
+assert.equal(assessManifest({...validManifest,schema_version:'2'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_SCHEMA_VERSION_UNSUPPORTED');
+assert.equal(assessManifest({...validManifest,row_count:'80.5'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_ROW_COUNT_INVALID');
+assert.equal(assessManifest({...validManifest,content_sha256:'bad'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_CHECKSUM_INVALID');
+assert.equal(assessManifest({...validManifest,status:'FINALIZING'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'INCOMPLETE_MANIFEST_STATUS');
+assert(source.includes('assessBackupSnapshotManifestV1_(map,definition.datasetKey,item.spreadsheetId)'),'preview applies manifest assessment');
+
 console.log('Read-only snapshot reconciliation preview contract passed.');
