@@ -306,3 +306,14 @@ CI on head df8791c64dd40253cd1dd4f0022593ffff3ef693:
 - Deploy Google Apps Script run 52260789170 (1553): validation and npm test **success**; deploy job **skipped** for pull-request event.
 
 No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation was performed.
+
+
+## Rollback preflight artifact formatting correction and CI — 2026-12-28
+
+The rollback preflight version file now uses a real newline terminator (rather than a literal backslash-n sequence). The rollback workflow contract test explicitly asserts the exact shell command so this formatting regression is caught before release. The preflight artifact is uploaded before the deployment update and contains both the before-mapping and the prior immutable version.
+
+CI on code/test head 920ad114b19d0b3e777626f88fa51af964349667:
+- RPC Security Contract run 52260943473 (955): **success**; repository test suite completed.
+- Deploy Google Apps Script run 52260943478 (1556): validation and npm test **success**; production deploy job **skipped** for the pull-request event.
+
+No production deployment or rollback was executed. Runtime UAT remains PREPARED — NOT EXECUTED; the live clasp output contract, isolated Apps Script runtime behavior, independent review, and production environment protection remain open release gates.
