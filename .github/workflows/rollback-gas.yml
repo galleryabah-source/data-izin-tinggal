@@ -91,7 +91,7 @@ jobs:
             printf '%s\n' "$deployment_matches"
             exit 1
           fi
-          if ! printf '%s\\n' "$versions" | awk -v target="$current_version" '$1 == target && $2 == "-" { found=1 } END { exit !found }'; then
+          if ! printf '%s\n' "$versions" | awk -v target="$current_version" '$1 == target && $2 == "-" { found=1 } END { exit !found }'; then
             echo "::error::Current production version is not present in the retained immutable version list; refusing rollback without a verified reverse-rollback target."
             exit 1
           fi
