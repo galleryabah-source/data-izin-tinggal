@@ -21,6 +21,7 @@ assert(workflow.includes('previousAppsScriptVersion: Number(process.env.CURRENT_
 assert(workflow.includes('Upload pre-rollback evidence'),'rollback persists preflight evidence before deployment mutation');
 assert(workflow.includes('rollback-preflight-'),'rollback preflight artifact is uniquely named');
 assert(workflow.includes('artifacts/previous-production-version.txt'),'rollback preflight artifact includes the previous immutable version');
+assert(workflow.includes("printf '%s\\n' \"$current_version\" > ../artifacts/previous-production-version.txt"),'rollback preflight version file uses a real newline terminator');
 assert(workflow.indexOf('Upload pre-rollback evidence')<workflow.indexOf('Update the existing production deployment'),'rollback preflight evidence upload precedes deployment mutation');
 assert(workflow.includes('current_version="$(printf'),'rollback parses the current deployment version');
 assert(workflow.includes('if ! [[ "$current_version" =~ ^[1-9][0-9]*$ ]]'),'rollback fails closed when the current deployment version is not numeric');
