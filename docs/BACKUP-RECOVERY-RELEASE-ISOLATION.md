@@ -233,3 +233,13 @@ The rollback workflow does not run `clasp push` and does not create a new Apps S
 ## Current release gate update — 2026-12-28
 
 PR #442 remains Draft and unmerged. The latest verified code/test head before the rollback workflow addition is `f14a34d42ff0fd345c06ceae976bb97538d5fede`: RPC Security Contract run `52256205077` succeeded; Deploy Google Apps Script run `52256205126` validation and `npm test` succeeded, with the deploy job skipped for the pull-request event. The rollback workflow and its contract test were added after that CI pair; their current head requires a fresh workflow run. Production deployment and rollback remain unexecuted. The existence of an `environment: production` declaration does not prove required reviewers are configured; verify GitHub environment protection settings separately.
+
+
+## Rollback workflow CI result — 2026-12-28
+
+The rollback workflow contract and its registration in `npm test` passed on test commit `5bb450a7b1ee9606d670f3315312e5d12245260f`:
+
+- Deploy Google Apps Script run `52256486383`: validation and `npm test` **success**; production deploy job **skipped** for the pull-request event.
+- RPC Security Contract run `52256486254`: **success**.
+
+The subsequent documentation-only head is `e338fc6101aad76ab1ff1b64e1337ad75c73f8b7`. PR #442 remains Draft, unmerged, and mergeable; it is 120 commits ahead and 0 behind `main`. The manual rollback workflow itself has not been dispatched. Its clasp output assumptions and actual GitHub environment approval configuration still require controlled operational validation before it can be relied on for a production incident.
