@@ -13,7 +13,11 @@ function ensurePeriodClosureSheet_(){
 }
 
 function getPeriodClosureRows_(){
-  const sh=ensurePeriodClosureSheet_(),v=sh.getDataRange().getValues();
+  // Reads must never provision or migrate storage. Missing closure storage means no
+  // closed periods yet; explicit close/reopen operations own schema initialization.
+  const ss=getDb_(),sh=ss.getSheetByName(SHEETS.PERIOD_CLOSURES);
+  if(!sh||sh.getLastRow()<1)return [];
+  const v=sh.getDataRange().getValues();
   if(v.length<2)return [];
   const h=v[0],i=Object.fromEntries(h.map((x,n)=>[x,n]));
   return v.slice(1).filter(r=>String(r[i.closure_id]||'').trim()).map(r=>({
