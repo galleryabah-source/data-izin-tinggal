@@ -3,6 +3,21 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','gas','WorkspaceIdentityUat.gs'),'utf8');
+const executableSource=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+
+ // Static isolation guard: the UAT probe must remain a read-only leaf and must
+ // never acquire a call path into canonical storage, production services, or writes.
+ assert.match(executableSource,/function getWorkspaceIdentityUatProbeV1\s*\(\s*\)/);
+ assert.match(executableSource,/SpreadsheetApp\.openById\(spreadsheetId\)/);
+ assert.doesNotMatch(executableSource,/\b(?:getDb_|getCurrentUser_|commitImportInternalV1_|appendAudit_|setBackupFolder|createResidencePermitSnapshot|verifyResidencePermitSnapshot)\s*\(/);
+ assert.doesNotMatch(executableSource,/\b(?:DriveApp|LockService|CacheService)\s*\./);
+ assert.doesNotMatch(executableSource,/\.(?:setValue|setValues|appendRow|deleteRow|deleteRows|insertRow|insertRows|insertSheet|deleteSheet|setProperty|deleteProperty)\s*\(/);
+ const forbiddenSheetsMutation=/\.(?:setFormula|setFormulas|setNote|setNotes|setBackground|setBackgrounds|setNumberFormat|setNumberFormats|clear|clearContent|clearContents|copyTo|moveTo|sort|protect|unprotect|hideSheet|showSheet|setName|setTabColor|setFrozenRows|setFrozenColumns|setColumnWidth|setRowHeight|appendCells|deleteCells|insertCells)\s*\(/;
+ assert.doesNotMatch(executableSource,forbiddenSheetsMutation,'Workspace UAT probe cannot call additional Sheets mutation APIs');
+ const forbiddenExternalService=/\b(?:UrlFetchApp|ScriptApp|MailApp|GmailApp|DriveApp|LockService|CacheService|AdminDirectory|GroupsApp|CalendarApp|FormApp|DocumentApp|SlidesApp|Jdbc)\s*\./;
+ assert.doesNotMatch(executableSource,forbiddenExternalService,'Workspace UAT probe cannot access external or stateful Apps Script services');
+ assert.match('sheet.setFormula("=NOW()")',forbiddenSheetsMutation,'Negative fixture detects a prohibited Sheets mutation');
+ assert.match('UrlFetchApp.fetch("https://example.invalid")',forbiddenExternalService,'Negative fixture detects a prohibited external Apps Script service');
 
 const baseUsers=[
   ['user_id','email','display_name','role','status'],
@@ -60,10 +75,14 @@ assert.deepEqual(rejects({properties:{INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS:''}},'
 assert.deepEqual(rejects({properties:{INTAL_WORKSPACE_UAT_SPREADSHEET_ID:''}},'UAT_STORAGE_NOT_CONFIGURED').opened,[]);
 assert.deepEqual(rejects({properties:{INTAL_WORKSPACE_UAT_SPREADSHEET_ID:'canonical-production-id'}},'UAT_STORAGE_NOT_CONFIGURED').opened,[]);
 assert.deepEqual(rejects({users:[...baseUsers,...[baseUsers[1]]]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({users:[...baseUsers,['u-2','test@agency.go.id','Inactive Duplicate','VIEWER','INACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({users:[baseUsers[0],['u-1','test@agency.go.id','Synthetic Admin','ADMIN','INACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({permissions:[['role','permission']]},'FORBIDDEN').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({storageError:true},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({readError:'USERS'},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({readError:'PERMISSIONS'},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
 assert.throws(()=>createProbe({email:'not-an-email'}).probe(),/UNAUTHENTICATED/);
+assert.deepEqual(rejects({users:[['user_id','display_name','role','status'],['u-1','Synthetic Admin','ADMIN','ACTIVE']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({permissions:[['role'],['ADMIN']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({users:[baseUsers[0],['u-1','test@agency.go.id','Synthetic Admin','','ACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
 console.log('Workspace identity UAT probe contract passed: UAT-only storage, domain and identity fail-closed behavior, exact mapping, dedicated permission, and read-only response.');
