@@ -35,5 +35,6 @@ function verifyBackupRecoverySnapshotV1(datasetKey,snapshotSpreadsheetId){
   const id=String(snapshotSpreadsheetId||'').trim();
   if(key==='RESIDENCE_PERMIT_SERVICE_MONTHLY')return verifyResidencePermitSnapshot(id);
   if(key==='PASSPORT_SERVICE_MONTHLY')return verifyPassportServiceSnapshot(id);
+  if(key==='PASSPORT_SERVICE_MONTHLY_2025')return verifyPassportServiceMonthly2025Snapshot(id);
   throw new Error('UNSUPPORTED_BACKUP_DATASET: '+key);
 }
