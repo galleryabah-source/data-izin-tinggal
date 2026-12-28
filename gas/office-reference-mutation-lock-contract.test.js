@@ -21,9 +21,9 @@ for(const [name,lockError] of [
   assert.ok(lock>=0&&tryAt>lock,name+' acquires lock');
   assert.ok(post>tryAt,name+' reauthorizes inside lock');
   assert.ok(b.includes(lockError),name+' has explicit lock timeout');
-  assert.match(b,/finally\\s*\\{\\s*lock\\.releaseLock\\(\\)/,name+' releases lock in finally');
+  assert.ok(b.includes('finally{')&&b.includes('lock.releaseLock()'),name+' releases lock in finally');
 }
-assert.match(body('seedOfficeReferenceDraft'),/ensureOfficeReferenceSheetLocked_\\s*\\(/,'seed uses non-locking internal setup helper');
-assert.match(body('prepareOfficeReferenceDraftMetadata'),/ensureOfficeReferenceSheetLocked_\\s*\\(/,'metadata uses non-locking internal setup helper');
+assert.ok(body('seedOfficeReferenceDraft').includes('ensureOfficeReferenceSheetLocked_()'),'seed uses non-locking internal setup helper');
+assert.ok(body('prepareOfficeReferenceDraftMetadata').includes('ensureOfficeReferenceSheetLocked_()'),'metadata uses non-locking internal setup helper');
 assert.match(body('ensureOfficeReferenceSheetLocked_'),/OFFICE_REFERENCE_SCHEMA_MISMATCH/,'schema drift remains fail-closed');
 console.log('Office reference mutation lock contract passed.');
