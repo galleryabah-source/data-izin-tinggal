@@ -36,13 +36,13 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
     actorMatches:Boolean(String(row[i.actor]||'').trim()&&String(row[i.actor]||'')===String(details.actor||'')),
     verifiedAtPresent:Boolean(details.verifiedAt)
   };
-  let currentManifestFingerprint='',manifestStatus='',manifestStatusCount=0,manifestReadable=false;
+  let currentManifestFingerprint='',manifestStatus='',manifestStatusCount=0,manifestReadable=false,currentManifestSchemaSignature='';
   try{
     const snapshot=SpreadsheetApp.openById(snapshotId),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
     if(manifest){
       const manifestValues=manifest.getDataRange().getValues();
       currentManifestFingerprint=getSnapshotManifestFingerprintV1_(manifestValues);
-      manifestValues.slice(1).forEach(r=>{if(String(r[0]||'').trim()==='status'){manifestStatusCount++;manifestStatus=String(r[1]||'');}});
+      manifestValues.slice(1).forEach(r=>{const manifestKey=String(r[0]||'').trim();if(manifestKey==='status'){manifestStatusCount++;manifestStatus=String(r[1]||'');}if(manifestKey==='schema_signature')currentManifestSchemaSignature=String(r[1]||'');});
       manifestReadable=true;
     }
   }catch(error){}
@@ -72,7 +72,7 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
         live.snapshotDataReadable=true;live.snapshotChecksumMatches=snapshotChecksum===details.snapshotChecksum;live.snapshotRowCountMatches=snapshotRowCount===Number(details.snapshotRowCount);
         live.headerMatches=JSON.stringify(snapshotValues[0]||[])===JSON.stringify(sourceValues[0]||[]);
       }
-      live.schemaSignatureMatches=Boolean(schemaSignature&&schemaSignature===String(details.schemaSignature||details.manifestSchemaSignature||''));
+      live.schemaSignatureMatches=Boolean(schemaSignature&&schemaSignature===currentManifestSchemaSignature);
       live.folderMembershipMatches=Boolean(cfg.folderId&&assertSnapshotInConfiguredFolderV1_(snapshotId,cfg.folderId));
     }
   }catch(error){live.error=String(error&&error.message||error);}
