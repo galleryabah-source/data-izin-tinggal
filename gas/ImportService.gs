@@ -119,8 +119,8 @@ function assertImportJournalReadyV1_(spreadsheet){
   const auditHeaders=auditLog.getRange(1,1,1,auditLog.getLastColumn()).getValues()[0].map(String);
   const requiredImport=['batch_id','timestamp','actor','dataset_key','schema_version','row_count','accepted','rejected','duplicates','status','error_summary'];
   const requiredAudit=['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details'];
-  if(requiredImport.some(key=>!importHeaders.includes(key)))throw new Error('IMPORT_LOG_SCHEMA_INVALID');
-  if(requiredAudit.some(key=>!auditHeaders.includes(key)))throw new Error('AUDIT_LOG_SCHEMA_INVALID');
+  if(JSON.stringify(importHeaders)!==JSON.stringify(requiredImport))throw new Error('IMPORT_LOG_SCHEMA_INVALID');
+  if(JSON.stringify(auditHeaders)!==JSON.stringify(requiredAudit))throw new Error('AUDIT_LOG_SCHEMA_INVALID');
   return {importLog,statusIndex:importHeaders.indexOf('status'),errorIndex:importHeaders.indexOf('error_summary')};
 }
 
