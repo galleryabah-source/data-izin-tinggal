@@ -91,7 +91,7 @@ function sha256Hex_(text){
 function getSnapshotSourceFingerprintV1_(sheet,rowSeparator){
   const values=sheet.getDataRange().getValues();
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
-  const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join(rowSeparator===undefined?'\\n':String(rowSeparator));
+  const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join(rowSeparator===undefined?'\n':String(rowSeparator));
   return {checksum:sha256Hex_(csv),rowCount:Math.max(0,values.length-1)};
 }
 
@@ -236,7 +236,7 @@ function verifyResidencePermitSnapshotLocked_(snapshotSpreadsheetId){
       }
     }
   }
-  const sourceAfterVerification=getSnapshotSourceFingerprintV1_(sourceSheet,'\\n');
+  const sourceAfterVerification=getSnapshotSourceFingerprintV1_(sourceSheet,'\n');
   const sourceStableDuringVerification=sourceAfterVerification.checksum===sourceChecksum&&sourceAfterVerification.rowCount===sourceRowCount;
   if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
   const result={
