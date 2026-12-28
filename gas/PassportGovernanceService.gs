@@ -99,6 +99,19 @@ function findLatestPassportServiceSnapshot_(){
 
 function createPassportServiceSnapshot(){
   requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    // Reauthorize after waiting before reading source or creating Drive artifacts.
+    requirePermission_('admin.config');
+    return createPassportServiceSnapshotLocked_();
+  }finally{
+    lock.releaseLock();
+  }
+}
+
+function createPassportServiceSnapshotLocked_(){
+  requirePermission_('admin.config');
   const cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
   const d=getActiveDatasetContract_('PASSPORT_SERVICE_MONTHLY'),source=getDb_(),values=d.sheet.getDataRange().getValues();
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
@@ -148,6 +161,19 @@ function verifyPassportServiceMonthly2025(){
 }
 
 function createPassportServiceMonthly2025Snapshot(){
+  requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    // Reauthorize after waiting before reading source or creating Drive artifacts.
+    requirePermission_('admin.config');
+    return createPassportServiceMonthly2025SnapshotLocked_();
+  }finally{
+    lock.releaseLock();
+  }
+}
+
+function createPassportServiceMonthly2025SnapshotLocked_(){
   requirePermission_('admin.config');
   const cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
   const datasetKey='PASSPORT_SERVICE_MONTHLY_2025',d=getActiveDatasetContract_(datasetKey),source=getDb_(),values=d.sheet.getDataRange().getValues();
