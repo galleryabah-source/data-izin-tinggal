@@ -8,6 +8,11 @@ const health=fs.readFileSync(path.join(__dirname,'DatasetHealthService.gs'),'utf
 assert(health.includes("'PASSPORT_SERVICE_MONTHLY_2025'].map(getDatasetHealth_)"), 'Dataset Health Center includes Passport 2025');
 assert(health.includes("datasetKey==='PASSPORT_SERVICE_MONTHLY_2025'?'BACKUP_PASSPORT_SERVICE_MONTHLY_2025_'"), 'Passport 2025 uses its dedicated snapshot prefix');
 assert(health.includes("datasetKey==='PASSPORT_SERVICE_MONTHLY'&&name.indexOf('BACKUP_PASSPORT_SERVICE_MONTHLY_2025_')===0"), 'Passport monthly excludes Passport 2025 snapshots');
+const passport=fs.readFileSync(path.join(__dirname,'PassportGovernanceService.gs'),'utf8');
+assert(passport.includes(".join('\\\\n')"), 'Passport 2025 retains its historical literal backslash-n checksum separator');
+assert(passport.includes(".join('\\n')"), 'Passport monthly retains its historical newline checksum separator');
+assert(health.includes("datasets:['RESIDENCE_PERMIT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY_2025'].map(getDatasetHealth_)"), 'health center exposes exactly the three supported backup datasets');
+
 assert(recovery.includes('const integrityVerified=evidence.integrityVerified===true;'), 'Recovery Center derives integrity from live evidence');
 assert(recovery.includes("integrityStatus:integrityVerified?'LIVE_REVALIDATION_PASSED':evidence.status||'NOT_VERIFIED'"), 'Recovery Center exposes live evidence status');
 assert(recovery.includes("(d.issues||[]).filter(issue=>issue!=='snapshot_integrity_not_verified')"), 'Recovery Center clears only the metadata-only integrity warning after live validation');
