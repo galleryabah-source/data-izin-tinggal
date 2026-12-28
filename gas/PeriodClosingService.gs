@@ -12,6 +12,39 @@ function ensurePeriodClosureSheet_(){
   return sh;
 }
 
+function restorePeriodClosureRowV1_(sheet,closureId,priorRow){
+  if(!sheet||!closureId)throw new Error('PERIOD_CLOSURE_ROLLBACK_INPUT_INVALID');
+  const lastColumn=sheet.getLastColumn(),lastRow=sheet.getLastRow();
+  if(lastColumn<1||lastRow<2)throw new Error('PERIOD_CLOSURE_ROLLBACK_SCHEMA_MISSING');
+  const headers=sheet.getRange(1,1,1,lastColumn).getValues()[0].map(value=>String(value||'').trim());
+  const matches=headers.reduce((found,value,index)=>value==='closure_id'?found.concat(index):found,[]);
+  if(matches.length!==1)throw new Error('PERIOD_CLOSURE_ROLLBACK_SCHEMA_INVALID');
+  const idIndex=matches[0],rows=sheet.getRange(2,1,lastRow-1,lastColumn).getValues();
+  const found=[];
+  rows.forEach((row,index)=>{if(String(row[idIndex]||'')===String(closureId))found.push(index+2);});
+  if(priorRow===null){
+    if(found.length===0)return {ok:true,restored:true,removed:false};
+    if(found.length!==1)throw new Error('PERIOD_CLOSURE_ROLLBACK_ID_NOT_UNIQUE');
+    sheet.deleteRow(found[0]);
+    SpreadsheetApp.flush();
+    const afterLast=sheet.getLastRow();
+    if(afterLast>=2&&sheet.getRange(2,1,afterLast-1,lastColumn).getValues().some(row=>String(row[idIndex]||'')===String(closureId)))
+      throw new Error('PERIOD_CLOSURE_ROLLBACK_VERIFY_FAILED');
+    return {ok:true,restored:true,removed:true};
+  }
+  if(found.length!==1)throw new Error(found.length?'PERIOD_CLOSURE_ROLLBACK_ID_NOT_UNIQUE':'PERIOD_CLOSURE_ROLLBACK_ROW_MISSING');
+  if(priorRow.length!==lastColumn)throw new Error('PERIOD_CLOSURE_ROLLBACK_WIDTH_MISMATCH');
+  sheet.getRange(found[0],1,1,lastColumn).setValues([priorRow]);
+  SpreadsheetApp.flush();
+  const restored=sheet.getRange(found[0],1,1,lastColumn).getValues()[0];
+  if(JSON.stringify(restored)!==JSON.stringify(priorRow))throw new Error('PERIOD_CLOSURE_ROLLBACK_VERIFY_FAILED');
+  return {ok:true,restored:true,removed:false};
+}
+function periodClosureAuditFailureV1_(closureId,auditError,rollbackError){
+  throw new Error('PERIOD_CLOSURE_RECONCILIATION_REQUIRED: '+String(closureId||'')+
+    ': audit='+String(auditError&&auditError.message||auditError)+
+    '; rollback='+String(rollbackError&&rollbackError.message||rollbackError));
+}
 function getPeriodClosureRows_(){
   const sh=ensurePeriodClosureSheet_(),v=sh.getDataRange().getValues();
   if(v.length<2)return [];
@@ -67,16 +100,26 @@ function closePeriodLocked_(datasetKey,periode,reason){
     :getServiceDashboard_(key,DATASET_CONTRACTS[key].measures,{periode:period,metric:'total'});
   if(!Number(dashboard.rowCount||0))throw new Error('PERIOD_EMPTY: tidak ada data untuk periode '+period+'.');
   const sh=ensurePeriodClosureSheet_(),now=nowIso_(),id=existing?existing.closureId:Utilities.getUuid();
+  let priorRow=null;
   if(existing){
     const v=sh.getDataRange().getValues(),h=v[0],i=Object.fromEntries(h.map((x,n)=>[x,n]));
-    const row=v.findIndex(r=>String(r[i.closure_id]||'')===id)+1;
+    const matches=v.map((r,index)=>({r,index})).filter(x=>x.index>0&&String(x.r[i.closure_id]||'')===id);
+    if(matches.length!==1)throw new Error('PERIOD_CLOSURE_ID_NOT_UNIQUE');
+    const row=matches[0].index+1;
+    priorRow=matches[0].r.slice();
     sh.getRange(row,i.status+1,1,7).setValues([['CLOSED',user.email,now,why,'','','']]);
     // A new close cycle must not retain the previous cycle's reopen reason.
     if(i.reopen_reason!==undefined)sh.getRange(row,i.reopen_reason+1).clearContent();
   }else{
     sh.appendRow([id,key,period,'CLOSED',user.email,now,why,'','']);
   }
-  appendAudit_('PERIOD_CLOSE',key,id,Number(dashboard.rowCount||0),'SUCCESS',JSON.stringify({periode:period,reason:why,grandTotal:Number(dashboard.grandTotal||0)}));
+  try{
+    appendAudit_('PERIOD_CLOSE',key,id,Number(dashboard.rowCount||0),'SUCCESS',JSON.stringify({periode:period,reason:why,grandTotal:Number(dashboard.grandTotal||0)}));
+  }catch(auditError){
+    try{restorePeriodClosureRowV1_(sh,id,priorRow);}
+    catch(rollbackError){periodClosureAuditFailureV1_(id,auditError,rollbackError);}
+    throw new Error('PERIOD_CLOSURE_AUDIT_FAILED_ROLLED_BACK: '+id+': '+String(auditError&&auditError.message||auditError));
+  }
   return {ok:true,closureId:id,datasetKey:key,periode:period,status:'CLOSED',rowCount:Number(dashboard.rowCount||0),grandTotal:Number(dashboard.grandTotal||0)};
 }
 
@@ -99,10 +142,17 @@ function reopenPeriodLocked_(datasetKey,periode,reason){
   const current=String(v[rowIndex-1][i.status]||'OPEN').toUpperCase();
   if(current!=='CLOSED')throw new Error('PERIOD_NOT_CLOSED: '+key+' '+period);
   const now=nowIso_();
-  sh.getRange(rowIndex,i.status+1,1,3).setValues([['OPEN',String(v[rowIndex-1][i.closed_by]||''),String(v[rowIndex-1][i.closed_at]||'')]]);
   if(i.reopen_reason===undefined)throw new Error('PERIOD_CLOSURE_SCHEMA_MISSING: reopen_reason');
+  const closureId=String(v[rowIndex-1][i.closure_id]||''),priorRow=v[rowIndex-1].slice();
+  sh.getRange(rowIndex,i.status+1,1,3).setValues([['OPEN',String(v[rowIndex-1][i.closed_by]||''),String(v[rowIndex-1][i.closed_at]||'')]]);
   sh.getRange(rowIndex,i.reopen_reason+1).setValue(why);
   sh.getRange(rowIndex,i.reopened_by+1,1,2).setValues([[user.email,now]]);
-  appendAudit_('PERIOD_REOPEN',key,String(v[rowIndex-1][i.closure_id]||''),0,'SUCCESS',JSON.stringify({periode:period,reason:why,correction:true}));
+  try{
+    appendAudit_('PERIOD_REOPEN',key,closureId,0,'SUCCESS',JSON.stringify({periode:period,reason:why,correction:true}));
+  }catch(auditError){
+    try{restorePeriodClosureRowV1_(sh,closureId,priorRow);}
+    catch(rollbackError){periodClosureAuditFailureV1_(closureId,auditError,rollbackError);}
+    throw new Error('PERIOD_CLOSURE_AUDIT_FAILED_ROLLED_BACK: '+closureId+': '+String(auditError&&auditError.message||auditError));
+  }
   return {ok:true,datasetKey:key,periode:period,status:'OPEN',correctionRequired:true};
 }
