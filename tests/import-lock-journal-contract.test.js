@@ -8,7 +8,7 @@ const importer = read('gas/ImportService.gs');
 function fn(source, name) {
   const start = source.indexOf('function ' + name + '(');
   assert.notEqual(start, -1, 'function exists: ' + name);
-  const end = source.indexOf('\\nfunction ', start + 1);
+  const end = source.indexOf('\nfunction ', start + 1);
   return source.slice(start, end < 0 ? source.length : end);
 }
 const ensure = fn(dataset, 'ensureDataset_');
