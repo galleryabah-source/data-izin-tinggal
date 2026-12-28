@@ -52,3 +52,5 @@ assert(workflow.includes('name: Write rollback execution status')&&workflow.incl
 assert(workflow.includes('name: Upload rollback execution status')&&workflow.includes('rollback-run-status-'),'rollback uploads a uniquely named failure-safe execution status artifact');
 assert(deployWorkflow.includes('name: Write deployment execution status')&&deployWorkflow.includes('if: always()'),'deployment writes execution status even after an earlier step fails');
 assert(deployWorkflow.includes('name: Upload deployment execution status')&&deployWorkflow.includes('deployment-run-status-'),'deployment uploads a uniquely named failure-safe execution status artifact');
+assert(deployWorkflow.includes("printf 'job_status=%s\\n'")&&deployWorkflow.includes("printf 'run_id=%s\\n'"),'deployment status evidence preserves line boundaries');
+assert(workflow.includes("printf 'job_status=%s\\n'")&&workflow.includes("printf 'run_id=%s\\n'"),'rollback status evidence preserves line boundaries');
