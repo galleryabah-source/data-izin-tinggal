@@ -202,3 +202,8 @@ Added `gas/snapshot-audit-correlation-contract.test.js` with behavioral fixtures
 ## Snapshot lifecycle assessment — 2026-12-28
 
 The reconciliation preview now evaluates audit lifecycle completeness against manifest status. It distinguishes unavailable audit, no matching lifecycle events, missing/failed create event, incomplete manifest, missing/failed finalization event for a COMPLETE manifest, failed latest verification, successful audit verification requiring live revalidation, and no successful verification event. The assessment always returns `integrityVerified:false`; audit lifecycle metadata can never independently certify integrity. The Recovery Center displays this assessment and its reason. Behavioral helper tests cover these cases.
+
+
+## Lifecycle assessment summary — 2026-12-28
+
+The reconciliation response now includes counts grouped by lifecycle assessment status, and the Recovery Center displays the summary alongside audit-ID quality counters. Counts are derived only from the returned inventory (maximum 200 items), so when the scan is truncated they describe the displayed subset, not necessarily every matching file in the folder.
