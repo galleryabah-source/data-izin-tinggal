@@ -339,3 +339,14 @@ The current PR head `6b8d70bca2b944eeac99205c758308799c52c41a` was rechecked aft
 - Deploy Google Apps Script run `52261984465` (1562): validation and `npm test` **success**; deploy job **skipped** because this is a pull-request event.
 
 The latest workflow source confirms the rollback guard uses `printf '%s\\n' "$versions"` before the retained-version lookup. The PR is still Draft and unmerged. No independent review is present in the PR review list, and no review threads are currently returned. Runtime UAT and live `clasp` output compatibility remain unverified; no production deployment or rollback was performed.
+
+
+## Failure-safe workflow execution status — 2026-12-28
+
+A further workflow audit identified an evidence gap: if a deployment/rollback step failed before the final success evidence manifest was written, the preflight artifact could remain but there was no dedicated terminal job-status record. The deploy and rollback workflows now each write and upload a uniquely named `*-run-status` artifact under `if: always()`. This record captures job status, run ID/attempt, commit SHA, and ref, and explicitly points to the detailed success evidence manifest when present. It does not claim that a failed run's deployment mapping was verified; the preflight evidence remains separate.
+
+The status-record shell output uses real newline delimiters and has a contract assertion. CI on head `b74d810e48b88cf6e93b7ab1f96342d39bd74f74`:
+- Deploy Google Apps Script run `52262472610` (1565): **success**; `npm test` passed; production deploy job skipped on PR.
+- RPC Security Contract run `52262472678` (964): **success**; repository test suite passed.
+
+PR #442 remains Draft, open, unmerged, and GitHub currently reports mergeable. Runtime UAT, live `clasp` output compatibility, and independent review remain outstanding. No production deployment, rollback, restore, or canonical data mutation was performed.
