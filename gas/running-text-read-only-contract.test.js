@@ -1,0 +1,14 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const source = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
+const match = source.match(/function listRunningTextsAdmin\s*\(\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(match, 'listRunningTextsAdmin exists');
+const body = match[1];
+assert.match(body, /requirePermission_\s*\(\s*['"]admin\.config['"]\s*\)/, 'admin permission remains enforced');
+assert.match(body, /getRunningTextSheet_\s*\(/, 'read path uses non-provisioning sheet lookup');
+assert.match(body, /if\s*\(!sh\)\s*return\s*\[\]/, 'missing optional sheet returns empty list');
+assert.doesNotMatch(body, /ensureRunningTextSheet_\s*\(/, 'read path never provisions storage');
+assert.doesNotMatch(body, /insertSheet|appendRow|setValues|setValue|deleteRow/, 'read path has no direct mutation');
+console.log('Running text read-only contract passed.');

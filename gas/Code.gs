@@ -106,7 +106,9 @@ function normalizeRunningTextRow_(r,h){
 }
 function listRunningTextsAdmin(){
   requirePermission_('admin.config');
-  const sh=ensureRunningTextSheet_(),v=sh.getDataRange().getValues();
+  const sh=getRunningTextSheet_();
+  if(!sh)return [];
+  const v=sh.getDataRange().getValues();
   if(v.length<2)return [];
   return v.slice(1).filter(r=>String(r[0]||'').trim()).map(r=>normalizeRunningTextRow_(r,v[0])).sort((a,b)=>a.priority-b.priority||a.content.localeCompare(b.content));
 }
