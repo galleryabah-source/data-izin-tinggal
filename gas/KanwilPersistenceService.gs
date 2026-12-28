@@ -208,6 +208,38 @@ function kanwilRecoverFileImportFailureV1_(sheets,checkpoint,driveFile,originalE
   }
   return {ok:true,rolledBack:true,driveCleanup:driveFile?'TRASH_CONFIRMED':'NOT_REQUIRED'};
 }
+function kanwilRestoreFieldsByIdentityV1_(sheet,identityField,identity,fields){
+  const values=sheet.getDataRange().getValues(),header=kanwilHeader_(sheet),identityIndex=header[identityField];
+  if(identityIndex===undefined)throw new Error('KANWIL_RESTORE_IDENTITY_COLUMN_MISSING:'+identityField);
+  const matches=[];
+  values.slice(1).forEach((row,index)=>{if(String(row[identityIndex]||'')===String(identity))matches.push(index+2);});
+  if(matches.length!==1)throw new Error('KANWIL_RESTORE_IDENTITY_NOT_UNIQUE:'+identityField+':'+String(identity)+':'+matches.length);
+  Object.entries(fields||{}).forEach(([key,value])=>{
+    if(header[key]===undefined)throw new Error('KANWIL_RESTORE_FIELD_MISSING:'+key);
+    sheet.getRange(matches[0],header[key]+1).setValue(value);
+  });
+  return true;
+}
+function kanwilRestoreRecordByIdentityV1_(sheet,recordId,previousRow){
+  const values=sheet.getDataRange().getValues(),header=kanwilHeader_(sheet),index=header.record_id;
+  if(index===undefined)throw new Error('KANWIL_RECORD_ID_COLUMN_MISSING');
+  const matches=[];
+  values.slice(1).forEach((row,i)=>{if(String(row[index]||'')===String(recordId))matches.push(i+2);});
+  if(matches.length!==1)throw new Error('KANWIL_RECORD_RESTORE_IDENTITY_NOT_UNIQUE:'+String(recordId)+':'+matches.length);
+  sheet.getRange(matches[0],1,1,previousRow.length).setValues([previousRow]);
+}
+function kanwilRecoverIdentityTransactionV1_(sheets,ownedRows,restoreActions,operation,originalError){
+  const failures=[];
+  try{kanwilRollbackOwnedRowsV1_(sheets,ownedRows||{});}
+  catch(rollbackError){failures.push('owned_row_rollback='+String(rollbackError&&rollbackError.message||rollbackError));}
+  (Array.isArray(restoreActions)?restoreActions:[]).forEach((restore,index)=>{
+    try{restore();}
+    catch(restoreError){failures.push('state_restore_'+index+'='+String(restoreError&&restoreError.message||restoreError));}
+  });
+  if(failures.length)throw new Error('KANWIL_RECONCILIATION_REQUIRED:'+String(operation||'IDENTITY_TRANSACTION')+
+    ': write='+String(originalError&&originalError.message||originalError)+'; '+failures.join('; '));
+  return {ok:true,restored:true};
+}
 function kanwilRecoverStateAndReportV1_(sheets,checkpoint,restoreActions,operation,originalError){
   const failures=[];
   try{kanwilRollbackV1_(sheets,checkpoint);}
@@ -231,8 +263,10 @@ function kanwilRollbackV1_(sheets,checkpoint){
 function kanwilAppendEventV1_(sheets,recordId,stagingId,eventType,fromState,toState,revision,hash,actor,reason,correlationId){
   const rows=sheets.events.getDataRange().getValues(),header=kanwilHeader_(sheets.events);
   const sequence=rows.slice(1).filter(r=>(stagingId&&String(r[header.staging_id])===stagingId)||(recordId&&String(r[header.record_id])===recordId)).reduce((max,r)=>Math.max(max,Number(r[header.event_sequence])||0),0)+1;
-  sheets.events.appendRow([Utilities.getUuid(),recordId||'',stagingId||'',sequence,eventType,fromState||'',toState,
+  const eventId=Utilities.getUuid();
+  sheets.events.appendRow([eventId,recordId||'',stagingId||'',sequence,eventType,fromState||'',toState,
     revision,hash,actor,kanwilSafeCellTextV1_(reason||''),correlationId,nowIso_()]);
+  return eventId;
 }
 function kanwilResolveBatchScopeV1_(batchRows,batchHeader,batchId,configuredScope){
   const matches=batchRows.slice(1).filter(row=>String(row[batchHeader.batch_id]||'')===String(batchId));
@@ -1004,6 +1038,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
     const checkpoint=kanwilCheckpointV1_(sheets,action==='APPROVE'?['records','events','audit']:['events','audit']);
     const previous={state,review:String(row[h.review_state]||''),updated:String(row[h.updated_at]||'')};
     const correlationId=Utilities.getUuid();
+    const transactionEventIds=[],transactionAuditIds=[];
     try{
       if(action==='APPROVE'){
         if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow]);
@@ -1013,29 +1048,33 @@ function reviewKanwilApplication(stagingId,decision,reason){
         sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
         const approvalEvent=existingRecordIndex>0?'REVISE_APPROVE':(ownerOverride?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE');
         const approvalReason=ownerOverride?'[OWNER_OVERRIDE] '+why:why;
-        kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED',Number(row[h.revision]),hash,user.email,approvalReason,correlationId);
-        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,approvalEvent,approvalReason,correlationId);
+        transactionEventIds.push(kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED',Number(row[h.revision]),hash,user.email,approvalReason,correlationId));
+        transactionAuditIds.push(kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,approvalEvent,approvalReason,correlationId));
         const commitEvent=existingRecordIndex>0?'REVISE_COMMIT':(ownerOverride?'OWNER_OVERRIDE_COMMIT':'COMMIT');
-        kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,'Finalisasi atomik setelah persetujuan: '+approvalReason,correlationId);
-        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,commitEvent,'Finalisasi atomik setelah persetujuan: '+approvalReason,correlationId);
+        transactionEventIds.push(kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,'Finalisasi atomik setelah persetujuan: '+approvalReason,correlationId));
+        transactionAuditIds.push(kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,commitEvent,'Finalisasi atomik setelah persetujuan: '+approvalReason,correlationId));
       }else{
         sheets.staging.getRange(index+1,h.review_state+1).setValue('REJECTED');
         sheets.staging.getRange(index+1,h.state+1).setValue('REJECTED');
         sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
-        kanwilAppendEventV1_(sheets,'',id,'REVIEW_REJECT',state,'REJECTED',Number(row[h.revision]),hash,user.email,why,correlationId);
-        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVIEW_REJECT',why,correlationId);
+        transactionEventIds.push(kanwilAppendEventV1_(sheets,'',id,'REVIEW_REJECT',state,'REJECTED',Number(row[h.revision]),hash,user.email,why,correlationId));
+        transactionAuditIds.push(kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVIEW_REJECT',why,correlationId));
       }
     }catch(error){
       const restoreActions=[];
       if(existingRecordIndex>0&&previousRecordRow)restoreActions.push(function(){
-        sheets.records.getRange(existingRecordIndex+1,1,1,previousRecordRow.length).setValues([previousRecordRow]);
+        kanwilRestoreRecordByIdentityV1_(sheets.records,recordId,previousRecordRow);
       });
       restoreActions.push(function(){
-        sheets.staging.getRange(index+1,h.review_state+1).setValue(previous.review);
-        sheets.staging.getRange(index+1,h.state+1).setValue(previous.state);
-        sheets.staging.getRange(index+1,h.updated_at+1).setValue(previous.updated);
+        kanwilRestoreFieldsByIdentityV1_(sheets.staging,'staging_id',id,{
+          review_state:previous.review,state:previous.state,updated_at:previous.updated
+        });
       });
-      kanwilRecoverStateAndReportV1_(sheets,checkpoint,restoreActions,'REVIEW',error);
+      kanwilRecoverIdentityTransactionV1_(sheets,{
+        records:{identityField:'record_id',ids:existingRecordIndex>0?[]:[recordId]},
+        events:{identityField:'event_id',ids:transactionEventIds},
+        audit:{identityField:'audit_id',ids:transactionAuditIds}
+      },restoreActions,'REVIEW',error);
       throw new Error('KANWIL_REVIEW_FAILED_ROLLED_BACK: '+String(error&&error.message||error));
     }
     return {ok:true,stagingId:id,recordId:recordId||null,state:action==='APPROVE'?'COMMITTED':'REJECTED'};
@@ -1092,18 +1131,24 @@ function commitKanwilApplication(stagingId,reason){
     }[k]??''));
     const checkpoint=kanwilCheckpointV1_(sheets,['records','events','audit']);
     const previousUpdatedAt=String(row[h.updated_at]||'');
+    const transactionEventIds=[],transactionAuditIds=[];
     try{
       sheets.records.appendRow(recordRow);
       sheets.staging.getRange(index+1,h.state+1).setValue('COMMITTED');
       sheets.staging.getRange(index+1,h.review_state+1).setValue('COMMITTED');
       sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
-      kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,why,correlationId);
-      kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'COMMIT',why,correlationId);
+      transactionEventIds.push(kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,why,correlationId));
+      transactionAuditIds.push(kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'COMMIT',why,correlationId));
     }catch(error){
-      kanwilRollbackOrThrowV1_(sheets,checkpoint,'KANWIL_TRANSACTION',error);
-      sheets.staging.getRange(index+1,h.state+1).setValue(state);
-      sheets.staging.getRange(index+1,h.review_state+1).setValue(String(row[h.review_state]||''));
-      sheets.staging.getRange(index+1,h.updated_at+1).setValue(previousUpdatedAt);
+      kanwilRecoverIdentityTransactionV1_(sheets,{
+        records:{identityField:'record_id',ids:[recordId]},
+        events:{identityField:'event_id',ids:transactionEventIds},
+        audit:{identityField:'audit_id',ids:transactionAuditIds}
+      },[function(){
+        kanwilRestoreFieldsByIdentityV1_(sheets.staging,'staging_id',id,{
+          state,review_state:String(row[h.review_state]||''),updated_at:previousUpdatedAt
+        });
+      }],'COMMIT',error);
       throw new Error('KANWIL_COMMIT_RECOVERY_REQUIRED: '+String(error&&error.message||error));
     }
     return {ok:true,recordId,stagingId:id,state:'COMMITTED'};

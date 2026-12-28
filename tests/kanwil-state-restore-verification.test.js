@@ -26,8 +26,8 @@ const helper=source.slice(start,end);
 }
 assert(source.includes("],'CANCELLATION',error);"),'Cancellation uses verified state recovery');
 assert(source.includes("],'REVISION',error);"),'Revision uses verified state recovery');
-assert(source.includes("kanwilRecoverStateAndReportV1_(sheets,checkpoint,restoreActions,'REVIEW',error);"),
- 'Review uses verified record and staging restoration');
+assert(source.includes("kanwilRecoverIdentityTransactionV1_(sheets,{")&&source.includes("kanwilRestoreRecordByIdentityV1_(sheets.records,recordId,previousRecordRow)")&&source.includes("kanwilRestoreFieldsByIdentityV1_(sheets.staging,'staging_id',id"),
+ 'Review uses verified identity-based record and staging restoration');
 assert(!/catch\(rollbackError\)\{\}/.test(source),'No silent rollbackError catches remain in Kanwil persistence');
 assert(!/catch\(recordRollbackError\)\{\}/.test(source),'No silent record restoration catches remain');
 console.log('Kanwil state restore verification contract passed.');
