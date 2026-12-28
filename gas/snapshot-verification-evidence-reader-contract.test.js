@@ -70,7 +70,7 @@ const manifestSheet={getDataRange:()=>({getValues:()=>manifest})};
 const snapshotBook={getSheetByName:name=>name==='SNAPSHOT_MANIFEST'?manifestSheet:name==='PASSPORT_SERVICE_MONTHLY'?dataSheet:null};
 const sourceBook={getId:()=> 'source-uat-001',getSheetByName:name=>name==='PASSPORT_SERVICE_MONTHLY'?dataSheet:name==='AUDIT_LOG'?validAuditSheet:null};
 const sourceContract={sheet:dataSheet,sheetName:'PASSPORT_SERVICE_MONTHLY',registryRow:['PASSPORT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY','schema-uat-v1','ACTIVE'],registryIndex:{schema_signature:2}};
-const validFactory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','sha256Hex_','backupConfig_','DriveApp','getActiveDatasetContract_',backup+'\\nreturn getLatestSnapshotVerificationEvidenceV1_;');
+const validFactory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','sha256Hex_','backupConfig_','DriveApp','getActiveDatasetContract_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
 const validReader=validFactory(
   ()=>true,()=>sourceBook,{AUDIT_LOG:'AUDIT_LOG',DATASET_REGISTRY:'DATASET_REGISTRY'},
   {openById:id=>{assert.equal(id,'snapshot-uat-001');return snapshotBook;}},
