@@ -21,6 +21,15 @@ assert(backup.includes('getSnapshotSourceFingerprintV1_(sourceSheet,sep)'), 'liv
 assert(backup.includes('integrityVerified:valid'), 'integrity is certified only after every live check passes');
 assert(backup.includes('live.snapshotChecksumMatches'), 'snapshot content checksum is revalidated live');
 assert(backup.includes('live.manifestChecksumMatches=currentManifestContentChecksum===details.manifestChecksum&&currentManifestContentChecksum===sourceChecksum'), 'manifest checksum is bound to current source checksum');
+assert(backup.includes('checks.manifestKeysUnique=manifestReadable&&!duplicateManifestKeys'), 'duplicate manifest keys invalidate live evidence');
+assert(backup.includes('live.manifestSnapshotIdMatches=currentManifestMap.snapshot_id===snapshotId'), 'manifest snapshot identity is matched to opened snapshot');
+assert(backup.includes('live.manifestBackupIdMatches=currentManifestMap.backup_spreadsheet_id===snapshotId'), 'manifest backup spreadsheet identity is matched');
+assert(backup.includes('live.manifestDatasetMatches=currentManifestMap.dataset_key===key'), 'manifest dataset identity is matched');
+assert(backup.includes('live.manifestSourceSpreadsheetMatches=currentManifestMap.source_spreadsheet_id===source.getId()'), 'manifest source spreadsheet identity is matched');
+assert(backup.includes('live.manifestSourceSheetMatches=currentManifestMap.source_sheet===sourceSheet.getName()'), 'manifest source sheet identity is matched');
+assert(backup.includes('live.manifestRowCountMatches=Number(currentManifestMap.row_count)===sourceRowCount'), 'manifest row count is matched to current source');
+assert(backup.includes("live.manifestSchemaVersionMatches=currentManifestMap.schema_version==='1'"), 'manifest schema version is validated');
+
 const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','sha256Hex_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
 let auditRows=[],manifestRows=[['key','value'],['status','COMPLETE']];
 const auditSheet={getLastRow:()=>auditRows.length,getDataRange:()=>({getValues:()=>auditRows})};
