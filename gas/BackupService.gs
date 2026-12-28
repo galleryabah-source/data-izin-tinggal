@@ -1,4 +1,9 @@
-function appendSnapshotVerificationAuditV1_(result){\n  const eventId=Utilities.getUuid();\n  result.auditEventId=eventId;\n  appendAudit_('BACKUP_SNAPSHOT_VERIFY',result.datasetKey,result.snapshotSpreadsheetId,result.sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result),eventId);\n  return eventId;\n}\nfunction getSnapshotManifestFingerprintV1_(manifestValues){
+function appendSnapshotVerificationAuditV1_(result){
+  const eventId=Utilities.getUuid();
+  result.auditEventId=eventId;
+  appendAudit_('BACKUP_SNAPSHOT_VERIFY',result.datasetKey,result.snapshotSpreadsheetId,result.sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result),eventId);
+  return eventId;
+}\nfunction getSnapshotManifestFingerprintV1_(manifestValues){
   const rows=(manifestValues||[]).map(row=>(row||[]).map(value=>value instanceof Date?Utilities.formatDate(value,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):String(value===null||value===undefined?'':value)));
   return sha256Hex_(JSON.stringify(rows));
 }
