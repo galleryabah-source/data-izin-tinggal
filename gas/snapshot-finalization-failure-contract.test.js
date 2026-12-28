@@ -5,13 +5,13 @@ const source=fs.readFileSync('gas/BackupService.gs','utf8');
 function body(name){
   const start=source.indexOf('function '+name+'(');
   assert(start>=0,'missing '+name);
-  const end=source.indexOf('\\nfunction ',start+10);
+  const end=source.indexOf('\nfunction ',start+10);
   return source.slice(start,end<0?source.length:end);
 }
 function harness(options={}){
   const events=[];
   let auditCalls=0,statusCalls=0,trashCalls=0;
-  const api=new Function('appendAudit_','setSnapshotManifestStatusV1_','invalidateSnapshotArtifactV1_',body('finalizeSnapshotCreationV1_')+'\\nreturn finalizeSnapshotCreationV1_;')(
+  const api=new Function('appendAudit_','setSnapshotManifestStatusV1_','invalidateSnapshotArtifactV1_',body('finalizeSnapshotCreationV1_')+'\nreturn finalizeSnapshotCreationV1_;')(
     (...args)=>{auditCalls++;events.push(['audit',args[0],args[4]]);if(options.failAuditAt===auditCalls)throw new Error('AUDIT_WRITE_FAILED');},
     (manifest,status)=>{statusCalls++;events.push(['status',status]);if(options.failStatusAt===statusCalls)throw new Error('MANIFEST_WRITE_FAILED');},
     (p,status,action,details)=>{events.push(['invalidate',status,action,details.reason]);trashCalls++;return options.trashResult!==false;}
