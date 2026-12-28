@@ -5,7 +5,7 @@ const backup=fs.readFileSync(path.join(__dirname,'BackupService.gs'),'utf8');
 const passport=fs.readFileSync(path.join(__dirname,'PassportGovernanceService.gs'),'utf8');
 const api=new Function('APP','Utilities','sha256Hex_',backup+'\nreturn {getSnapshotManifestFingerprintV1_};')(
   {TZ:'Asia/Jakarta'},
-  {formatDate:value=>value.toISOString()},
+  {\n    formatDate:value=>value.toISOString(),\n    DigestAlgorithm:{SHA_256:'SHA_256'},\n    Charset:{UTF_8:'UTF-8'},\n    computeDigest:(algorithm,value,charset)=>{let h=2166136261;for(const ch of String(value)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return [h|0,(h>>>8)|0,(h>>>16)|0,(h>>>24)|0];}\n  },
   value=>'sha256:'+value
 );
 const manifest=[['key','value'],['dataset_key','PASSPORT_SERVICE_MONTHLY'],['status','COMPLETE']];
