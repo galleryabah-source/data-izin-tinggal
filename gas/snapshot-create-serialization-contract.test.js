@@ -32,7 +32,7 @@ for (const [source, name] of cases) {
   if (!helper.includes('finalizeSnapshotCreationV1_(')) throw new Error(name + ': finalization path missing');
   if (!helper.includes('let manifest=null;') || !helper.includes('try{') || !helper.includes('catch(error)')) throw new Error(name + ': pre-finalization artifact cleanup guard missing');
   if (!helper.includes('invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount}')) throw new Error(name + ': pre-finalization failure must attempt artifact invalidation');
-  if (!helper.includes('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+ 'backupId')) throw new Error(name + ': cleanup failure must expose snapshot ID for reconciliation');
+  if (!helper.includes("SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId")) throw new Error(name + ': cleanup failure must expose snapshot ID for reconciliation');
   if (!helper.includes('_ROLLED_BACK|_RECONCILIATION_REQUIRED')) throw new Error(name + ': finalizer rollback errors must not trigger duplicate cleanup');
 }
 console.log('Snapshot creation serialization contract passed: all supported snapshot creators lock, reauthorize, and release in finally.');
