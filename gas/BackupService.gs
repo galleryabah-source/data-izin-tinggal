@@ -49,6 +49,34 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
   checks.currentManifestReadable=manifestReadable;
   checks.currentManifestUnchanged=Boolean(manifestReadable&&currentManifestFingerprint===details.manifestFingerprint);
   checks.manifestComplete=manifestStatusCount===1&&manifestStatus==='COMPLETE';
+  let live={sourceReadable:false,snapshotDataReadable:false,sourceChecksumMatches:false,snapshotChecksumMatches:false,sourceRowCountMatches:false,snapshotRowCountMatches:false,headerMatches:false,schemaSignatureMatches:false,folderMembershipMatches:false};
+  try{
+    const cfg=backupConfig_(),source=getDb_();
+    let sourceSheet=null,snapshotSheetName=key,schemaSignature='';
+    if(key==='RESIDENCE_PERMIT_SERVICE_MONTHLY'){
+      const registry=source.getSheetByName(SHEETS.DATASET_REGISTRY),rv=registry.getDataRange().getValues(),rh=rv[0]||[],ri=Object.fromEntries(rh.map((v,n)=>[String(v),n]));
+      const reg=rv.slice(1).find(r=>String(r[ri.dataset_key]||'')===key&&String(r[ri.status]||'').toUpperCase()==='ACTIVE');
+      if(reg){snapshotSheetName=key;const name=String(reg[ri.sheet_name]||APP.SHEET_PREFIX+key);sourceSheet=source.getSheetByName(name);schemaSignature=String(reg[ri.schema_signature]||'');}
+    }else if(key==='PASSPORT_SERVICE_MONTHLY'||key==='PASSPORT_SERVICE_MONTHLY_2025'){
+      const contract=getActiveDatasetContract_(key);sourceSheet=contract.sheet;schemaSignature=String(contract.registryRow[contract.registryIndex.schema_signature]||'');
+    }
+    const snap=SpreadsheetApp.openById(snapshotId),snapData=snap.getSheetByName(snapshotSheetName);
+    if(sourceSheet){
+      const sourceValues=sourceSheet.getDataRange().getValues(),normalizedSource=sourceValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
+      const sep=key==='PASSPORT_SERVICE_MONTHLY_2025'?'\\n':'\n';
+      const sourceCsv=normalizedSource.map(row=>row.map(csvEscapeBackup_).join(',')).join(sep),sourceChecksum=sha256Hex_(sourceCsv),sourceRowCount=Math.max(0,sourceValues.length-1);
+      live.sourceReadable=true;live.sourceChecksumMatches=sourceChecksum===details.sourceChecksum;live.sourceRowCountMatches=sourceRowCount===Number(details.sourceRowCount);
+      if(snapData){
+        const snapshotValues=snapData.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
+        const snapshotCsv=normalizedSnapshot.map(row=>row.map(csvEscapeBackup_).join(',')).join(sep),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1);
+        live.snapshotDataReadable=true;live.snapshotChecksumMatches=snapshotChecksum===details.snapshotChecksum;live.snapshotRowCountMatches=snapshotRowCount===Number(details.snapshotRowCount);
+        live.headerMatches=JSON.stringify(snapshotValues[0]||[])===JSON.stringify(sourceValues[0]||[]);
+      }
+      live.schemaSignatureMatches=Boolean(schemaSignature&&schemaSignature===String(details.schemaSignature||details.manifestSchemaSignature||''));
+      live.folderMembershipMatches=Boolean(cfg.folderId&&assertSnapshotInConfiguredFolderV1_(snapshotId,cfg.folderId));
+    }
+  }catch(error){live.error=String(error&&error.message||error);}
+  Object.keys(live).forEach(name=>{if(name!=='error')checks['live_'+name]=live[name];});
   const valid=Object.keys(checks).every(name=>checks[name]===true);
   return {
     available:true,valid,integrityVerified:false,status:valid?'EVIDENCE_CORRELATED_MANIFEST_CURRENT':'EVIDENCE_INVALID_OR_STALE',
