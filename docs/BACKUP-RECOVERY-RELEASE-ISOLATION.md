@@ -243,3 +243,8 @@ The rollback workflow contract and its registration in `npm test` passed on test
 - RPC Security Contract run `52256486254`: **success**.
 
 The subsequent documentation-only head is `e338fc6101aad76ab1ff1b64e1337ad75c73f8b7`. PR #442 remains Draft, unmerged, and mergeable; it is 120 commits ahead and 0 behind `main`. The manual rollback workflow itself has not been dispatched. Its clasp output assumptions and actual GitHub environment approval configuration still require controlled operational validation before it can be relied on for a production incident.
+
+
+## Rollback precondition hardening — 2026-12-28
+
+The rollback workflow now verifies that the configured production deployment ID appears exactly once in the pre-update `clasp deployments` output before attempting an update. After the update it requires exactly one matching deployment entry and checks that the entry reports the requested target version. The workflow contract test asserts both uniqueness checks. This reduces the risk of proceeding with an unresolved or ambiguous deployment mapping; it does not replace a live controlled rehearsal or independent confirmation of the CLI output format for the connected Apps Script project.
