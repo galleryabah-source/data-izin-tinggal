@@ -416,3 +416,12 @@ A further source review confirmed that the failure-audit wrapper preserves and r
 ## Scope clarification — Recovery Center UI — 2026-12-28
 
 The final diff includes a small, intentional UI addition in `gas/index.html`: a read-only Snapshot Reconciliation Preview panel and manual scan action. This is part of the Backup/Recovery scope because it exposes `getBackupSnapshotReconciliationPreviewV1` to authorized operators. It is not a general UI redesign or unrelated application feature. The panel renders inventory and review classifications only; it does not delete, repair, restore, or mutate snapshots. The PR description's previous blanket exclusion of all UI changes was too broad and has been corrected.
+
+
+## Logical snapshot identity validation — 2026-12-28
+
+A source audit found that the three live snapshot verifiers validated the Drive file ID and content evidence but did not reject a missing or malformed logical `snapshot_id` in the manifest. The verifier could therefore accept an otherwise matching snapshot whose logical identity field was not a UUID.
+
+The release branch now validates `snapshot_id` as a canonical UUID in Residence, Passport monthly, and Passport 2025 verification. Live evidence revalidation applies the same rule, and the read-only reconciliation preview classifies malformed logical IDs as `MANIFEST_SNAPSHOT_ID_INVALID`. A dedicated contract test covers valid, uppercase, blank, malformed, and overlong values, plus all three verifier integrations.
+
+This is source-level hardening only. Runtime Apps Script UAT remains NOT EXECUTED; no production data or Script Properties were changed.

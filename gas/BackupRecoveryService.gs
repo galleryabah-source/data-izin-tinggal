@@ -89,6 +89,7 @@ function assessBackupSnapshotManifestV1_(manifest,datasetKey,spreadsheetId){
   const map=manifest||{},required=['snapshot_id','backup_spreadsheet_id','dataset_key','schema_version','schema_signature','source_spreadsheet_id','source_sheet','row_count','content_sha256','status'];
   const missing=required.filter(key=>!String(map[key]===undefined?'':map[key]).trim());
   if(missing.length)return {valid:false,reason:'MANIFEST_REQUIRED_KEYS_MISSING',missingKeys:missing};
+  if(!isValidSnapshotLogicalIdV1_(map.snapshot_id))return {valid:false,reason:'MANIFEST_SNAPSHOT_ID_INVALID'};
   if(map.backup_spreadsheet_id!==spreadsheetId)return {valid:false,reason:'SPREADSHEET_IDENTITY_MISMATCH'};
   if(map.dataset_key!==datasetKey)return {valid:false,reason:'DATASET_IDENTITY_MISMATCH'};
   if(!/^[1-9][0-9]*$/.test(String(map.schema_version)))return {valid:false,reason:'MANIFEST_SCHEMA_VERSION_INVALID'};
