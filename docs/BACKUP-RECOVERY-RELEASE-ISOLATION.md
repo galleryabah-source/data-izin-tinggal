@@ -222,3 +222,14 @@ A cross-path review found two preview/live-evidence assumptions that did not mat
 - Snapshot schema versions are dataset-contract-specific. The preview performs a positive-integer format check instead of hardcoding version `1`; live verification compares the manifest version to the active dataset contract.
 
 The cross-dataset positive Node fixtures now use distinct logical snapshot IDs and Drive IDs, and the manifest preview contract tests this distinction plus malformed schema versions. These remain automated contract fixtures; controlled Apps Script runtime verification is still open.
+
+
+## Controlled rollback workflow — 2026-12-28
+
+Added `.github/workflows/rollback-gas.yml`, a manual-only workflow that is restricted to dispatch from `main` and binds to the `production` GitHub environment. It requires an explicit existing Apps Script version number and a non-empty incident/change reason. It shares the production deployment concurrency group with `deploy-gas.yml`, validates the selected version against `clasp versions`, captures the current deployment mapping, updates the existing deployment ID to the selected immutable version, then captures and checks the resulting deployment mapping and uploads rollback evidence.
+
+The rollback workflow does not run `clasp push` and does not create a new Apps Script version. It is not invoked by PR events or ordinary pushes. The workflow contract is registered in `npm test`. This source-level test does not validate clasp output against the live Apps Script project; a controlled rehearsal and confirmation of GitHub production environment protection settings are still required. No rollback or production deployment has been executed by this change.
+
+## Current release gate update — 2026-12-28
+
+PR #442 remains Draft and unmerged. The latest verified code/test head before the rollback workflow addition is `f14a34d42ff0fd345c06ceae976bb97538d5fede`: RPC Security Contract run `52256205077` succeeded; Deploy Google Apps Script run `52256205126` validation and `npm test` succeeded, with the deploy job skipped for the pull-request event. The rollback workflow and its contract test were added after that CI pair; their current head requires a fresh workflow run. Production deployment and rollback remain unexecuted. The existence of an `environment: production` declaration does not prove required reviewers are configured; verify GitHub environment protection settings separately.
