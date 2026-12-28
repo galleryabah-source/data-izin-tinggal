@@ -33,6 +33,18 @@ Record expected row count, header, and SHA-256 checksum using the same normaliza
 
 Use a separate disposable snapshot copy for tampering tests. Never mutate the source fixture to simulate snapshot corruption.
 
+## 3A. Dataset coverage matrix
+
+Every applicable test case must be executed independently for each supported dataset key:
+
+| Dataset key | Snapshot filename prefix | Snapshot data sheet | Verification entry point |
+|---|---|---|---|
+| `RESIDENCE_PERMIT_SERVICE_MONTHLY` | `BACKUP_RESIDENCE_PERMIT_SERVICE_MONTHLY_` | `RESIDENCE_PERMIT_SERVICE_MONTHLY` | `verifyResidencePermitSnapshot` |
+| `PASSPORT_SERVICE_MONTHLY` | `BACKUP_PASSPORT_SERVICE_MONTHLY_` | `PASSPORT_SERVICE_MONTHLY` | `verifyPassportServiceSnapshot` |
+| `PASSPORT_SERVICE_MONTHLY_2025` | `BACKUP_PASSPORT_SERVICE_MONTHLY_2025_` | `PASSPORT_SERVICE_MONTHLY_2025` | `verifyPassportServiceMonthly2025Snapshot` |
+
+Passport 2025 checksum serialization retains its historical literal `\\n` separator. Do not normalize it to a newline during UAT. Confirm that the Passport monthly health scan never selects a Passport 2025 snapshot and vice versa.
+
 ## 4. Runtime test cases
 
 | ID | Scenario | Procedure | Expected result |
@@ -53,9 +65,17 @@ Use a separate disposable snapshot copy for tampering tests. Never mutate the so
 | BR-UAT-14 | Concurrent snapshot creation | Trigger two UAT snapshot requests concurrently against same fixture. | Shared Script Lock serializes creation; each artifact has unique identity and consistent manifest/audit trail. |
 | BR-UAT-15 | Recovery Center with no snapshot | Use fresh UAT dataset/folder with no matching snapshot. | Health reports no snapshot/stale state; no auto-creation or mutation occurs. |
 
+| BR-UAT-16 | Live evidence revalidation | On isolated UAT, open Recovery Center for a verified synthetic snapshot. | Evidence reader reopens source and snapshot; checksum, row count, header, schema, manifest and folder checks all pass before integrityVerified=true. |
+| BR-UAT-17 | Source changed after verification | Change one source cell after a successful verification audit, then read Recovery Center. | Live source checksum no longer matches historical evidence; integrityVerified=false. |
+| BR-UAT-18 | Snapshot changed after verification | Change one snapshot cell after a successful verification audit, then read Recovery Center. | Live snapshot checksum no longer matches historical evidence; integrityVerified=false. |
+| BR-UAT-19 | Manifest changed after verification | Change status, schema_signature, content_sha256, or any manifest row after verification. | Manifest fingerprint mismatch; integrityVerified=false. |
+| BR-UAT-20 | Source mutation during live read | Use controlled UAT-only test harness to mutate source between initial and final source fingerprint reads. | sourceStableDuringRead=false; integrityVerified=false. |
+| BR-UAT-21 | Ambiguous or forged audit evidence | Create duplicate matching audit events, duplicate event IDs, actor mismatch, malformed JSON, or event ID mismatch in UAT fixture. | Evidence reader rejects ambiguity/inconsistency; no integrity certification. |
+| BR-UAT-22 | Unsupported dataset key | Request evidence for a dataset outside the explicit allowlist. | Source is not resolved by fallback; reader fails closed with integrityVerified=false. |
+
 ## 5. Evidence to capture
 
-For each test record test ID, Asia/Jakarta timestamp, operator, UAT deployment version, UAT source spreadsheet ID, UAT backup folder ID, snapshot ID, expected/observed row counts, source/snapshot/manifest checksums, manifest evidence, audit events, Recovery Center output, pass/fail, actual error code, and reconciliation reference.
+For each test record test ID, Asia/Jakarta timestamp, operator, UAT deployment version, UAT source spreadsheet ID, UAT backup folder ID, snapshot ID, expected/observed row counts, source/snapshot/manifest checksums, manifest evidence, audit events, Recovery Center output including verificationEvidence.checks, pass/fail, actual error code, and reconciliation reference.
 
 Do not attach OAuth tokens, Script Properties dumps, credentials, personal data, or production records.
 

@@ -245,7 +245,7 @@ assert(backupCode.includes('function getSnapshotSourceFingerprintV1_(sheet,rowSe
 assert(backupCode.includes("getSnapshotSourceFingerprintV1_(sourceSheet,'\\n')"), 'Residence verifier rechecks source using canonical newline serialization');
 assert(passportBackupSource.includes("getSnapshotSourceFingerprintV1_(d.sheet,'\\n')"), 'Passport verifier rechecks source using canonical newline serialization');
 assert(passportBackupSource.includes("getSnapshotSourceFingerprintV1_(d.sheet,'\\\\n')"), 'Passport 2025 verifier preserves its historical literal backslash-n checksum serialization');
-assert((backupCode.match(/sourceStableDuringVerification/g)||[]).length===3, 'Residence source stability is included in verification result and guard');
+assert((backupCode.match(/sourceStableDuringVerification/g)||[]).length===4, 'Residence source stability and evidence-reader guard are present');
 assert((passportBackupSource.match(/sourceStableDuringVerification/g)||[]).length===6, 'Both Passport verifiers report and guard source stability');
 const recoveryCode=read('BackupRecoveryService.gs');
 assert(recoveryCode.includes("if(key==='PASSPORT_SERVICE_MONTHLY_2025')return verifyPassportServiceMonthly2025Snapshot(id);"), 'Recovery dispatcher routes Passport 2025 snapshot verification');
