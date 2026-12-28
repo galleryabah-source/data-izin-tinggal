@@ -117,7 +117,7 @@ jobs:
             cat ../artifacts/deployments-before.txt
             exit 1
           fi
-          previous_version="$(printf '%s\n' "$deployment_line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\\1/p')"
+          previous_version="$(printf '%s\n' "$deployment_line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\1/p')"
           if ! [[ "$previous_version" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::Unable to resolve the active production deployment to a numeric immutable version."
             printf '%s\n' "$deployment_line"
