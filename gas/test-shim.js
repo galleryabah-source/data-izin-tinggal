@@ -242,9 +242,9 @@ assert((passportBackupSource.match(/let duplicateManifestKeys=false/g)||[]).leng
 assert((passportBackupSource.match(/if\(duplicateManifestKeys\)issues\.push\('Manifest memiliki key duplikat\.'\)/g)||[]).length===2, 'Both Passport snapshot verifiers fail closed on duplicate manifest keys');
 for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly2025Snapshot']){const start=passportBackupSource.indexOf('function '+fn+'Locked_'),end=passportBackupSource.indexOf('\nfunction ',start+10);const block=passportBackupSource.slice(start,end);assert(block.includes("if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');"),fn+' rejects duplicate manifest keys exactly once');assert((block.match(/Manifest memiliki key duplikat/g)||[]).length===1,fn+' emits one duplicate-key issue');}
 assert(backupCode.includes('function getSnapshotSourceFingerprintV1_(sheet,rowSeparator){'), 'Snapshot verification has a reusable source fingerprint recheck');
-assert(backupCode.includes("getSnapshotSourceFingerprintV1_(sourceSheet,'\n')"), 'Residence verifier rechecks source using canonical newline serialization');
-assert(passportBackupSource.includes("getSnapshotSourceFingerprintV1_(d.sheet,'\n')"), 'Passport verifier rechecks source using canonical newline serialization');
-assert(passportBackupSource.includes("getSnapshotSourceFingerprintV1_(d.sheet,'\\n')"), 'Passport 2025 verifier preserves its historical literal backslash-n checksum serialization');
+assert(backupCode.includes("getSnapshotSourceFingerprintV1_(sourceSheet,'\\n')"), 'Residence verifier rechecks source using canonical newline serialization');
+assert(passportBackupSource.includes("getSnapshotSourceFingerprintV1_(d.sheet,'\\n')"), 'Passport verifier rechecks source using canonical newline serialization');
+assert(passportBackupSource.includes("getSnapshotSourceFingerprintV1_(d.sheet,'\\\\n')"), 'Passport 2025 verifier preserves its historical literal backslash-n checksum serialization');
 assert((backupCode.match(/sourceStableDuringVerification/g)||[]).length===2, 'Residence source stability is included in verification result and guard');
 assert((passportBackupSource.match(/sourceStableDuringVerification/g)||[]).length===4, 'Both Passport verifiers report and guard source stability');
 const recoveryCode=read('BackupRecoveryService.gs');
