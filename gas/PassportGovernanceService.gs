@@ -161,7 +161,7 @@ function verifyPassportServiceSnapshotLocked_(snapshotSpreadsheetId){
   if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
   const manifestFingerprint=getSnapshotManifestFingerprintV1_(mv);
   const result={ok:issues.length===0,manifestFingerprint,sourceStableDuringVerification,verifiedAt:nowIso_(),actor:user.email,datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
-  result.auditEventId=appendAudit_('BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY',snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result));
+  appendSnapshotVerificationAuditV1_(result);
   return result;
 }
 
@@ -239,7 +239,7 @@ function verifyPassportServiceMonthly2025SnapshotLocked_(snapshotSpreadsheetId){
   if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
   const manifestFingerprint=getSnapshotManifestFingerprintV1_(mv);
   const result={ok:issues.length===0,manifestFingerprint,sourceStableDuringVerification,verifiedAt:nowIso_(),actor:user.email,datasetKey,snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
-  result.auditEventId=appendAudit_('BACKUP_SNAPSHOT_VERIFY',datasetKey,snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result));
+  appendSnapshotVerificationAuditV1_(result);
   return result;
 }
 
