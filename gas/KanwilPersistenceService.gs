@@ -964,6 +964,48 @@ function inspectKanwilRecovery(batchId){
   }finally{lock.releaseLock();}
 }
 
+function kanwilAssertCommittedReplayIntegrityV1_(sheets,stagingRow,stagingHeader,stagingId){
+  const fail=code=>{throw new Error('KANWIL_COMMITTED_REPLAY_INTEGRITY_FAILED:'+code);};
+  const stageState=String(stagingRow[stagingHeader.state]||'').toUpperCase();
+  const reviewState=String(stagingRow[stagingHeader.review_state]||'').toUpperCase();
+  if(stageState!=='COMMITTED'||reviewState!=='COMMITTED')fail('STAGING_TERMINAL_STATE_MISMATCH');
+  const records=kanwilRowsAsObjectsV1_(sheets.records).filter(row=>
+    String(row.source_staging_id||'')===String(stagingId));
+  if(records.length!==1)fail(records.length?'COMMITTED_RECORD_AMBIGUOUS':'COMMITTED_RECORD_MISSING');
+  const record=records[0],recordId=String(record.record_id||'');
+  if(!recordId)fail('COMMITTED_RECORD_ID_MISSING');
+  const revision=Number(stagingRow[stagingHeader.revision]||0);
+  const hash=String(stagingRow[stagingHeader.payload_sha256]||'');
+  let payload={};
+  try{payload=JSON.parse(String(stagingRow[stagingHeader.normalized_values_json]||'{}'));}
+  catch(error){fail('STAGING_PAYLOAD_INVALID');}
+  if(String(record.current_payload_sha256||'')!==hash||
+     Number(record.current_revision)!==revision||
+     String(record.application_number||'')!==String(payload.nomor_permohonan||''))
+    fail('COMMITTED_RECORD_PAYLOAD_OR_REVISION_MISMATCH');
+  const batches=kanwilRowsAsObjectsV1_(sheets.batches).filter(row=>
+    String(row.batch_id||'')===String(stagingRow[stagingHeader.batch_id]||''));
+  if(batches.length!==1)fail('PARENT_BATCH_NOT_UNIQUE');
+  if(String(record.kanwil_scope_id||'').trim()!==String(batches[0].kanwil_scope_id||'').trim())
+    fail('COMMITTED_RECORD_SCOPE_MISMATCH');
+  const events=kanwilRowsAsObjectsV1_(sheets.events).filter(event=>
+    String(event.staging_id||'')===String(stagingId)&&String(event.record_id||'')===recordId&&
+    ['COMMIT','OWNER_OVERRIDE_COMMIT','REVISE_COMMIT'].includes(String(event.event_type||''))&&
+    String(event.to_state||'').toUpperCase()==='COMMITTED'&&
+    Number(event.revision)===revision&&String(event.payload_sha256||'')===hash);
+  if(events.length!==1)fail(events.length?'COMMIT_EVENT_AMBIGUOUS':'COMMIT_EVENT_MISSING_OR_STALE');
+  const event=events[0];
+  if(String(event.actor_id||'').trim().toLowerCase()!==String(record.committed_by||'').trim().toLowerCase())
+    fail('COMMIT_EVENT_ACTOR_MISMATCH');
+  const audits=kanwilRowsAsObjectsV1_(sheets.audit).filter(entry=>
+    String(entry.batch_id||'')===String(stagingRow[stagingHeader.batch_id]||'')&&
+    String(entry.record_id||'')===recordId&&String(entry.staging_id||'')===String(stagingId)&&
+    String(entry.action||'')===String(event.event_type||'')&&
+    String(entry.actor_id||'').trim().toLowerCase()===String(event.actor_id||'').trim().toLowerCase()&&
+    String(entry.correlation_id||'')===String(event.correlation_id||''));
+  if(audits.length!==1)fail(audits.length?'COMMIT_AUDIT_AMBIGUOUS':'COMMIT_AUDIT_MISSING');
+  return {recordId,revision,payloadSha256:hash,commitEventId:String(event.event_id||'')};
+}
 function kanwilLatestReviewEventV1_(sheets,stagingId){
   const rows=sheets.events.getDataRange().getValues(),h=kanwilHeader_(sheets.events);
   return rows.slice(1).filter(r=>String(r[h.staging_id]||'')===String(stagingId)&&
@@ -1120,7 +1162,10 @@ function reviewKanwilApplication(stagingId,decision,reason){
     const sheets=kanwilSheets_(ss),v=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=v.findIndex((r,i)=>i>0&&String(r[h.staging_id])===id);if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
     const row=v[index],state=String(row[h.state]),now=nowIso_(),hash=String(row[h.payload_sha256]||'');
-    if(state==='COMMITTED'&&action==='APPROVE')return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true};
+    if(state==='COMMITTED'&&action==='APPROVE'){
+      const integrity=kanwilAssertCommittedReplayIntegrityV1_(sheets,row,h,id);
+      return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true,recordId:integrity.recordId};
+    }
     if(state==='REJECTED'&&action==='REJECT')return {ok:true,stagingId:id,state:'REJECTED',idempotent:true};
     if(state!=='REVIEW_REQUIRED'&&!(state==='VALIDATION_REQUIRED'&&action==='REJECT'))throw new Error('KANWIL_STAGING_NOT_REVIEWABLE');
     let payload=null,recordRow=null,recordId='',scope='',existingRecordIndex=-1,previousRecordRow=null,records=null,rh=null;
@@ -1237,7 +1282,10 @@ function commitKanwilApplication(stagingId,reason){
     if(!configuredScope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
     const batchValues=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
     const scope=kanwilResolveBatchScopeV1_(batchValues,batchHeader,String(row[h.batch_id]),configuredScope);
-    if(state==='COMMITTED')return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true};
+    if(state==='COMMITTED'){
+      const integrity=kanwilAssertCommittedReplayIntegrityV1_(sheets,row,h,id);
+      return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true,recordId:integrity.recordId};
+    }
     if(state!=='APPROVED')throw new Error('KANWIL_APPROVAL_REQUIRED');
     const latestReview=kanwilLatestReviewEventV1_(sheets,id),eventHeader=kanwilHeader_(sheets.events);
     if(!latestReview||String(latestReview[eventHeader.to_state]||'')!=='APPROVED')throw new Error('KANWIL_APPROVAL_EVIDENCE_MISSING');
