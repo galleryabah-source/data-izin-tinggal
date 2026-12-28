@@ -18,6 +18,7 @@ The candidate must be limited to the minimum coherent set of changes required fo
 - Explicit dataset routing for Residence, Passport monthly, and Passport 2025.
 - Manifest uniqueness, identity, schema, checksum, and row-count validation.
 - Audit event correlation and live evidence revalidation.
+- Verification audit lifecycle: the latest appended event for a snapshot is authoritative; older attempts remain in the append-only audit history, and a latest failed attempt cannot be masked by an older success. Event IDs must be non-empty and globally unique.
 - Recovery Center read-only readiness reporting; restore remains disabled.
 - Contract tests for the above behavior.
 
