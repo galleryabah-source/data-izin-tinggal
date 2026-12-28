@@ -885,8 +885,7 @@ function cancelKanwilIncompleteEntriesV1(reason){
       if(missingStatus)targets.push({index:i+2,row,id,state});
     });
     if(!targets.length)return {ok:true,cancelled:0,stagingIds:[],message:'NO_MATCHING_INCOMPLETE_ENTRIES'};
-    const checkpoint=kanwilCheckpointV1_(sheets,['events','audit']);
-    const changes=[];
+    const transactionEventIds=[],transactionAuditIds=[],changes=[];
     try{
       targets.forEach(({index,row,id,state})=>{
         const now=nowIso_(),correlationId=Utilities.getUuid(),revision=Number(row[h.revision]||0);
@@ -894,17 +893,18 @@ function cancelKanwilIncompleteEntriesV1(reason){
         sheets.staging.getRange(index,h.state+1).setValue('CANCELLED');
         sheets.staging.getRange(index,h.review_state+1).setValue('CANCELLED');
         sheets.staging.getRange(index,h.updated_at+1).setValue(now);
-        kanwilAppendEventV1_(sheets,'',id,'OWNER_CANCEL_INCOMPLETE',state,'CANCELLED',revision,hash,user.email,why,correlationId);
-        kanwilAppendAuditV1_(sheets,String(row[h.batch_id]||''),'',id,user.email,'OWNER_CANCEL_INCOMPLETE','[OWNER_CANCEL_INCOMPLETE] '+why,correlationId);
-        changes.push({index,row});
+        transactionEventIds.push(kanwilAppendEventV1_(sheets,'',id,'OWNER_CANCEL_INCOMPLETE',state,'CANCELLED',revision,hash,user.email,why,correlationId));
+        transactionAuditIds.push(kanwilAppendAuditV1_(sheets,String(row[h.batch_id]||''),'',id,user.email,'OWNER_CANCEL_INCOMPLETE','[OWNER_CANCEL_INCOMPLETE] '+why,correlationId));
+        changes.push({index,row,id});
       });
     }catch(error){
-      kanwilRecoverStateAndReportV1_(sheets,checkpoint,[function(){
-        changes.forEach(({index,row})=>{
-          sheets.staging.getRange(index,h.state+1).setValue(row[h.state]);
-          sheets.staging.getRange(index,h.review_state+1).setValue(row[h.review_state]);
-          sheets.staging.getRange(index,h.updated_at+1).setValue(row[h.updated_at]);
-        });
+      kanwilRecoverIdentityTransactionV1_(sheets,{
+        events:{identityField:'event_id',ids:transactionEventIds},
+        audit:{identityField:'audit_id',ids:transactionAuditIds}
+      },[function(){
+        changes.forEach(({row,id})=>kanwilRestoreFieldsByIdentityV1_(sheets.staging,'staging_id',id,{
+          state:row[h.state],review_state:row[h.review_state],updated_at:row[h.updated_at]
+        }));
       }],'CANCELLATION',error);
       throw new Error('KANWIL_CANCELLATION_FAILED_ROLLED_BACK: '+String(error&&error.message||error));
     }
@@ -947,12 +947,12 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
     })()))errors.push('DUPLICATE_APPLICATION_NUMBER_EXISTING');
     const nextState=errors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED',nextRevision=currentRevision+1;
     const priorHash=String(row[h.payload_sha256]||''),nextHash=kanwilHashV1_(normalized),now=nowIso_(),correlationId=Utilities.getUuid();
-    const eventCheckpoint=kanwilCheckpointV1_(sheets,['revisions','events','audit']);
+    const transactionEventIds=[],transactionAuditIds=[],revisionId=Utilities.getUuid();
     const previous={raw:row[h.raw_values_json],normalized:row[h.normalized_values_json],errors:row[h.validation_errors_json],
       warnings:row[h.validation_warnings_json],review:row[h.review_state],state:row[h.state],revision:row[h.revision],
       hash:row[h.payload_sha256],updated:row[h.updated_at]};
     try{
-      sheets.revisions.appendRow([Utilities.getUuid(),id,nextRevision,priorHash,nextHash,
+      sheets.revisions.appendRow([revisionId,id,nextRevision,priorHash,nextHash,
         String(row[h.normalized_values_json]||'{}'),JSON.stringify(normalized),kanwilSafeCellTextV1_(why),user.email,now,correlationId]);
       sheets.staging.getRange(index+1,h.raw_values_json+1).setValue(JSON.stringify(raw));
       sheets.staging.getRange(index+1,h.normalized_values_json+1).setValue(JSON.stringify(normalized));
@@ -963,15 +963,20 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
       sheets.staging.getRange(index+1,h.revision+1).setValue(nextRevision);
       sheets.staging.getRange(index+1,h.payload_sha256+1).setValue(nextHash);
       sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
-      kanwilAppendEventV1_(sheets,'',id,'REVISION_SUBMITTED',state,nextState,nextRevision,nextHash,user.email,why,correlationId);
-      kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVISION_SUBMITTED',why,correlationId);
+      transactionEventIds.push(kanwilAppendEventV1_(sheets,'',id,'REVISION_SUBMITTED',state,nextState,nextRevision,nextHash,user.email,why,correlationId));
+      transactionAuditIds.push(kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVISION_SUBMITTED',why,correlationId));
     }catch(error){
-      kanwilRecoverStateAndReportV1_(sheets,eventCheckpoint,[function(){
-        Object.entries({raw_values_json:previous.raw,normalized_values_json:previous.normalized,
+      kanwilRecoverIdentityTransactionV1_(sheets,{
+        revisions:{identityField:'revision_id',ids:[revisionId]},
+        events:{identityField:'event_id',ids:transactionEventIds},
+        audit:{identityField:'audit_id',ids:transactionAuditIds}
+      },[function(){
+        kanwilRestoreFieldsByIdentityV1_(sheets.staging,'staging_id',id,{
+          raw_values_json:previous.raw,normalized_values_json:previous.normalized,
           validation_errors_json:previous.errors,validation_warnings_json:previous.warnings,
           review_state:previous.review,state:previous.state,revision:previous.revision,
-          payload_sha256:previous.hash,updated_at:previous.updated}).forEach(([key,value])=>
-            sheets.staging.getRange(index+1,h[key]+1).setValue(value));
+          payload_sha256:previous.hash,updated_at:previous.updated
+        });
       }],'REVISION',error);
       throw new Error('KANWIL_REVISION_FAILED_ROLLED_BACK: '+String(error&&error.message||error));
     }
