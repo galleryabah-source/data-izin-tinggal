@@ -269,7 +269,7 @@ function runPositivePassportFixture(datasetKey,rowSeparator,snapshotId){
   const passportFactory=new Function(
     'requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities',
     'LockService','DriveApp','PropertiesService','getActiveDatasetContract_',
-    backup+'\\nreturn getLatestSnapshotVerificationEvidenceV1_;'
+    backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;'
   );
   const reader=passportFactory(
     ()=>true,()=>source,{AUDIT_LOG:'AUDIT_LOG',DATASET_REGISTRY:'DATASET_REGISTRY'},
