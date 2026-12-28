@@ -20,6 +20,9 @@ assert(recovery.includes('ok:datasets.length>0&&datasets.every(d=>d.readiness.ok
 assert(backup.includes('getSnapshotSourceFingerprintV1_(sourceSheet,sep)'), 'live source is re-read to detect mutation during evidence validation');
 assert(backup.includes('integrityVerified:valid'), 'integrity is certified only after every live check passes');
 assert(backup.includes('live.snapshotChecksumMatches'), 'snapshot content checksum is revalidated live');
+assert(backup.includes('live.snapshotMatchesSourceChecksum=snapshotChecksum===sourceChecksum'), 'snapshot checksum must directly equal the current source checksum');
+assert(backup.includes('live.snapshotMatchesSourceRowCount=snapshotRowCount===sourceRowCount'), 'snapshot row count must directly equal the current source row count');
+
 assert(backup.includes('live.manifestChecksumMatches=currentManifestContentChecksum===details.manifestChecksum&&currentManifestContentChecksum===sourceChecksum'), 'manifest checksum is bound to current source checksum');
 assert(backup.includes('checks.manifestKeysUnique=manifestReadable&&!duplicateManifestKeys'), 'duplicate manifest keys invalidate live evidence');
 assert(backup.includes('live.manifestSnapshotIdMatches=currentManifestMap.snapshot_id===snapshotId'), 'manifest snapshot identity is matched to opened snapshot');
