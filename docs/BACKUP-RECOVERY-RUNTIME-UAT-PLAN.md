@@ -33,6 +33,18 @@ Record expected row count, header, and SHA-256 checksum using the same normaliza
 
 Use a separate disposable snapshot copy for tampering tests. Never mutate the source fixture to simulate snapshot corruption.
 
+## 3A. Dataset coverage matrix
+
+Every applicable test case must be executed independently for each supported dataset key:
+
+| Dataset key | Snapshot filename prefix | Snapshot data sheet | Verification entry point |
+|---|---|---|---|
+| `RESIDENCE_PERMIT_SERVICE_MONTHLY` | `BACKUP_RESIDENCE_PERMIT_SERVICE_MONTHLY_` | `RESIDENCE_PERMIT_SERVICE_MONTHLY` | `verifyResidencePermitSnapshot` |
+| `PASSPORT_SERVICE_MONTHLY` | `BACKUP_PASSPORT_SERVICE_MONTHLY_` | `PASSPORT_SERVICE_MONTHLY` | `verifyPassportServiceSnapshot` |
+| `PASSPORT_SERVICE_MONTHLY_2025` | `BACKUP_PASSPORT_SERVICE_MONTHLY_2025_` | `PASSPORT_SERVICE_MONTHLY_2025` | `verifyPassportServiceMonthly2025Snapshot` |
+
+Passport 2025 checksum serialization retains its historical literal `\\n` separator. Do not normalize it to a newline during UAT. Confirm that the Passport monthly health scan never selects a Passport 2025 snapshot and vice versa.
+
 ## 4. Runtime test cases
 
 | ID | Scenario | Procedure | Expected result |
