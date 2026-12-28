@@ -38,7 +38,8 @@ assert.equal(assessManifest({...validManifest,backup_spreadsheet_id:'other'},'PA
 assert.equal(assessManifest({...validManifest,snapshot_id:''},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_REQUIRED_KEYS_MISSING');
 assert.equal(assessManifest({...validManifest,dataset_key:'OTHER'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'DATASET_IDENTITY_MISMATCH');
 assert.equal(assessManifest({...validManifest,source_sheet:''},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_REQUIRED_KEYS_MISSING');
-assert.equal(assessManifest({...validManifest,schema_version:'2'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_SCHEMA_VERSION_UNSUPPORTED');
+assert.equal(assessManifest({...validManifest,schema_version:'7'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').valid,true,'schema version is dataset-contract-specific and must not be hardcoded');
+assert.equal(assessManifest({...validManifest,schema_version:'x'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_SCHEMA_VERSION_INVALID');
 assert.equal(assessManifest({...validManifest,row_count:'80.5'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_ROW_COUNT_INVALID');
 assert.equal(assessManifest({...validManifest,content_sha256:'bad'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'MANIFEST_CHECKSUM_INVALID');
 assert.equal(assessManifest({...validManifest,status:'FINALIZING'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'INCOMPLETE_MANIFEST_STATUS');
