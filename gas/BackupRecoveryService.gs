@@ -43,6 +43,7 @@ function getBackupSnapshotReconciliationPreviewV1(){
   const user=requirePermission_('audit.read'),cfg=backupConfig_();
   if(!cfg.folderId)return {ok:false,readOnly:true,actor:user.email,items:[],truncated:false,status:'BACKUP_FOLDER_NOT_CONFIGURED'};
   const folder=DriveApp.getFolderById(cfg.folderId),files=folder.getFiles(),items=[];
+  const auditIndex=buildBackupSnapshotAuditCorrelationIndexV1_();
   const definitions=[
     {datasetKey:'RESIDENCE_PERMIT_SERVICE_MONTHLY',prefix:'BACKUP_RESIDENCE_PERMIT_SERVICE_MONTHLY_'},
     {datasetKey:'PASSPORT_SERVICE_MONTHLY_2025',prefix:'BACKUP_PASSPORT_SERVICE_MONTHLY_2025_'},
@@ -57,6 +58,8 @@ function getBackupSnapshotReconciliationPreviewV1(){
     scanned++;
     if(items.length>=200){truncated=true;continue;}
     const item={datasetKey:definition.datasetKey,spreadsheetId:String(file.getId()),name,createdAt:file.getDateCreated().toISOString(),manifestStatus:'UNREADABLE',classification:'REVIEW_REQUIRED',reason:'MANIFEST_NOT_INSPECTED'};
+    const audit=auditIndex.available?auditIndex.bySnapshot[item.spreadsheetId+'|'+definition.datasetKey]:null;
+    item.auditCorrelation=audit?{available:true,eventCount:audit.eventCount,createStatus:audit.createStatus||'NOT_FOUND',finalizeStatus:audit.finalizeStatus||'NOT_FOUND',verifyStatus:audit.verifyStatus||'NOT_FOUND',latestEventAt:audit.latestEventAt||''}:{available:auditIndex.available,eventCount:0,status:auditIndex.available?'NO_MATCHING_AUDIT_EVENTS':'AUDIT_LOG_UNAVAILABLE'};
     try{
       const snapshot=SpreadsheetApp.openById(item.spreadsheetId),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
       if(!manifest){item.classification='REVIEW_REQUIRED';item.reason='MANIFEST_MISSING';}
@@ -74,6 +77,31 @@ function getBackupSnapshotReconciliationPreviewV1(){
     items.push(item);
   }
   return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,returned:items.length,truncated,items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
+}
+
+
+function buildBackupSnapshotAuditCorrelationIndexV1_(){
+  const result={available:false,bySnapshot:{}};
+  try{
+    const sheet=getDb_().getSheetByName(SHEETS.AUDIT_LOG);
+    if(!sheet||sheet.getLastRow()<2)return result;
+    const values=sheet.getDataRange().getValues(),header=values[0]||[],index=Object.fromEntries(header.map((v,n)=>[String(v),n]));
+    const required=['timestamp','action','dataset_key','batch_id','status'];
+    if(required.some(key=>index[key]===undefined))return result;
+    result.available=true;
+    for(let n=1;n<values.length;n++){
+      const row=values[n],action=String(row[index.action]||''),datasetKey=String(row[index.dataset_key]||''),snapshotId=String(row[index.batch_id]||'');
+      if(['BACKUP_SNAPSHOT_CREATE','BACKUP_SNAPSHOT_FINALIZE','BACKUP_SNAPSHOT_VERIFY'].indexOf(action)<0||!datasetKey||!snapshotId)continue;
+      const key=snapshotId+'|'+datasetKey,entry=result.bySnapshot[key]||(result.bySnapshot[key]={eventCount:0});
+      entry.eventCount++;
+      const status=String(row[index.status]||'').toUpperCase(),timestamp=row[index.timestamp] instanceof Date?row[index.timestamp].toISOString():String(row[index.timestamp]||'');
+      if(action==='BACKUP_SNAPSHOT_CREATE')entry.createStatus=status;
+      if(action==='BACKUP_SNAPSHOT_FINALIZE')entry.finalizeStatus=status;
+      if(action==='BACKUP_SNAPSHOT_VERIFY')entry.verifyStatus=status;
+      if(timestamp>String(entry.latestEventAt||''))entry.latestEventAt=timestamp;
+    }
+  }catch(error){result.available=false;result.error=String(error&&error.message||error);}
+  return result;
 }
 
 function verifyBackupRecoverySnapshotV1(datasetKey,snapshotSpreadsheetId){
