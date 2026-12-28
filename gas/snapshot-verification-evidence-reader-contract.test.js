@@ -31,7 +31,8 @@ assert(backup.includes('live.manifestDatasetMatches=currentManifestMap.dataset_k
 assert(backup.includes('live.manifestSourceSpreadsheetMatches=currentManifestMap.source_spreadsheet_id===source.getId()'), 'manifest source spreadsheet identity is matched');
 assert(backup.includes('live.manifestSourceSheetMatches=currentManifestMap.source_sheet===sourceSheet.getName()'), 'manifest source sheet identity is matched');
 assert(backup.includes('live.manifestRowCountMatches=Number(currentManifestMap.row_count)===sourceRowCount'), 'manifest row count is matched to current source');
-assert(backup.includes("live.manifestSchemaVersionMatches=currentManifestMap.schema_version==='1'"), 'manifest schema version is validated');
+assert(backup.includes('live.manifestSchemaVersionMatches=currentManifestMap.schema_version===schemaVersion'), 'manifest schema version is validated against active dataset contract');
+assert(backup.includes("schemaVersion=String(contract.contract.version)"), 'Passport manifest schema version follows active dataset contract');
 
 const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','sha256Hex_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
 let auditRows=[],manifestRows=[['key','value'],['status','COMPLETE']];
