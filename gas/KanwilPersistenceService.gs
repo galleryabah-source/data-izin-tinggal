@@ -1131,18 +1131,24 @@ function commitKanwilApplication(stagingId,reason){
     }[k]??''));
     const checkpoint=kanwilCheckpointV1_(sheets,['records','events','audit']);
     const previousUpdatedAt=String(row[h.updated_at]||'');
+    const transactionEventIds=[],transactionAuditIds=[];
     try{
       sheets.records.appendRow(recordRow);
       sheets.staging.getRange(index+1,h.state+1).setValue('COMMITTED');
       sheets.staging.getRange(index+1,h.review_state+1).setValue('COMMITTED');
       sheets.staging.getRange(index+1,h.updated_at+1).setValue(now);
-      kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,why,correlationId);
-      kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'COMMIT',why,correlationId);
+      transactionEventIds.push(kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,why,correlationId));
+      transactionAuditIds.push(kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'COMMIT',why,correlationId));
     }catch(error){
-      kanwilRollbackOrThrowV1_(sheets,checkpoint,'KANWIL_TRANSACTION',error);
-      sheets.staging.getRange(index+1,h.state+1).setValue(state);
-      sheets.staging.getRange(index+1,h.review_state+1).setValue(String(row[h.review_state]||''));
-      sheets.staging.getRange(index+1,h.updated_at+1).setValue(previousUpdatedAt);
+      kanwilRecoverIdentityTransactionV1_(sheets,{
+        records:{identityField:'record_id',ids:[recordId]},
+        events:{identityField:'event_id',ids:transactionEventIds},
+        audit:{identityField:'audit_id',ids:transactionAuditIds}
+      },[function(){
+        kanwilRestoreFieldsByIdentityV1_(sheets.staging,'staging_id',id,{
+          state,review_state:String(row[h.review_state]||''),updated_at:previousUpdatedAt
+        });
+      }],'COMMIT',error);
       throw new Error('KANWIL_COMMIT_RECOVERY_REQUIRED: '+String(error&&error.message||error));
     }
     return {ok:true,recordId,stagingId:id,state:'COMMITTED'};
