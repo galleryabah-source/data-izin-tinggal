@@ -142,7 +142,7 @@ function createPassportServiceSnapshotLocked_(){
 
 function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
   const snapshotId=String(snapshotSpreadsheetId||'').trim();
-  return withSnapshotVerificationLockV1_(()=>verifyPassportServiceSnapshotLocked_(snapshotId));
+  return withSnapshotVerificationLockV1_(()=>runSnapshotVerificationWithFailureAuditV1_('PASSPORT_SERVICE_MONTHLY',snapshotId,()=>verifyPassportServiceSnapshotLocked_(snapshotId)));
 }
 
 function verifyPassportServiceSnapshotLocked_(snapshotSpreadsheetId){
@@ -232,7 +232,7 @@ function createPassportServiceMonthly2025SnapshotLocked_(){
 
 function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
   const snapshotId=String(snapshotSpreadsheetId||'').trim();
-  return withSnapshotVerificationLockV1_(()=>verifyPassportServiceMonthly2025SnapshotLocked_(snapshotId));
+  return withSnapshotVerificationLockV1_(()=>runSnapshotVerificationWithFailureAuditV1_('PASSPORT_SERVICE_MONTHLY_2025',snapshotId,()=>verifyPassportServiceMonthly2025SnapshotLocked_(snapshotId)));
 }
 
 function verifyPassportServiceMonthly2025SnapshotLocked_(snapshotSpreadsheetId){
