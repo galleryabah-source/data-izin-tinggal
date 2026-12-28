@@ -425,3 +425,14 @@ A source audit found that the three live snapshot verifiers validated the Drive 
 The release branch now validates `snapshot_id` as a canonical UUID in Residence, Passport monthly, and Passport 2025 verification. Live evidence revalidation applies the same rule, and the read-only reconciliation preview classifies malformed logical IDs as `MANIFEST_SNAPSHOT_ID_INVALID`. A dedicated contract test covers valid, uppercase, blank, malformed, and overlong values, plus all three verifier integrations.
 
 This is source-level hardening only. Runtime Apps Script UAT remains NOT EXECUTED; no production data or Script Properties were changed.
+
+
+## CI result — logical snapshot identity hardening — 2026-12-28
+
+The first CI attempt exposed two fixture integration gaps: the reconciliation contract harness did not inject the shared UUID validator, and the evidence-reader fixtures still used pre-hardening non-UUID logical IDs. Both test harnesses were corrected; no production or runtime resources were involved.
+
+Final code/test head `aa2c423911350dee9bc67090280bfc21e016e80d`:
+- RPC Security Contract run [52267278294](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52267278294): **success**. Repository test suite passed, including Snapshot Verification Evidence Reader and Snapshot Logical ID contracts.
+- Deploy Google Apps Script run [52267278211](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52267278211): validation and `npm test` **success**; production deployment job **skipped** for pull-request event.
+
+The failed intermediate CI runs are superseded by these successful runs. Runtime UAT, live clasp output compatibility, independent review, and rollback rehearsal remain outstanding. No production deployment or canonical dataset mutation occurred.
