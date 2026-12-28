@@ -72,6 +72,8 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
         live.snapshotDataReadable=true;live.snapshotChecksumMatches=snapshotChecksum===details.snapshotChecksum;live.snapshotRowCountMatches=snapshotRowCount===Number(details.snapshotRowCount);
         live.headerMatches=JSON.stringify(snapshotValues[0]||[])===JSON.stringify(sourceValues[0]||[]);
       }
+      const sourceAfterRead=getSnapshotSourceFingerprintV1_(sourceSheet,sep);
+      live.sourceStableDuringRead=sourceAfterRead.checksum===sourceChecksum&&sourceAfterRead.rowCount===sourceRowCount;
       live.schemaSignatureMatches=Boolean(schemaSignature&&schemaSignature===currentManifestSchemaSignature);
       live.folderMembershipMatches=Boolean(cfg.folderId&&assertSnapshotInConfiguredFolderV1_(snapshotId,cfg.folderId));
     }
@@ -79,11 +81,11 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
   Object.keys(live).forEach(name=>{if(name!=='error')checks['live_'+name]=live[name];});
   const valid=Object.keys(checks).every(name=>checks[name]===true);
   return {
-    available:true,valid,integrityVerified:false,status:valid?'EVIDENCE_CORRELATED_MANIFEST_CURRENT':'EVIDENCE_INVALID_OR_STALE',
+    available:true,valid,integrityVerified:valid,status:valid?'INTEGRITY_REVALIDATED_LIVE':'EVIDENCE_INVALID_OR_STALE',
     eventId,timestamp:String(row[i.timestamp]||''),actor:String(row[i.actor]||''),datasetKey:key,
     snapshotSpreadsheetId:snapshotId,manifestFingerprint:details.manifestFingerprint,
     currentManifestFingerprint,checks,verifiedAt:String(details.verifiedAt||''),
-    limitation:'AUDIT_AND_MANIFEST_CORRELATION_ONLY_SOURCE_AND_SNAPSHOT_MUST_BE_REVALIDATED'
+    verificationBasis:'AUDIT_CORRELATION_PLUS_LIVE_SOURCE_SNAPSHOT_MANIFEST_SCHEMA_AND_FOLDER_REVALIDATION'
   };
 }
 
