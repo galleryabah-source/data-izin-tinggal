@@ -102,4 +102,13 @@ auditRows=[header,[...row.slice(0,8),JSON.stringify({...details,auditEventId:''}
 result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
 assert.equal(result.checks.eventIdMatches,false,'empty event ID is rejected');
 
+// Valid JSON primitives and arrays are not valid verification evidence objects.
+for(const invalidDetails of ['null','[]','"text"','{broken-json']){
+  auditRows=[header,[...row.slice(0,8),invalidDetails]];
+  result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
+  assert.equal(result.status,'AUDIT_DETAILS_INVALID','non-object or malformed audit details fail closed');
+  assert.equal(result.valid,false,'invalid audit details never validate');
+  assert.equal(result.integrityVerified,false,'invalid audit details never certify integrity');
+}
+
 console.log('Snapshot verification evidence reader contract: PASS');
