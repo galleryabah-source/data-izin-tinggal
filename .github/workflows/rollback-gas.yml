@@ -177,12 +177,12 @@ jobs:
         run: |
           mkdir -p artifacts
           {
-            printf 'job_status=%s\\n' "$JOB_STATUS"
-            printf 'run_id=%s\\n' "$GITHUB_RUN_ID"
-            printf 'run_attempt=%s\\n' "$GITHUB_RUN_ATTEMPT"
-            printf 'commit_sha=%s\\n' "$GITHUB_SHA"
-            printf 'ref=%s\\n' "$GITHUB_REF"
-            printf 'rollback_verification=see rollback-evidence.json when present\\n'
+            printf 'job_status=%s\n' "$JOB_STATUS"
+            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
+            printf 'run_attempt=%s\n' "$GITHUB_RUN_ATTEMPT"
+            printf 'commit_sha=%s\n' "$GITHUB_SHA"
+            printf 'ref=%s\n' "$GITHUB_REF"
+            printf 'rollback_verification=see rollback-evidence.json when present\n'
           } > artifacts/rollback-run-status.txt
 
       - name: Upload rollback execution status
