@@ -8,7 +8,7 @@ const importer = read('gas/ImportService.gs');
 function fn(source, name) {
   const start = source.indexOf('function ' + name + '(');
   assert.notEqual(start, -1, 'function exists: ' + name);
-  const end = source.indexOf('\\nfunction ', start + 1);
+  const end = source.indexOf('\nfunction ', start + 1);
   return source.slice(start, end < 0 ? source.length : end);
 }
 const ensure = fn(dataset, 'ensureDataset_');
@@ -29,6 +29,18 @@ assert.ok(initialGuard >= 0 && initialGuard < acquire, 'import checks permission
 assert.ok(acquire >= 0 && reauth > acquire, 'import reauthorizes after acquiring the lock');
 assert.ok(journal > reauth && provision > journal, 'journal preflight occurs before dataset provisioning');
 assert.ok(!commit.includes('ensureDataset_(schema,'), 'import never enters the nested-lock wrapper');
+const appendGuard = fn(importer, 'assertImportAppendSlotV1_');
+assert.ok(appendGuard.includes("phase==='BEFORE_WRITE'"), 'append guard checks the target before writing');
+assert.ok(appendGuard.includes("lastRow!==start-1"), 'append guard rejects unexpected prior row-count changes');
+assert.ok(appendGuard.includes('IMPORT_APPEND_TARGET_NOT_EMPTY'), 'append guard rejects occupied target cells');
+assert.ok(appendGuard.includes("phase==='AFTER_WRITE'"), 'append guard verifies the committed range');
+assert.ok(appendGuard.includes('IMPORT_APPEND_POSTCONDITION_FAILED'), 'append guard rejects unexpected trailing rows');
+assert.ok(appendGuard.includes('IMPORT_APPEND_POSTCONDITION_DATA_MISMATCH'), 'append guard verifies exact persisted values');
+const beforeWrite = commit.indexOf("assertImportAppendSlotV1_(sh,start,check.valid,'BEFORE_WRITE')");
+const writeRows = commit.indexOf('sh.getRange(start,1,check.valid.length,schema.columns.length).setValues(check.valid)');
+const afterWrite = commit.indexOf("assertImportAppendSlotV1_(sh,start,check.valid,'AFTER_WRITE')");
+assert.ok(beforeWrite >= 0 && beforeWrite < writeRows, 'append slot is checked immediately before the write');
+assert.ok(afterWrite > writeRows, 'persisted rows are verified after writing');
 const journalFn = fn(importer, 'assertImportJournalReadyV1_');
 assert.ok(journalFn.includes('JSON.stringify(importHeaders)!==JSON.stringify(requiredImport)'), 'import journal enforces canonical column order');
 assert.ok(journalFn.includes('JSON.stringify(auditHeaders)!==JSON.stringify(requiredAudit)'), 'audit journal enforces canonical column order');

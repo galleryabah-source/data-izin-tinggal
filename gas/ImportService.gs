@@ -110,6 +110,27 @@ function rollbackImportRowsV1_(sheet,start,expectedRows){
   return {ok:true,removedRows:actualCount};
 }
 
+function assertImportAppendSlotV1_(sheet,start,expectedRows,phase){
+  if(!sheet||!Number.isInteger(start)||start<2||!Array.isArray(expectedRows)||!expectedRows.length||!Array.isArray(expectedRows[0])||!expectedRows[0].length)
+    throw new Error('IMPORT_APPEND_CHECK_INPUT_INVALID');
+  const expectedLastRow=start+expectedRows.length-1;
+  const lastRow=sheet.getLastRow();
+  if(phase==='BEFORE_WRITE'){
+    if(lastRow!==start-1)throw new Error('IMPORT_APPEND_CONCURRENT_MODIFICATION: expected last row '+(start-1)+', received '+lastRow);
+    const target=sheet.getRange(start,1,expectedRows.length,expectedRows[0].length).getValues();
+    if(target.some(row=>row.some(value=>value!==''&&value!==null)))
+      throw new Error('IMPORT_APPEND_TARGET_NOT_EMPTY');
+    return {ok:true,expectedLastRow};
+  }
+  if(phase==='AFTER_WRITE'){
+    if(lastRow!==expectedLastRow)throw new Error('IMPORT_APPEND_POSTCONDITION_FAILED: expected last row '+expectedLastRow+', received '+lastRow);
+    const actual=sheet.getRange(start,1,expectedRows.length,expectedRows[0].length).getValues();
+    if(JSON.stringify(actual)!==JSON.stringify(expectedRows))throw new Error('IMPORT_APPEND_POSTCONDITION_DATA_MISMATCH');
+    return {ok:true,expectedLastRow};
+  }
+  throw new Error('IMPORT_APPEND_CHECK_PHASE_INVALID');
+}
+
 function assertImportJournalReadyV1_(spreadsheet){
   const importLog=spreadsheet.getSheetByName(SHEETS.IMPORT_LOG);
   const auditLog=spreadsheet.getSheetByName(SHEETS.AUDIT_LOG);
@@ -141,13 +162,19 @@ function commitImportInternalV1_(pastedText,sourceProvenance){
     const dataset=ensureDatasetLockedV1_(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName),batchId=Utilities.getUuid();
     const start=sh.getLastRow()+1,importLog=journal.importLog;
     const statusIndex=journal.statusIndex,errorIndex=journal.errorIndex;
+    // Script Lock does not serialize manual edits or writes from other Apps Script projects.
+    // Check the append slot immediately before writing and verify the exact persisted range.
+    assertImportAppendSlotV1_(sh,start,check.valid,'BEFORE_WRITE');
     let logRow=0,writeAttempted=false,auditCommitted=false,cacheGeneration=null;
     try{
       logRow=importLog.getLastRow()+1;
       importLog.appendRow([batchId,nowIso_(),user.email,dataset.datasetKey,schema.contractVersion||'1',matrix.length-1,check.valid.length,check.errors.length,check.duplicates,'PENDING',check.errors.slice(0,10).map(x=>x.error).join('; ')]);
       writeAttempted=true;
       sh.getRange(start,1,check.valid.length,schema.columns.length).setValues(check.valid);
+      assertImportAppendSlotV1_(sh,start,check.valid,'AFTER_WRITE');
       dataset.rowCount=sh.getLastRow()-1;updateDatasetRowCount_(dataset);
+      // Recheck after registry update to detect an external append before journal commit.
+      assertImportAppendSlotV1_(sh,start,check.valid,'AFTER_WRITE');
       cacheGeneration=bumpReadCacheGeneration_();
       appendAudit_('IMPORT_COMMIT',dataset.datasetKey,batchId,check.valid.length,'SUCCESS',JSON.stringify({rejected:check.errors.length,duplicates:check.duplicates,contractVersion:schema.contractVersion,cacheGeneration,sourceProvenance:sourceProvenance||null}));
       auditCommitted=true;
