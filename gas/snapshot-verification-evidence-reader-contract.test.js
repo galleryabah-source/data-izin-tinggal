@@ -9,6 +9,7 @@ assert(recovery.includes("integrityStatus:integrityVerified?'LIVE_REVALIDATION_P
 assert(backup.includes('getSnapshotSourceFingerprintV1_(sourceSheet,sep)'), 'live source is re-read to detect mutation during evidence validation');
 assert(backup.includes('integrityVerified:valid'), 'integrity is certified only after every live check passes');
 assert(backup.includes('live.snapshotChecksumMatches'), 'snapshot content checksum is revalidated live');
+assert(backup.includes('live.manifestChecksumMatches=currentManifestContentChecksum===details.manifestChecksum&&currentManifestContentChecksum===sourceChecksum'), 'manifest checksum is bound to current source checksum');
 const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','sha256Hex_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
 let auditRows=[],manifestRows=[['key','value'],['status','COMPLETE']];
 const auditSheet={getLastRow:()=>auditRows.length,getDataRange:()=>({getValues:()=>auditRows})};
