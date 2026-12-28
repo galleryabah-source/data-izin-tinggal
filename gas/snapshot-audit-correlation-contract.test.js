@@ -43,4 +43,24 @@ result=run([header],{noSheet:true});
 assert.equal(result.available,false,'missing audit sheet remains unavailable');
 result=run([header,row('e1','BACKUP_SNAPSHOT_CREATE','SUCCESS')],{throwRead:true});
 assert.equal(result.available,false,'audit read failure remains unavailable');
+
+const assessmentStart=source.indexOf('function evaluateBackupSnapshotAuditLifecycleV1_(');
+const assessmentEnd=source.indexOf('\\nfunction ',assessmentStart+10);
+assert(assessmentStart>=0&&assessmentEnd>assessmentStart,'snapshot lifecycle assessment helper exists');
+const assessmentSource=source.slice(assessmentStart,assessmentEnd);
+const assess=new Function(assessmentSource+'\\nreturn evaluateBackupSnapshotAuditLifecycleV1_;')();
+const base={available:true,eventCount:3,createStatus:'PENDING_FINALIZATION',finalizeStatus:'SUCCESS',verifyStatus:'NOT_FOUND'};
+assert.equal(assess(base,'COMPLETE').status,'LIVE_VERIFY_REQUIRED');
+assert.equal(assess({...base,verifyStatus:'FAILED'},'COMPLETE').status,'LATEST_VERIFY_FAILED');
+assert.equal(assess({...base,verifyStatus:'SUCCESS'},'COMPLETE').status,'VERIFY_RECORDED_REQUIRES_LIVE_REVALIDATION');
+assert.equal(assess({...base,finalizeStatus:'NOT_FOUND'},'COMPLETE').status,'FINALIZE_AUDIT_MISSING');
+assert.equal(assess({...base,finalizeStatus:'FAILED'},'COMPLETE').status,'FINALIZE_AUDIT_NOT_SUCCESS');
+assert.equal(assess({...base,createStatus:'FAILED'},'COMPLETE').status,'CREATE_AUDIT_NOT_SUCCESS');
+assert.equal(assess(base,'FINALIZING').status,'SNAPSHOT_INCOMPLETE');
+assert.equal(assess({available:false,eventCount:0},'COMPLETE').status,'AUDIT_UNAVAILABLE');
+assert.equal(assess({available:true,eventCount:0},'COMPLETE').status,'AUDIT_LIFECYCLE_MISSING');
+assert.equal(assess({...base,createStatus:'SUCCESS'},'COMPLETE').integrityVerified,false,'audit lifecycle never grants live integrity proof');
+
+assert(source.includes('evaluateBackupSnapshotAuditLifecycleV1_(item.auditCorrelation,item.manifestStatus)'),'preview attaches lifecycle assessment');
+assert(fs.readFileSync('gas/index.html','utf8').includes('x.lifecycleAssessment'),'UI displays lifecycle assessment');
 console.log('Snapshot audit correlation behavioral contract: PASS');
