@@ -66,6 +66,23 @@ The workflow records a deployment evidence artifact after a successful deploy, b
 - [ ] Production configuration and canonical datasets confirmed unchanged by the release.
 - [ ] Owner explicitly authorizes production release after reviewing the exact PR diff.
 
+## Cross-dataset verification coverage review
+
+The automated evidence-reader suite currently has a positive live-revalidation fixture for Residence. It also exercises fail-closed behavior, repeated successful attempts, success followed by failure, failure followed by remediation, duplicate/corrupted event IDs, and malformed details using the reader harness. Static contract assertions confirm explicit Passport monthly and Passport 2025 routes and preserve their distinct checksum separators. However, this is not equivalent to positive end-to-end live fixtures for both Passport datasets, nor does it establish Google Apps Script runtime behavior. Keep runtime verification open until controlled-environment checks exercise all three dataset routes against real Apps Script/Drive/Sheets services without modifying canonical production data.
+
+## Operational preflight checklist (read-only)
+
+Before any production release, capture and independently verify:
+
+- Current Apps Script deployment ID, active version number, deployment description, and current production source/version mapping.
+- Current retained Apps Script version count and the exact rollback target.
+- GitHub production environment protection rules and required reviewers (these settings were not verified through the available repository connection).
+- Backup folder ID and access/membership behavior in a controlled environment, without moving or modifying production backup files.
+- Canonical dataset identifiers, schema signatures, row counts, and checksums before/after the controlled release rehearsal.
+- A rollback rehearsal that restores the prior deployment version without changing canonical spreadsheet data or Script Properties.
+
+Do not treat the existence of a `production` environment declaration in workflow YAML as proof that required reviewers or approval gates are configured in GitHub settings.
+
 ## Explicit exclusions
 
 Do not enable restore. Do not change production Script Properties, canonical monthly datasets, existing backup folders, or production spreadsheet contents during release preparation.
