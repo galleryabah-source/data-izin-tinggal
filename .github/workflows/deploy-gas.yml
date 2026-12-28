@@ -222,6 +222,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: deployment-evidence-${{ github.run_id }}
-          path: |\n            artifacts/deployment-evidence.json\n            artifacts/deployments-before.txt\n            artifacts/deployments-after.txt\n            artifacts/previous-production-version.txt
+          path: |
+            artifacts/deployment-evidence.json
+            artifacts/deployments-before.txt
+            artifacts/deployments-after.txt
+            artifacts/previous-production-version.txt
           if-no-files-found: error
           retention-days: 90
