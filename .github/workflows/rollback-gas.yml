@@ -47,8 +47,13 @@ jobs:
           set -euo pipefail
           test -n "$CLASPRC_JSON"
           test -n "$APPS_SCRIPT_ID"
+          if ! [[ "$APPS_SCRIPT_ID" =~ ^[A-Za-z0-9_-]+$ ]]; then
+            echo "::error::APPS_SCRIPT_ID has an invalid format."
+            exit 1
+          fi
           printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
-          printf '%s' "{\"scriptId\":\"$APPS_SCRIPT_ID\"}" > .clasp.json
+          chmod 600 "$HOME/.clasprc.json"
+          node -e 'require("fs").writeFileSync(".clasp.json", JSON.stringify({scriptId: process.env.APPS_SCRIPT_ID}) + "\n")'
 
       - name: Validate existing rollback target
         working-directory: gas
