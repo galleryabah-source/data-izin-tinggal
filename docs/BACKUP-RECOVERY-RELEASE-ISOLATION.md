@@ -2,7 +2,7 @@
 
 **Branch:** `release/backup-recovery-production-2026-12-28`  
 **Base:** `main`  
-**Status:** RELEASE CANDIDATE — IMPLEMENTATION NOT YET PORTED  
+**Status:** RELEASE CANDIDATE — SELECTED IMPLEMENTATION PORTED; REVIEW REQUIRED  
 **Decision:** No production deployment until the selected code has passed CI and source-level dependency review.
 
 ## Objective
@@ -54,4 +54,4 @@ Do not enable restore. Do not change production Script Properties, canonical mon
 
 ## Current state
 
-The branch was created from `main`. No application source has been ported yet. This file is a release-control record, not a claim that the implementation is ready or deployed.
+The branch was created from `main`. Selected Backup/Recovery source files and contract tests have since been ported. The release PR is #442. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
