@@ -145,7 +145,25 @@ function assertSnapshotInConfiguredFolderV1_(snapshotId,folderId){
   throw new Error('SNAPSHOT_OUTSIDE_CONFIGURED_FOLDER');
 }
 
+function withSnapshotVerificationLockV1_(work){
+  requirePermission_('audit.read');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    // Reauthorize after waiting; verification must observe a serialized source/snapshot state.
+    requirePermission_('audit.read');
+    return work();
+  }finally{
+    lock.releaseLock();
+  }
+}
+
 function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
+  const snapshotId=String(snapshotSpreadsheetId||'').trim();
+  return withSnapshotVerificationLockV1_(()=>verifyResidencePermitSnapshotLocked_(snapshotId));
+}
+
+function verifyResidencePermitSnapshotLocked_(snapshotSpreadsheetId){
   const user=requirePermission_('audit.read');
   const cfg=backupConfig_();
   if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
