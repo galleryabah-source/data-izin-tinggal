@@ -3,7 +3,8 @@ function appendSnapshotVerificationAuditV1_(result){
   result.auditEventId=eventId;
   appendAudit_('BACKUP_SNAPSHOT_VERIFY',result.datasetKey,result.snapshotSpreadsheetId,result.sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result),eventId);
   return eventId;
-}\nfunction getSnapshotManifestFingerprintV1_(manifestValues){
+}
+function getSnapshotManifestFingerprintV1_(manifestValues){
   const rows=(manifestValues||[]).map(row=>(row||[]).map(value=>value instanceof Date?Utilities.formatDate(value,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):String(value===null||value===undefined?'':value)));
   return sha256Hex_(JSON.stringify(rows));
 }
