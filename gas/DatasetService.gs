@@ -13,12 +13,12 @@ function getDatasetBySignature_(signature){
 function ensureDataset_(schema,actor){
   const existing=getDatasetBySignature_(schema.signature);if(existing)return existing;
   const lock=LockService.getScriptLock();lock.waitLock(30000);
-  try{return ensureDatasetLockedV1__(schema,actor);}
+  try{return ensureDatasetLockedV1_(schema,actor);}
   finally{lock.releaseLock();}
 }
 // Caller must already hold the Script Lock. This avoids non-reentrant nested
 // lock acquisition when an import transaction creates its first dataset.
-function ensureDatasetLockedV1__(schema,actor){
+function ensureDatasetLockedV1_(schema,actor){
   const again=getDatasetBySignature_(schema.signature);if(again)return again;
   const snapshot=getDatasetRegistrySnapshot_();
   const conflicting=snapshot.rows.map((row,n)=>({row,rowNumber:n+2,status:String(row[snapshot.index.status]||'').trim().toUpperCase()}))
