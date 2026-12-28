@@ -18,6 +18,21 @@ function ensureDataset_(schema,actor){
 }
 // Caller must already hold the Script Lock. This avoids non-reentrant nested
 // lock acquisition when an import transaction creates its first dataset.
+function cleanupUnregisteredDatasetSheetV1_(spreadsheet,sheetName,schema,createdSheet){
+  if(!createdSheet)return {removed:false,reason:'PREEXISTING_SHEET_PRESERVED'};
+  const current=spreadsheet.getSheetByName(sheetName);
+  if(!current)return {removed:false,reason:'SHEET_ALREADY_ABSENT'};
+  const lastRow=current.getLastRow();
+  if(lastRow>1)throw new Error('DATASET_PROVISIONING_CLEANUP_UNSAFE: sheet contains rows beyond header');
+  if(lastRow===1){
+    const header=current.getRange(1,1,1,schema.columns.length).getValues()[0].map(String);
+    if(JSON.stringify(header)!==JSON.stringify(schema.columns))
+      throw new Error('DATASET_PROVISIONING_CLEANUP_UNSAFE: header mismatch');
+  }
+  spreadsheet.deleteSheet(current);
+  return {removed:true};
+}
+
 function ensureDatasetLockedV1_(schema,actor){
   const again=getDatasetBySignature_(schema.signature);if(again)return again;
   const snapshot=getDatasetRegistrySnapshot_();
@@ -30,10 +45,27 @@ function ensureDatasetLockedV1_(schema,actor){
     if(header.length&&JSON.stringify(header)!==JSON.stringify(schema.columns))throw new Error('DATASET_IDENTITY_SHEET_DRIFT: '+sheetName);
     if(sh.getLastRow()>1)throw new Error('DATASET_IDENTITY_ORPHAN_SHEET: '+sheetName);
   }
-  const target=sh||ss.insertSheet(sheetName);
-  if(target.getLastRow()===0){target.getRange(1,1,1,schema.columns.length).setValues([schema.columns]);target.setFrozenRows(1);}
-  ss.getSheetByName(SHEETS.DATASET_REGISTRY).appendRow([schema.datasetKey,sheetName,schema.signature,JSON.stringify(schema.columns),0,'ACTIVE',nowIso_(),nowIso_(),actor]);
-  return {datasetKey:schema.datasetKey,sheetName,signature:schema.signature,columns:schema.columns,rowCount:0};
+  const target=sh||ss.insertSheet(sheetName),createdSheet=!sh;
+  try{
+    if(target.getLastRow()===0){target.getRange(1,1,1,schema.columns.length).setValues([schema.columns]);target.setFrozenRows(1);}
+    ss.getSheetByName(SHEETS.DATASET_REGISTRY).appendRow([schema.datasetKey,sheetName,schema.signature,JSON.stringify(schema.columns),0,'ACTIVE',nowIso_(),nowIso_(),actor]);
+    return {datasetKey:schema.datasetKey,sheetName,signature:schema.signature,columns:schema.columns,rowCount:0};
+  }catch(provisionError){
+    // An Apps Script service error may be returned after a server-side write.
+    // Inspect the registry before compensating; never delete a sheet if its
+    // canonical identity may already have been committed.
+    let registered;
+    try{registered=getDatasetBySignature_(schema.signature);}
+    catch(reconcileError){
+      throw new Error('DATASET_PROVISIONING_RECONCILIATION_REQUIRED:'+schema.datasetKey+':'+String(provisionError&&provisionError.message||provisionError)+'|REGISTRY_CHECK:'+String(reconcileError&&reconcileError.message||reconcileError));
+    }
+    if(registered)return registered;
+    try{cleanupUnregisteredDatasetSheetV1_(ss,sheetName,schema,createdSheet);}
+    catch(cleanupError){
+      throw new Error('DATASET_PROVISIONING_RECONCILIATION_REQUIRED:'+schema.datasetKey+':'+String(provisionError&&provisionError.message||provisionError)+'|CLEANUP:'+String(cleanupError&&cleanupError.message||cleanupError));
+    }
+    throw new Error('DATASET_PROVISIONING_FAILED_ROLLED_BACK:'+schema.datasetKey+':'+String(provisionError&&provisionError.message||provisionError));
+  }
 }
 function updateDatasetRowCount_(dataset){
   const snapshot=getDatasetRegistrySnapshot_();
