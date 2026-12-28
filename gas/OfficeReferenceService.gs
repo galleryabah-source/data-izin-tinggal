@@ -1,5 +1,16 @@
 function ensureOfficeReferenceSheet(){
   requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error('OFFICE_REFERENCE_SETUP_LOCK_TIMEOUT');
+  try{
+    requirePermission_('admin.config');
+    return ensureOfficeReferenceSheetLocked_();
+  }finally{
+    lock.releaseLock();
+  }
+}
+
+function ensureOfficeReferenceSheetLocked_(){
   const ss=getDb_();
   let sh=ss.getSheetByName('OFFICE_REFERENCE');
   const header=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','verified_at','status'];
