@@ -178,14 +178,15 @@ function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
   if(!manifest)throw new Error('SNAPSHOT_MANIFEST_NOT_FOUND');
 
   const manifestValues=manifest.getDataRange().getValues();
-  const manifestMap={};
-  manifestValues.slice(1).forEach(r=>{if(String(r[0]||''))manifestMap[String(r[0])]=String(r[1]??'');});
+  const manifestMap={},manifestKeys=new Set();let duplicateManifestKeys=false;
+  manifestValues.slice(1).forEach(r=>{const key=String(r[0]||'');if(!key)return;if(manifestKeys.has(key))duplicateManifestKeys=true;manifestKeys.add(key);manifestMap[key]=String(r[1]??'');});
   const snapshotValues=dataSheet.getDataRange().getValues();
   const normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n');
   const snapshotChecksum=sha256Hex_(snapshotCsv);
   const snapshotRowCount=Math.max(0,snapshotValues.length-1);
   const issues=[];
+  if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');
   if(manifestMap.backup_spreadsheet_id!==snapshotId)issues.push('Manifest backup_spreadsheet_id tidak cocok dengan file yang diminta.');
   if(manifestMap.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(manifestMap.dataset_key!==datasetKey)issues.push('Manifest dataset_key berbeda.');
