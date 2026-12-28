@@ -257,3 +257,14 @@ For code/test commit `416fba1abea3a14ca0b4cdc4fe37b17d3fc92d9a`:
 - RPC Security Contract run `52256729234`: **success**; repository test suite completed successfully.
 
 The latest documentation head is `3aa8d785873bda76a36e5c9b6cfa7ae7433b1b9d`. No production deployment or rollback was executed.
+
+
+## Production deployment preflight and rollback evidence — 2026-12-28
+
+The production deploy workflow now captures the existing configured deployment mapping before `clasp push`. It requires exactly one matching deployment ID, extracts its numeric immutable version, and confirms that version is still present in `clasp versions`. If the active mapping is ambiguous, non-numeric, or the prior version is no longer retained, deployment stops before source push. The pre-deployment mapping and prior version are uploaded as a separate 90-day artifact before mutation.
+
+After deployment, the workflow reads the deployment list again and requires exactly one matching deployment ID at the newly created version. The final evidence manifest records both the prior and new Apps Script version; the final artifact includes before/after deployment mappings. This provides a concrete rollback target and post-deployment mapping evidence. It does not test web-app behavior, API health, user authorization, or dataset invariants; those require a controlled runtime rehearsal.
+
+The contract test in `gas/rollback-workflow-contract.test.js` now covers both rollback and production deployment evidence controls. On commit `cfecd74fd910f769fd7f86c7b79d830b373da5bc`, RPC Security Contract run `52257068575` completed successfully, including the repository test suite. The Deploy Google Apps Script workflow did not produce a run for this head in the workflow-run query; do not claim its separate validation job was run for this latest workflow-file revision. The RPC contract workflow executes the canonical `npm test` suite, but it does not validate GitHub Actions YAML execution semantics.
+
+No production push, version creation, deployment update, or rollback was performed by this PR work.
