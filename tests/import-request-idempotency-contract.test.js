@@ -36,7 +36,7 @@ assert.ok(ui.includes('importRequestKey=\'\''),'UI keeps one request key state p
 assert.ok(ui.includes('requestKey:importRequestKey')&&ui.includes('importRequestKey);'),
   'all import source modes send the stable request key');
 assert.ok(ui.includes('Ulangi Commit tanpa menjalankan Preview'),'UI explains retry-key preservation');
-assert.ok(ui.includes('importRequestKey=\\'\\';clearStoredImportRequestKey();await refreshDashboard()')&&ui.includes('sessionStorage.getItem(\\'intal.import.request.v1:\\'+serviceKey)'),'successful commit clears persisted key; retry key is retained across reload');
+assert.ok(ui.includes(`importRequestKey='';clearStoredImportRequestKey();await refreshDashboard()`)&&ui.includes(`sessionStorage.getItem('intal.import.request.v1:'+serviceKey)`),'successful commit clears persisted key; retry key is retained across reload');
 assert.ok(pkg.scripts.test.includes('tests/import-request-idempotency-contract.test.js'),
   'idempotency contract test is part of npm test');
 console.log('Import request idempotency contract passed.');
