@@ -100,6 +100,45 @@ jobs:
           grep -Fxq '*.test.js' .claspignore
           grep -Fxq '**/*.test.js' .claspignore
 
+      - name: Capture current production version for rollback
+        working-directory: gas
+        env:
+          APPS_SCRIPT_DEPLOYMENT_ID: ${{ env.APPS_SCRIPT_DEPLOYMENT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../artifacts
+          versions="$(clasp versions)"
+          deployments="$(clasp deployments)"
+          printf '%s\\n' "$deployments" > ../artifacts/deployments-before.txt
+          deployment_line="$(grep -F "$APPS_SCRIPT_DEPLOYMENT_ID" ../artifacts/deployments-before.txt || true)"
+          match_count="$(printf '%s\\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
+          if [ "$match_count" -ne 1 ]; then
+            echo "::error::Expected exactly one active production deployment mapping; found $match_count. Refusing deployment."
+            cat ../artifacts/deployments-before.txt
+            exit 1
+          fi
+          previous_version="$(printf '%s\\n' "$deployment_line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\\1/p')"
+          if ! [[ "$previous_version" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Unable to resolve the active production deployment to a numeric immutable version."
+            printf '%s\\n' "$deployment_line"
+            exit 1
+          fi
+          if ! printf '%s\\n' "$versions" | awk -v target="$previous_version" '$1 == target && $2 == "-" { found=1 } END { exit !found }'; then
+            echo "::error::Current production version is not present in the retained immutable version list; refusing deployment without a verified rollback target."
+            exit 1
+          fi
+          echo "PREVIOUS_APPS_SCRIPT_VERSION=$previous_version" >> "$GITHUB_ENV"
+          printf '%s\\n' "$previous_version" > ../artifacts/previous-production-version.txt
+          echo "Verified rollback target: Apps Script version $previous_version"
+
+      - name: Upload pre-deployment rollback evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: deployment-preflight-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Check Apps Script version capacity
         working-directory: gas
         run: |
@@ -136,6 +175,25 @@ jobs:
           APPS_SCRIPT_DEPLOYMENT_ID: ${{ env.APPS_SCRIPT_DEPLOYMENT_ID }}
         run: clasp deploy --deploymentId "$APPS_SCRIPT_DEPLOYMENT_ID" --versionNumber "$APPS_SCRIPT_VERSION" --description "GitHub $GITHUB_SHA"
 
+      - name: Verify deployed production version and capture mapping
+        working-directory: gas
+        env:
+          APPS_SCRIPT_DEPLOYMENT_ID: ${{ env.APPS_SCRIPT_DEPLOYMENT_ID }}
+          APPS_SCRIPT_VERSION: ${{ env.APPS_SCRIPT_VERSION }}
+          PREVIOUS_APPS_SCRIPT_VERSION: ${{ env.PREVIOUS_APPS_SCRIPT_VERSION }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../artifacts
+          clasp deployments > ../artifacts/deployments-after.txt
+          deployment_line="$(grep -F "$APPS_SCRIPT_DEPLOYMENT_ID" ../artifacts/deployments-after.txt || true)"
+          match_count="$(printf '%s\\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
+          if [ "$match_count" -ne 1 ] || ! printf '%s\\n' "$deployment_line" | grep -Fq "@$APPS_SCRIPT_VERSION"; then
+            echo "::error::Post-deployment mapping does not uniquely show the configured production deployment at the new version."
+            cat ../artifacts/deployments-after.txt
+            exit 1
+          fi
+          echo "Production deployment mapping verified at version $APPS_SCRIPT_VERSION"
+
       - name: Write deployment evidence manifest
         env:
           APPS_SCRIPT_VERSION: ${{ env.APPS_SCRIPT_VERSION }}
@@ -144,7 +202,8 @@ jobs:
           node <<'NODE'
           const fs = require('fs');
           const evidence = {
-            evidenceVersion: "1",
+            evidenceVersion: "2",
+            previousAppsScriptVersion: Number(process.env.PREVIOUS_APPS_SCRIPT_VERSION),
             repository: process.env.GITHUB_REPOSITORY,
             commitSha: process.env.GITHUB_SHA,
             workflow: process.env.GITHUB_WORKFLOW,
@@ -162,6 +221,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: deployment-evidence-${{ github.run_id }}
-          path: artifacts/deployment-evidence.json
+          path: artifacts/deployment-evidence.json\n            artifacts/deployments-before.txt\n            artifacts/deployments-after.txt\n            artifacts/previous-production-version.txt
           if-no-files-found: error
           retention-days: 90
