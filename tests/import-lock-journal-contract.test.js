@@ -43,6 +43,8 @@ assert.ok(acquire >= 0 && reauth > acquire, 'import reauthorizes after acquiring
 assert.ok(journal > reauth && provision > journal, 'journal preflight occurs before dataset provisioning');
 assert.ok(!commit.includes('ensureDataset_(schema,'), 'import never enters the nested-lock wrapper');
 const journalFn = fn(importer, 'assertImportJournalReadyV1_');
+assert.ok(journalFn.includes('JSON.stringify(importHeaders)!==JSON.stringify(requiredImport)'), 'import journal enforces canonical column order');
+assert.ok(journalFn.includes('JSON.stringify(auditHeaders)!==JSON.stringify(requiredAudit)'), 'audit journal enforces canonical column order');
 for (const token of ['IMPORT_LOG_NOT_READY','AUDIT_LOG_NOT_READY','IMPORT_LOG_SCHEMA_INVALID','AUDIT_LOG_SCHEMA_INVALID']) {
   assert.ok(journalFn.includes(token), 'journal preflight fails closed: ' + token);
 }
