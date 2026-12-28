@@ -25,7 +25,7 @@ assert(backup.includes('live.snapshotMatchesSourceRowCount=snapshotRowCount===so
 
 assert(backup.includes('live.manifestChecksumMatches=currentManifestContentChecksum===details.manifestChecksum&&currentManifestContentChecksum===sourceChecksum'), 'manifest checksum is bound to current source checksum');
 assert(backup.includes('checks.manifestKeysUnique=manifestReadable&&!duplicateManifestKeys'), 'duplicate manifest keys invalidate live evidence');
-assert(backup.includes('live.manifestSnapshotIdMatches=currentManifestMap.snapshot_id===snapshotId'), 'manifest snapshot identity is matched to opened snapshot');
+assert(backup.includes("live.manifestSnapshotIdMatches=Boolean(String(currentManifestMap.snapshot_id||'').trim())"), 'logical manifest snapshot ID must be present without being confused with the Drive file ID');
 assert(backup.includes('live.manifestBackupIdMatches=currentManifestMap.backup_spreadsheet_id===snapshotId'), 'manifest backup spreadsheet identity is matched');
 assert(backup.includes('live.manifestDatasetMatches=currentManifestMap.dataset_key===key'), 'manifest dataset identity is matched');
 assert(backup.includes('live.manifestSourceSpreadsheetMatches=currentManifestMap.source_spreadsheet_id===source.getId()'), 'manifest source spreadsheet identity is matched');
@@ -122,7 +122,7 @@ const positiveCsv=positiveValues.map(row=>row.map(value=>String(value===null||va
 const positiveChecksum=crypto.createHash('sha256').update(positiveCsv).digest('hex');
 const positiveManifest=[
   ['key','value'],
-  ['snapshot_id','snapshot-positive'],
+  ['snapshot_id','logical-snapshot-positive'],
   ['backup_spreadsheet_id','snapshot-positive'],
   ['created_at','2026-12-28T00:00:00+07:00'],
   ['dataset_key','RESIDENCE_PERMIT_SERVICE_MONTHLY'],
@@ -217,7 +217,7 @@ function runPositivePassportFixture(datasetKey,rowSeparator,snapshotId){
   const sheetName='SHEET_'+datasetKey;
   const manifest=[
     ['key','value'],
-    ['snapshot_id',snapshotId],
+    ['snapshot_id','logical-'+snapshotId],
     ['backup_spreadsheet_id',snapshotId],
     ['created_at','2026-12-28T00:00:00+07:00'],
     ['dataset_key',datasetKey],
