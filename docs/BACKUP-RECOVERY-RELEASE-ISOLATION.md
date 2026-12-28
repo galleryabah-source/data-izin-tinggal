@@ -365,3 +365,17 @@ This section supersedes older interim status statements above where their head S
 - The production deploy workflow is push-to-main triggered for deployable Apps Script source. Merging this PR is therefore a production release operation, not merely code integration.
 
 **Current decision:** keep PR Draft and do not merge/deploy until isolated runtime UAT and independent review are complete, production version mapping and rollback target are confirmed, and the owner has reviewed the exact final diff. No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation has occurred.
+
+## Release status reconciliation — latest CI refresh — 2026-12-28
+
+This entry supersedes the earlier reconciliation above for the current PR/CI state.
+
+- Current PR #442 head: `f6750ee203293ac68f8c969dbdb85e2349a01c99`.
+- RPC Security Contract run `52262856797`: **success**; the repository test-suite job completed successfully.
+- Deploy Google Apps Script run `52262856820`: **success**; validation and `npm test` completed successfully. The production `deploy` job was **skipped** because this run was triggered by a pull request.
+- GitHub currently reports PR #442 as **open, Draft, unmerged, and mergeable**. The PR contains 174 commits and 25 changed files at this refresh.
+- No independent review submission or inline review thread is present.
+- Runtime UAT remains **PREPARED — NOT EXECUTED**. Dedicated isolated Apps Script deployment, synthetic source spreadsheet, and isolated backup folder are not available through the connected tools. Live `clasp versions` and `clasp deployments` output compatibility is therefore still unverified.
+- The production deployment workflow is triggered by qualifying pushes to `main`. Merging this PR with deployable Apps Script changes would initiate a production deployment path; PR CI itself did not deploy production.
+
+**Release decision:** retain Draft status. Do not merge or deploy until isolated runtime UAT, independent review, live deployment/version mapping verification, rollback rehearsal, and owner review of the exact final diff are complete. No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation was performed by this refresh.
