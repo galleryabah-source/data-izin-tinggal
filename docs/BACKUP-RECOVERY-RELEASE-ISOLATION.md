@@ -4,8 +4,8 @@
 **Base:** `main`  
 **Status:** RELEASE CANDIDATE — LATEST CODE CI PASSED; PRODUCTION GATES OPEN  
 **PR:** #442  
-**Verified code head:** `81bba5cd1244e0837efb911dfda1a02109ac5f89`  
-**Current PR head at this documentation update:** documentation-only commit after the verified code head
+**Verified PR head:** `749b0864e4701e775def7b825d040cf14f820309`  
+**Source scope:** production source unchanged by the latest documentation-only commits
 
 ## Objective
 
@@ -37,15 +37,15 @@ Source-level dependency mapping has been completed for the release candidate.
 
 ## Automated verification
 
-Verified by the latest PR workflow run on release head `090da2d95c370974aa3eb33dcdc171ba7cede19f` (documentation-only commit; production source unchanged):
+Verified on the exact current PR head `749b0864e4701e775def7b825d040cf14f820309`:
 
-- RPC Security Contract workflow run `52250912269`: **success**; job “RPC manifest and guard contract” completed successfully, including the repository test suite.
-- Deploy Google Apps Script workflow run `52250912176`: validation job **success**, including `npm test`.
+- RPC Security Contract workflow run `52250998813`: **success**; job “RPC manifest and guard contract” completed successfully, including the repository test suite.
+- Deploy Google Apps Script workflow run `52250998737`: validation job **success**, including `npm test`.
 - Google Apps Script deployment job: **skipped** because this was a pull-request event. No production deployment is implied.
 
 The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation.
 
-A later documentation-only commit updates this release-control record. It does not alter production source code. CI claims above apply to the verified code head, not to the documentation-only commit.
+The exact PR head was also tested after the preceding documentation-only update. The documentation commit in this record does not alter production source code; CI claims above are tied to the exact head stated above.
 
 ## Release gates
 
