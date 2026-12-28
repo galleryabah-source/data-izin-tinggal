@@ -208,6 +208,38 @@ function kanwilRecoverFileImportFailureV1_(sheets,checkpoint,driveFile,originalE
   }
   return {ok:true,rolledBack:true,driveCleanup:driveFile?'TRASH_CONFIRMED':'NOT_REQUIRED'};
 }
+function kanwilRestoreFieldsByIdentityV1_(sheet,identityField,identity,fields){
+  const values=sheet.getDataRange().getValues(),header=kanwilHeader_(sheet),identityIndex=header[identityField];
+  if(identityIndex===undefined)throw new Error('KANWIL_RESTORE_IDENTITY_COLUMN_MISSING:'+identityField);
+  const matches=[];
+  values.slice(1).forEach((row,index)=>{if(String(row[identityIndex]||'')===String(identity))matches.push(index+2);});
+  if(matches.length!==1)throw new Error('KANWIL_RESTORE_IDENTITY_NOT_UNIQUE:'+identityField+':'+String(identity)+':'+matches.length);
+  Object.entries(fields||{}).forEach(([key,value])=>{
+    if(header[key]===undefined)throw new Error('KANWIL_RESTORE_FIELD_MISSING:'+key);
+    sheet.getRange(matches[0],header[key]+1).setValue(value);
+  });
+  return true;
+}
+function kanwilRestoreRecordByIdentityV1_(sheet,recordId,previousRow){
+  const values=sheet.getDataRange().getValues(),header=kanwilHeader_(sheet),index=header.record_id;
+  if(index===undefined)throw new Error('KANWIL_RECORD_ID_COLUMN_MISSING');
+  const matches=[];
+  values.slice(1).forEach((row,i)=>{if(String(row[index]||'')===String(recordId))matches.push(i+2);});
+  if(matches.length!==1)throw new Error('KANWIL_RECORD_RESTORE_IDENTITY_NOT_UNIQUE:'+String(recordId)+':'+matches.length);
+  sheet.getRange(matches[0],1,1,previousRow.length).setValues([previousRow]);
+}
+function kanwilRecoverIdentityTransactionV1_(sheets,ownedRows,restoreActions,operation,originalError){
+  const failures=[];
+  try{kanwilRollbackOwnedRowsV1_(sheets,ownedRows||{});}
+  catch(rollbackError){failures.push('owned_row_rollback='+String(rollbackError&&rollbackError.message||rollbackError));}
+  (Array.isArray(restoreActions)?restoreActions:[]).forEach((restore,index)=>{
+    try{restore();}
+    catch(restoreError){failures.push('state_restore_'+index+'='+String(restoreError&&restoreError.message||restoreError));}
+  });
+  if(failures.length)throw new Error('KANWIL_RECONCILIATION_REQUIRED:'+String(operation||'IDENTITY_TRANSACTION')+
+    ': write='+String(originalError&&originalError.message||originalError)+'; '+failures.join('; '));
+  return {ok:true,restored:true};
+}
 function kanwilRecoverStateAndReportV1_(sheets,checkpoint,restoreActions,operation,originalError){
   const failures=[];
   try{kanwilRollbackV1_(sheets,checkpoint);}
@@ -231,8 +263,10 @@ function kanwilRollbackV1_(sheets,checkpoint){
 function kanwilAppendEventV1_(sheets,recordId,stagingId,eventType,fromState,toState,revision,hash,actor,reason,correlationId){
   const rows=sheets.events.getDataRange().getValues(),header=kanwilHeader_(sheets.events);
   const sequence=rows.slice(1).filter(r=>(stagingId&&String(r[header.staging_id])===stagingId)||(recordId&&String(r[header.record_id])===recordId)).reduce((max,r)=>Math.max(max,Number(r[header.event_sequence])||0),0)+1;
-  sheets.events.appendRow([Utilities.getUuid(),recordId||'',stagingId||'',sequence,eventType,fromState||'',toState,
+  const eventId=Utilities.getUuid();
+  sheets.events.appendRow([eventId,recordId||'',stagingId||'',sequence,eventType,fromState||'',toState,
     revision,hash,actor,kanwilSafeCellTextV1_(reason||''),correlationId,nowIso_()]);
+  return eventId;
 }
 function kanwilResolveBatchScopeV1_(batchRows,batchHeader,batchId,configuredScope){
   const matches=batchRows.slice(1).filter(row=>String(row[batchHeader.batch_id]||'')===String(batchId));
