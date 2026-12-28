@@ -24,6 +24,10 @@ auditRows=[header,[...row.slice(0,8),JSON.stringify({...details,auditEventId:'di
 result=fn('DATASET_X','snapshot-001');
 assert.equal(result.valid,false,'event ID mismatch is rejected');
 assert.equal(result.checks.eventIdMatches,false);
+auditRows=[header,[...row.slice(0,8),JSON.stringify({...details,actor:'other@example.test'})]];
+result=fn('DATASET_X','snapshot-001');
+assert.equal(result.valid,false,'audit actor must match evidence actor');
+assert.equal(result.checks.actorMatches,false);
 auditRows=[header,row,row];
 result=fn('DATASET_X','snapshot-001');
 assert.equal(result.valid,false,'duplicate event IDs are rejected');
