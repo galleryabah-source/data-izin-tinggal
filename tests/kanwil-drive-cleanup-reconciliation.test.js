@@ -17,7 +17,7 @@ const helper=source.slice(start,end);
 }
 {
  let cleanupAttempted=false;
- const fn=new Function('kanwilRollbackV1_',helper+'\nreturn kanwilRecoverFileImportFailureV1_;')(()=>{},()=>({ok:true,removed:{}}));
+ const fn=new Function('kanwilRollbackV1_','kanwilRollbackOwnedRowsV1_',helper+'\nreturn kanwilRecoverFileImportFailureV1_;')(()=>{},()=>({ok:true,removed:{}}));
  assert.throws(()=>fn({}, {}, {getId:()=> 'drive-2',setTrashed:()=>{cleanupAttempted=true;throw new Error('drive unavailable');}},new Error('write failed')),
   error=>/KANWIL_RECONCILIATION_REQUIRED:FILE_IMPORT/.test(error.message)&&/drive_cleanup=drive-2:drive unavailable/.test(error.message));
  assert.equal(cleanupAttempted,true,'Drive cleanup is attempted and failure is surfaced');
