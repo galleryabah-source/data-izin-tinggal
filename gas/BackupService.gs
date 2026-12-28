@@ -9,6 +9,8 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
   requirePermission_('audit.read');
   const key=String(datasetKey||'').trim(),snapshotId=String(snapshotSpreadsheetId||'').trim();
   if(!key||!snapshotId)return {available:false,valid:false,integrityVerified:false,status:'IDENTITY_REQUIRED'};
+  const supportedKeys=['RESIDENCE_PERMIT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY_2025'];
+  if(supportedKeys.indexOf(key)<0)return {available:false,valid:false,integrityVerified:false,status:'UNSUPPORTED_DATASET'};
   const db=getDb_(),audit=db.getSheetByName(SHEETS.AUDIT_LOG);
   if(!audit||audit.getLastRow()<2)return {available:false,valid:false,integrityVerified:false,status:'NO_AUDIT_EVIDENCE'};
   const values=audit.getDataRange().getValues(),header=values[0]||[],i=Object.fromEntries(header.map((v,n)=>[String(v),n]));
