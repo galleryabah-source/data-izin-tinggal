@@ -160,3 +160,8 @@ Added `gas/snapshot-artifact-cleanup-contract.test.js` to the canonical `npm tes
 - Spreadsheet flush failure returns false.
 
 This closes a Node-level behavioral coverage gap around cleanup outcomes. It does not prove live Drive deletion semantics or establish an orphan-reconciliation worker. The current implementation still relies on a surfaced backup ID when cleanup cannot be confirmed; there is no independent automated orphan scanner/reconciler in this release scope. Do not claim orphan reconciliation is implemented. The latest test/package head must pass both CI workflows before this test is treated as verified.
+
+
+## CI finding — snapshot handle-state assertion — 2026-12-28
+
+The first workflow pair after registering the artifact cleanup test failed at the existing snapshot creation serialization contract. The implementation's declaration had been expanded to include `backupId` and `dataSheet` in the same `let` statement, while the test still searched for the earlier exact substring `let manifest=null,finalizationStarted=false;`. The assertion was stale; the failure occurred before the new cleanup helper test ran. Updated the assertion to match the complete handle-state declaration while retaining the checks for try/catch placement, ordering, and finalization ownership. No production Apps Script logic was changed for this correction. Fresh CI is required.
