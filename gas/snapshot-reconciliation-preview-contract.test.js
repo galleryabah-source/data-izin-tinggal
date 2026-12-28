@@ -31,10 +31,10 @@ assert(ui.includes('backupReconciliationItems'),'Recovery Center renders reconci
 assert(ui.includes('x.auditCorrelation'),'Recovery Center displays audit correlation summary');
 
 const manifestStart=source.indexOf('function assessBackupSnapshotManifestV1_(');
-const manifestEnd=source.indexOf('\\nfunction ',manifestStart+10);
+const manifestEnd=source.indexOf('\nfunction ',manifestStart+10);
 assert(manifestStart>=0&&manifestEnd>manifestStart,'manifest assessment helper exists');
 const manifestSource=source.slice(manifestStart,manifestEnd);
-const assessManifest=new Function(manifestSource+'\\nreturn assessBackupSnapshotManifestV1_;')();
+const assessManifest=new Function(manifestSource+'\nreturn assessBackupSnapshotManifestV1_;')();
 const validManifest={snapshot_id:'snapshot-1',backup_spreadsheet_id:'snapshot-1',dataset_key:'PASSPORT_SERVICE_MONTHLY',schema_version:'1',schema_signature:'schema-v1',source_spreadsheet_id:'source-1',source_sheet:'PASSPORT_SERVICE_MONTHLY',row_count:'80',content_sha256:'a'.repeat(64),status:'COMPLETE'};
 assert.equal(assessManifest(validManifest,'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'COMPLETE_MANIFEST_REQUIRES_LIVE_EVIDENCE');
 assert.equal(assessManifest({...validManifest,snapshot_id:'other'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'SPREADSHEET_IDENTITY_MISMATCH');
