@@ -25,6 +25,7 @@ assert(workflow.includes("printf '%s\\n' \"$current_version\" > ../artifacts/pre
 assert(workflow.indexOf('Upload pre-rollback evidence')<workflow.indexOf('Update the existing production deployment'),'rollback preflight evidence upload precedes deployment mutation');
 assert(workflow.includes('current_version="$(printf'),'rollback parses the current deployment version');
 assert(workflow.includes('if ! [[ "$current_version" =~ ^[1-9][0-9]*$ ]]'),'rollback fails closed when the current deployment version is not numeric');
+assert(workflow.includes('Current production version is not present in the retained immutable version list'),'rollback fails closed unless the current version is retained as a reverse-rollback target');
 assert(workflow.includes('clasp deploy'),'rollback updates the existing deployment to the selected version');
 assert(!workflow.includes('clasp push'),'rollback must not push source');
 assert(!workflow.includes('clasp version '),'rollback must not create a new Apps Script version');
