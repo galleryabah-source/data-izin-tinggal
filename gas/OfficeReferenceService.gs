@@ -139,6 +139,8 @@ function verifyOfficeReferenceCoordinatesV1(){
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(30000))throw new Error('OFFICE_REFERENCE_VERIFICATION_LOCK_TIMEOUT');
   try{
+    // Re-check authority after waiting for the shared script lock.
+    requirePermission_('admin.config');
     const verifiedCoordinates=[
       ['KANIM_KELAS_I_NON_TPI_BEKASI',-6.2201929,107.0306817],
       ['KANIM_KELAS_I_NON_TPI_BOGOR',-6.5754346,106.8002155],
