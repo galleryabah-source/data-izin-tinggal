@@ -293,3 +293,16 @@ This validates Node contract behavior and the PR validation job, not live Apps S
 The isolated runtime plan is now included at `docs/BACKUP-RECOVERY-RUNTIME-UAT-PLAN.md`. It defines 15 UAT cases covering successful snapshot lifecycle, checksum and manifest tampering, folder/identity guards, incomplete/duplicate manifest state, permission denial, failure compensation, concurrent creation, and Recovery Center readiness semantics.
 
 The plan explicitly requires a dedicated UAT deployment, synthetic-only source data, a separate UAT backup folder, and no production identifiers or credentials. It remains **PREPARED — NOT EXECUTED**. No UAT resources were created, no runtime test was run, and no production data or deployment was touched. UAT execution requires separate owner approval and confirmed isolated resource IDs.
+
+
+## Rollback preflight evidence and shared version parser — 2026-12-28
+
+The manual rollback workflow now uploads a preflight artifact before changing the existing production deployment. It contains the exact pre-rollback deployment mapping and the previously active immutable version. This preserves the pre-mutation evidence even if a later deployment update or post-update verification step fails. The final rollback artifact remains separate and contains the post-update mapping plus the rollback evidence manifest.
+
+The deployment and rollback workflows are now required by the Node contract test to use the same sed version extraction expression. This reduces parser drift between deployment preflight and rollback preflight. It does not validate the output format against a live Apps Script project; controlled CLI/runtime rehearsal is still required.
+
+CI on head df8791c64dd40253cd1dd4f0022593ffff3ef693:
+- RPC Security Contract run 52260789147 (952): **success**; repository test suite completed.
+- Deploy Google Apps Script run 52260789170 (1553): validation and npm test **success**; deploy job **skipped** for pull-request event.
+
+No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation was performed.
