@@ -822,7 +822,11 @@ assert(uiCode.includes('repairPassport2025Total()'), 'Governance UI exposes audi
 assert(uiCode.includes('verifyPassport2025()'), 'Governance UI exposes Passport 2025 verification');
 assert(uiCode.includes('createPassport2025Snapshot()'), 'Governance UI exposes Passport 2025 snapshot');
 
-assert(!read('BackupRecoveryService.gs').includes("PASSPORT_SERVICE_MONTHLY_2025"), 'Passport 2025 historical dataset does not alter canonical backup recovery paths');
+const backupRecoveryContract=read('BackupRecoveryService.gs');
+assert(backupRecoveryContract.includes("if(key==='RESIDENCE_PERMIT_SERVICE_MONTHLY')return verifyResidencePermitSnapshot(id);"), 'Residence backup recovery keeps its canonical verifier route');
+assert(backupRecoveryContract.includes("if(key==='PASSPORT_SERVICE_MONTHLY')return verifyPassportServiceSnapshot(id);"), 'Passport monthly backup recovery keeps its canonical verifier route');
+assert(backupRecoveryContract.includes("if(key==='PASSPORT_SERVICE_MONTHLY_2025')return verifyPassportServiceMonthly2025Snapshot(id);"), 'Passport 2025 historical snapshots use an explicit isolated verifier route');
+assert(backupRecoveryContract.includes("throw new Error('UNSUPPORTED_BACKUP_DATASET: '+key);"), 'Backup recovery rejects unknown dataset keys without fallback');
 assert(uiCode.includes('function importMonthPeriodFromSheetName_'), 'Passport 2025 import infers period from monthly sheet name');
 assert(uiCode.includes('function isPassport2025HeaderPair_'), 'Passport 2025 import recognizes the two-row source header');
 assert(uiCode.includes('function normalizePassport2025Sheet_'), 'Passport 2025 import normalizes monthly source sheets');
