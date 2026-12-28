@@ -1,4 +1,4 @@
-function appendAudit_(action,datasetKey,batchId,affectedRows,status,details){const u=getCurrentUser_();getDb_().getSheetByName(SHEETS.AUDIT_LOG).appendRow([Utilities.getUuid(),nowIso_(),u.email||'system',action,datasetKey||'',batchId||'',affectedRows||0,status||'SUCCESS',details||'']);}
+function appendAudit_(action,datasetKey,batchId,affectedRows,status,details){const eventId=Utilities.getUuid(),u=getCurrentUser_();getDb_().getSheetByName(SHEETS.AUDIT_LOG).appendRow([eventId,nowIso_(),u.email||'system',action,datasetKey||'',batchId||'',affectedRows||0,status||'SUCCESS',details||'']);return eventId;}
 
 function listAuditEventsAdmin(filters){
   requirePermission_('audit.read');
