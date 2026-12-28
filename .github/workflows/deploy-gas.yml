@@ -109,26 +109,26 @@ jobs:
           mkdir -p ../artifacts
           versions="$(clasp versions)"
           deployments="$(clasp deployments)"
-          printf '%s\\n' "$deployments" > ../artifacts/deployments-before.txt
+          printf '%s\n' "$deployments" > ../artifacts/deployments-before.txt
           deployment_line="$(grep -F "$APPS_SCRIPT_DEPLOYMENT_ID" ../artifacts/deployments-before.txt || true)"
-          match_count="$(printf '%s\\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
+          match_count="$(printf '%s\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
           if [ "$match_count" -ne 1 ]; then
             echo "::error::Expected exactly one active production deployment mapping; found $match_count. Refusing deployment."
             cat ../artifacts/deployments-before.txt
             exit 1
           fi
-          previous_version="$(printf '%s\\n' "$deployment_line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\\1/p')"
+          previous_version="$(printf '%s\n' "$deployment_line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\\1/p')"
           if ! [[ "$previous_version" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::Unable to resolve the active production deployment to a numeric immutable version."
-            printf '%s\\n' "$deployment_line"
+            printf '%s\n' "$deployment_line"
             exit 1
           fi
-          if ! printf '%s\\n' "$versions" | awk -v target="$previous_version" '$1 == target && $2 == "-" { found=1 } END { exit !found }'; then
+          if ! printf '%s\n' "$versions" | awk -v target="$previous_version" '$1 == target && $2 == "-" { found=1 } END { exit !found }'; then
             echo "::error::Current production version is not present in the retained immutable version list; refusing deployment without a verified rollback target."
             exit 1
           fi
           echo "PREVIOUS_APPS_SCRIPT_VERSION=$previous_version" >> "$GITHUB_ENV"
-          printf '%s\\n' "$previous_version" > ../artifacts/previous-production-version.txt
+          printf '%s\n' "$previous_version" > ../artifacts/previous-production-version.txt
           echo "Verified rollback target: Apps Script version $previous_version"
 
       - name: Upload pre-deployment rollback evidence
@@ -186,8 +186,8 @@ jobs:
           mkdir -p ../artifacts
           clasp deployments > ../artifacts/deployments-after.txt
           deployment_line="$(grep -F "$APPS_SCRIPT_DEPLOYMENT_ID" ../artifacts/deployments-after.txt || true)"
-          match_count="$(printf '%s\\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
-          if [ "$match_count" -ne 1 ] || ! printf '%s\\n' "$deployment_line" | grep -Fq "@$APPS_SCRIPT_VERSION"; then
+          match_count="$(printf '%s\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
+          if [ "$match_count" -ne 1 ] || ! printf '%s\n' "$deployment_line" | grep -Fq "@$APPS_SCRIPT_VERSION"; then
             echo "::error::Post-deployment mapping does not uniquely show the configured production deployment at the new version."
             cat ../artifacts/deployments-after.txt
             exit 1
@@ -197,6 +197,7 @@ jobs:
       - name: Write deployment evidence manifest
         env:
           APPS_SCRIPT_VERSION: ${{ env.APPS_SCRIPT_VERSION }}
+          PREVIOUS_APPS_SCRIPT_VERSION: ${{ env.PREVIOUS_APPS_SCRIPT_VERSION }}
         run: |
           mkdir -p artifacts
           node <<'NODE'
