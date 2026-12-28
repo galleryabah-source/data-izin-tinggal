@@ -151,8 +151,10 @@ function normalizeImportRequestKeyV1_(value){
     throw new Error('IMPORT_REQUEST_KEY_INVALID: request key UUID v4 wajib disertakan.');
   return key;
 }
-function fingerprintImportRequestV1_(schema,rows,sourceProvenance){
-  const canonical=JSON.stringify({schemaSignature:schema.signature,contractVersion:schema.contractVersion||'1',rows,sourceProvenance:sourceProvenance||null});
+function fingerprintImportRequestV1_(schema,sourceRows,validRows,sourceProvenance){
+  // Bind the key to the complete submitted payload, including rejected rows, as well as
+  // the validated canonical rows. A changed rejected row must not reuse a prior key.
+  const canonical=JSON.stringify({schemaSignature:schema.signature,contractVersion:schema.contractVersion||'1',sourceRows,validRows,sourceProvenance:sourceProvenance||null});
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,canonical,Utilities.Charset.UTF_8);
   return digest.map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
 }
@@ -184,7 +186,7 @@ function commitImportInternalV1_(pastedText,sourceProvenance,requestKey){
     // Validate both journals before dataset provisioning to avoid orphan metadata
     // when the import/audit schema is absent or malformed.
     const journal=assertImportJournalReadyV1_(getDb_());
-    const fingerprint=fingerprintImportRequestV1_(schema,check.valid,sourceProvenance),batchId=normalizedRequestKey+'.'+fingerprint;
+    const fingerprint=fingerprintImportRequestV1_(schema,matrix.slice(1),check.valid,sourceProvenance),batchId=normalizedRequestKey+'.'+fingerprint;
     const prior=findImportRequestV1_(journal.importLog,normalizedRequestKey,fingerprint);
     if(prior&&prior.replay){
       const existingDataset=getDatasetBySignature_(schema.signature);
