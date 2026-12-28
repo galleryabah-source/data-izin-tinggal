@@ -12,11 +12,14 @@ function getBackupRecoveryCenterV1(){
       spreadsheetId:d.snapshot&&d.snapshot.spreadsheetId||'',
       rowCount:Number(d.snapshot&&d.snapshot.rowCount||0),
       manifestStatus:d.snapshot&&d.snapshot.manifestStatus||'',
+      freshnessBasis:d.snapshot&&d.snapshot.freshnessBasis||'UNKNOWN',
+      integrityVerified:d.snapshot&&d.snapshot.integrityVerified===true,
+      integrityStatus:d.snapshot&&d.snapshot.integrityStatus||'UNKNOWN',
       lastUpdated:d.snapshot&&d.snapshot.lastUpdated||''
     }
   }));
   return {
-    ok:health.ok===true && datasets.every(d=>d.snapshot.configured&&d.snapshot.fresh&&d.snapshot.manifestStatus==='COMPLETE'),
+    ok:health.ok===true && datasets.every(d=>d.snapshot.configured&&d.snapshot.fresh&&d.snapshot.integrityVerified===true&&d.snapshot.manifestStatus==='COMPLETE'),
     verifiedAt:nowIso_(),
     actor:user.email,
     restoreEnabled:false,
