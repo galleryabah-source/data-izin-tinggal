@@ -55,13 +55,13 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
   let live={sourceReadable:false,snapshotDataReadable:false,sourceChecksumMatches:false,snapshotChecksumMatches:false,manifestChecksumMatches:false,sourceRowCountMatches:false,snapshotRowCountMatches:false,headerMatches:false,schemaSignatureMatches:false,folderMembershipMatches:false};
   try{
     const cfg=backupConfig_(),source=getDb_();
-    let sourceSheet=null,snapshotSheetName=key,schemaSignature='';
+    let sourceSheet=null,snapshotSheetName=key,schemaSignature='',schemaVersion='1';
     if(key==='RESIDENCE_PERMIT_SERVICE_MONTHLY'){
       const registry=source.getSheetByName(SHEETS.DATASET_REGISTRY),rv=registry.getDataRange().getValues(),rh=rv[0]||[],ri=Object.fromEntries(rh.map((v,n)=>[String(v),n]));
       const reg=rv.slice(1).find(r=>String(r[ri.dataset_key]||'')===key&&String(r[ri.status]||'').toUpperCase()==='ACTIVE');
       if(reg){snapshotSheetName=key;const name=String(reg[ri.sheet_name]||APP.SHEET_PREFIX+key);sourceSheet=source.getSheetByName(name);schemaSignature=String(reg[ri.schema_signature]||'');}
     }else if(key==='PASSPORT_SERVICE_MONTHLY'||key==='PASSPORT_SERVICE_MONTHLY_2025'){
-      const contract=getActiveDatasetContract_(key);sourceSheet=contract.sheet;schemaSignature=String(contract.registryRow[contract.registryIndex.schema_signature]||'');
+      const contract=getActiveDatasetContract_(key);sourceSheet=contract.sheet;schemaSignature=String(contract.registryRow[contract.registryIndex.schema_signature]||'');schemaVersion=String(contract.contract.version);
     }
     const snap=SpreadsheetApp.openById(snapshotId),snapData=snap.getSheetByName(snapshotSheetName);
     if(sourceSheet){
@@ -75,7 +75,7 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
       live.manifestSourceSpreadsheetMatches=currentManifestMap.source_spreadsheet_id===source.getId();
       live.manifestSourceSheetMatches=currentManifestMap.source_sheet===sourceSheet.getName();
       live.manifestRowCountMatches=Number(currentManifestMap.row_count)===sourceRowCount;
-      live.manifestSchemaVersionMatches=currentManifestMap.schema_version==='1';
+      live.manifestSchemaVersionMatches=currentManifestMap.schema_version===schemaVersion;
       if(snapData){
         const snapshotValues=snapData.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
         const snapshotCsv=normalizedSnapshot.map(row=>row.map(csvEscapeBackup_).join(',')).join(sep),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1);
