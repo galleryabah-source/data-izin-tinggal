@@ -7,6 +7,7 @@ const RPC_MANIFEST_V1=Object.freeze({
   listAuditEventsAdmin:{access:'protected',permission:'audit.read'},
   adminCreateUser:{access:'protected',permission:'admin.users'},
   getBackupRecoveryCenterV1:{access:'protected',permission:'audit.read'},
+  getBackupSnapshotReconciliationPreviewV1:{access:'protected',permission:'audit.read'},
   verifyBackupRecoverySnapshotV1:{access:'protected',permission:'audit.read'},
   setBackupFolder:{access:'protected',permission:'admin.config'},
   getBackupConfig:{access:'protected',permission:'admin.config'},
