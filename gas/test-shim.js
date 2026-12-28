@@ -230,6 +230,12 @@ for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly20
   const block=passportBackupSource.slice(at,at+2200);
   assert(at>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')<block.indexOf('SpreadsheetApp.openById'), fn+' checks folder membership before opening supplied spreadsheet');
 }
+assert(backupCode.includes('const manifestMap={},manifestKeys=new Set();let duplicateManifestKeys=false;'), 'Residence snapshot verifier detects duplicate manifest keys');
+assert(backupCode.includes("if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');"), 'Residence snapshot verifier fails closed on duplicate manifest keys');
+assert((passportBackupSource.match(/let duplicateManifestKeys=false/g)||[]).length===2, 'Both Passport snapshot verifiers detect duplicate manifest keys');
+assert((passportBackupSource.match(/if\(duplicateManifestKeys\)issues\.push\('Manifest memiliki key duplikat\.'\)/g)||[]).length===2, 'Both Passport snapshot verifiers fail closed on duplicate manifest keys');
+const recoveryCode=read('BackupRecoveryService.gs');
+assert(recoveryCode.includes("if(key==='PASSPORT_SERVICE_MONTHLY_2025')return verifyPassportServiceMonthly2025Snapshot(id);"), 'Recovery dispatcher routes Passport 2025 snapshot verification');
 
 const configPerf=read('Config.gs');
 assert(configPerf.includes('CacheService.getScriptCache()'),'Backend read cache uses Apps Script CacheService');
