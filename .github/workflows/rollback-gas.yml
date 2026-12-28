@@ -89,14 +89,15 @@ jobs:
             --description "Rollback to version $TARGET_VERSION — $ROLLBACK_REASON"
 
       - name: Capture rollback evidence
+        working-directory: gas
         env:
           TARGET_VERSION: ${{ inputs.target_version }}
           ROLLBACK_REASON: ${{ inputs.reason }}
         run: |
           set -euo pipefail
-          mkdir -p artifacts
-          clasp deployments > artifacts/deployments-after.txt
-          cp "$RUNNER_TEMP/deployments-before.txt" artifacts/deployments-before.txt
+          mkdir -p ../artifacts
+          clasp deployments > ../artifacts/deployments-after.txt
+          cp "$RUNNER_TEMP/deployments-before.txt" ../artifacts/deployments-before.txt
           node <<'NODE'
           const fs = require('fs');
           const evidence = {
