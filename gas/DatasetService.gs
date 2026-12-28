@@ -22,12 +22,16 @@ function cleanupUnregisteredDatasetSheetV1_(spreadsheet,sheetName,schema,created
   if(!createdSheet)return {removed:false,reason:'PREEXISTING_SHEET_PRESERVED'};
   const current=spreadsheet.getSheetByName(sheetName);
   if(!current)return {removed:false,reason:'SHEET_ALREADY_ABSENT'};
-  const lastRow=current.getLastRow();
+  const lastRow=current.getLastRow(),lastColumn=current.getLastColumn();
   if(lastRow>1)throw new Error('DATASET_PROVISIONING_CLEANUP_UNSAFE: sheet contains rows beyond header');
   if(lastRow===1){
-    const header=current.getRange(1,1,1,schema.columns.length).getValues()[0].map(String);
+    if(lastColumn!==schema.columns.length)
+      throw new Error('DATASET_PROVISIONING_CLEANUP_UNSAFE: column extent mismatch');
+    const header=current.getRange(1,1,1,lastColumn).getValues()[0].map(String);
     if(JSON.stringify(header)!==JSON.stringify(schema.columns))
       throw new Error('DATASET_PROVISIONING_CLEANUP_UNSAFE: header mismatch');
+  }else if(lastColumn>0){
+    throw new Error('DATASET_PROVISIONING_CLEANUP_UNSAFE: non-empty column extent without header row');
   }
   spreadsheet.deleteSheet(current);
   return {removed:true};
