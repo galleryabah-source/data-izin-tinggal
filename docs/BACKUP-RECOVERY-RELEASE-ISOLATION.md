@@ -149,3 +149,14 @@ The first CI attempt after introducing `finalizationStarted` failed in `snapshot
 ## Snapshot handle initialization coverage — 2026-12-28
 
 A further source review found that `SpreadsheetApp.create(filename)` was inside the cleanup try/catch, but the subsequent `getId()` and `getSheets()[0]` handle initialization occurred just before that guard. The three creators now begin the guard immediately after `SpreadsheetApp.create`; ID and sheet-handle initialization occur inside it. This means a failure while obtaining the initial sheet handle can still enter the cleanup path using the already acquired spreadsheet ID. The serialization contract now asserts this ordering. This remains source-level/Node contract coverage; actual Apps Script runtime behavior is still unverified.
+
+
+## Artifact cleanup contract coverage — 2026-12-28
+
+Added `gas/snapshot-artifact-cleanup-contract.test.js` to the canonical `npm test` chain. It exercises the actual `trashSnapshotArtifactV1_` helper with stubs and verifies:
+- successful Drive lookup, `setTrashed(true)`, and Spreadsheet flush return true;
+- Drive lookup failure returns false;
+- Drive trash failure returns false;
+- Spreadsheet flush failure returns false.
+
+This closes a Node-level behavioral coverage gap around cleanup outcomes. It does not prove live Drive deletion semantics or establish an orphan-reconciliation worker. The current implementation still relies on a surfaced backup ID when cleanup cannot be confirmed; there is no independent automated orphan scanner/reconciler in this release scope. Do not claim orphan reconciliation is implemented. The latest test/package head must pass both CI workflows before this test is treated as verified.
