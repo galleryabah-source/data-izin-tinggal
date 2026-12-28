@@ -248,3 +248,12 @@ The subsequent documentation-only head is `e338fc6101aad76ab1ff1b64e1337ad75c73f
 ## Rollback precondition hardening — 2026-12-28
 
 The rollback workflow now verifies that the configured production deployment ID appears exactly once in the pre-update `clasp deployments` output before attempting an update. After the update it requires exactly one matching deployment entry and checks that the entry reports the requested target version. The workflow contract test asserts both uniqueness checks. This reduces the risk of proceeding with an unresolved or ambiguous deployment mapping; it does not replace a live controlled rehearsal or independent confirmation of the CLI output format for the connected Apps Script project.
+
+
+## CI result — rollback precondition hardening — 2026-12-28
+
+For code/test commit `416fba1abea3a14ca0b4cdc4fe37b17d3fc92d9a`:
+- Deploy Google Apps Script run `52256729320`: validation and `npm test` **success**; production deploy job **skipped** for the pull-request event.
+- RPC Security Contract run `52256729234`: **success**; repository test suite completed successfully.
+
+The latest documentation head is `3aa8d785873bda76a36e5c9b6cfa7ae7433b1b9d`. No production deployment or rollback was executed.
