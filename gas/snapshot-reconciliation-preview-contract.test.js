@@ -28,4 +28,5 @@ assert(body.includes('items.length>=200'),'reconciliation preview must cap retur
 assert(ui.includes("getBackupSnapshotReconciliationPreviewV1"),'Recovery Center invokes protected reconciliation preview RPC');
 assert(ui.includes('refreshBackupReconciliation()'),'Recovery Center exposes explicit manual scan action');
 assert(ui.includes('backupReconciliationItems'),'Recovery Center renders reconciliation findings');
+assert(ui.includes('x.auditCorrelation'),'Recovery Center displays audit correlation summary');
 console.log('Read-only snapshot reconciliation preview contract passed.');
