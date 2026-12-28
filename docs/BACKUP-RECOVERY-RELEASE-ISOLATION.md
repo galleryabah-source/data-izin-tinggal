@@ -2,10 +2,10 @@
 
 **Branch:** `release/backup-recovery-production-2026-12-28`  
 **Base:** `main`  
-**Status:** RELEASE CANDIDATE — CI PASSED THROUGH `bc456065`; FINALIZATION OWNERSHIP CORRECTION AWAITS CI; PRODUCTION GATES OPEN  
+**Status:** RELEASE CANDIDATE — LATEST CODE/TEST CI PASSED; RUNTIME UAT AND INDEPENDENT REVIEW OPEN; NOT APPROVED FOR PRODUCTION  
 **PR:** #442  
-**Last CI-verified code/test head:** `bc456065630f6d9945630918856f6961fed96cd1`  
-**Latest documentation/PR head at this update:** `848a2174e224f619cde4d4a8167980c44b0ba8a7`
+**Last CI-verified code/test head:** `3f2b0a8edd030ac46f70b923ff264c165a1cfbf0`  
+**Latest documentation/PR head at this update:** `3f2b0a8edd030ac46f70b923ff264c165a1cfbf0`
 
 ## Objective
 
@@ -350,3 +350,18 @@ The status-record shell output uses real newline delimiters and has a contract a
 - RPC Security Contract run `52262472678` (964): **success**; repository test suite passed.
 
 PR #442 remains Draft, open, unmerged, and GitHub currently reports mergeable. Runtime UAT, live `clasp` output compatibility, and independent review remain outstanding. No production deployment, rollback, restore, or canonical data mutation was performed.
+
+
+## Release status reconciliation — 2026-12-28
+
+This section supersedes older interim status statements above where their head SHAs, commit counts, or CI run numbers are no longer current.
+
+- Current PR head at this reconciliation: `3f2b0a8edd030ac46f70b923ff264c165a1cfbf0`.
+- RPC Security Contract run `52262550257` (965): **success**.
+- Deploy Google Apps Script run `52262550219` (1566): validation and `npm test` **success**; production deploy job **skipped** because the event was a pull request.
+- PR #442 is still Draft, open, and unmerged. GitHub reported mergeable at the last read. The branch comparison reported 173 commits ahead and 0 behind `main` at the previous head check; refresh before any merge action.
+- No independent review has been submitted. No review threads were returned.
+- Runtime UAT is still **NOT EXECUTED**. No dedicated UAT Apps Script deployment, synthetic source spreadsheet, or isolated backup folder is provisioned through the available connected tools. Live `clasp versions` / `clasp deployments` output compatibility has not been established.
+- The production deploy workflow is push-to-main triggered for deployable Apps Script source. Merging this PR is therefore a production release operation, not merely code integration.
+
+**Current decision:** keep PR Draft and do not merge/deploy until isolated runtime UAT and independent review are complete, production version mapping and rollback target are confirmed, and the owner has reviewed the exact final diff. No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation has occurred.
