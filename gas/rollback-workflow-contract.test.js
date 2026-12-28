@@ -17,4 +17,6 @@ assert(!workflow.includes('clasp push'),'rollback must not push source');
 assert(!workflow.includes('clasp version '),'rollback must not create a new Apps Script version');
 assert(workflow.includes('rollback-evidence.json'),'rollback writes an evidence manifest');
 assert(workflow.includes('deployments-before.txt')&&workflow.includes('deployments-after.txt'),'rollback captures deployment mapping before and after');
+assert(workflow.includes('grep -Fq "@$TARGET_VERSION"'),'rollback verifies the deployed mapping points to the requested version');
+assert(workflow.includes('fs.writeFileSync("../artifacts/rollback-evidence.json"'),'rollback evidence is written to the uploaded artifact directory');
 console.log('Apps Script rollback workflow contract: PASS');
