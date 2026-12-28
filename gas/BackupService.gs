@@ -88,6 +88,13 @@ function sha256Hex_(text){
   const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(text),Utilities.Charset.UTF_8);
   return bytes.map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
 }
+function getSnapshotSourceFingerprintV1_(sheet,rowSeparator){
+  const values=sheet.getDataRange().getValues();
+  const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
+  const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join(rowSeparator===undefined?'\\n':String(rowSeparator));
+  return {checksum:sha256Hex_(csv),rowCount:Math.max(0,values.length-1)};
+}
+
 function createResidencePermitSnapshot(){
   requirePermission_('admin.config');
   const lock=LockService.getScriptLock();
@@ -229,8 +236,12 @@ function verifyResidencePermitSnapshotLocked_(snapshotSpreadsheetId){
       }
     }
   }
+  const sourceAfterVerification=getSnapshotSourceFingerprintV1_(sourceSheet,'\\n');
+  const sourceStableDuringVerification=sourceAfterVerification.checksum===sourceChecksum&&sourceAfterVerification.rowCount===sourceRowCount;
+  if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
   const result={
     ok:issues.length===0,
+    sourceStableDuringVerification,
     verifiedAt:nowIso_(),
     actor:user.email,
     datasetKey,
