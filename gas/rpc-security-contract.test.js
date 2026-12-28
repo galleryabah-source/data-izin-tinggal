@@ -132,7 +132,35 @@ for(const [name,policy] of Object.entries(manifest)){
   }
 }
 /* Guard dominance at the RPC boundary: auth must precede direct storage/service effects. */
-const directEffectPattern = /\b(?:getDb_|SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|appendAudit_|commitImport|ensureRunningTextSheet_|ensureDailyPermissionMigration_)\s*\(|\.(?:getDataRange|getRange|getSheetByName|getLastRow|getLastColumn|appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/g;
+const directEffectPattern = /\b(?:getDb_|appendAudit_|commitImport|ensureRunningTextSheet_|ensureDailyPermissionMigration_)\s*\(|\b(?:SpreadsheetApp|DriveApp|LockService|PropertiesService|CacheService|UrlFetchApp|GmailApp|MailApp|ScriptApp)\s*\.\s*[A-Za-z_$][\w$]*\s*\(|\.(?:getDataRange|getRange|getSheetByName|getLastRow|getLastColumn|appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/g;
+const serviceNamespaces=['SpreadsheetApp','DriveApp','LockService','PropertiesService','CacheService','UrlFetchApp','GmailApp','MailApp','ScriptApp'];
+function directEffectPatternFor(body){
+  const executable=stripStrings(body);
+  const aliases=new Set();
+  let changed=true;
+  while(changed){
+    changed=false;
+    const known=[...serviceNamespaces,...aliases].join('|');
+    const aliasDeclaration=new RegExp('\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:globalThis\\s*\\.\\s*)?(?:'+known+')\\b','g');
+    for(const match of executable.matchAll(aliasDeclaration)){
+      if(!aliases.has(match[1])){aliases.add(match[1]);changed=true;}
+    }
+    const destructured=new RegExp('\\b(?:const|let|var)\\s*\\{([^}]+)\\}\\s*=\\s*(?:globalThis\\s*\\.\\s*)?(?:'+known+')\\b','g');
+    for(const match of executable.matchAll(destructured)){
+      for(const entry of match[1].split(',')){
+        const parts=entry.trim().split(/\s*:\s*/);
+        const alias=parts.length>1?parts[1]:parts[0];
+        if(/^[A-Za-z_$][\w$]*$/.test(alias)&&!aliases.has(alias)){aliases.add(alias);changed=true;}
+      }
+    }
+    const methodAlias=new RegExp('\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:'+known+')\\s*\\.\\s*[A-Za-z_$][\\w$]*','g');
+    for(const match of executable.matchAll(methodAlias)){
+      if(!aliases.has(match[1])){aliases.add(match[1]);changed=true;}
+    }
+  }
+  const aliasSource=aliases.size?'|\\b(?:'+[...aliases].join('|')+')\\s*\\(|\\b(?:'+[...aliases].join('|')+')\\s*\\.\\s*[A-Za-z_$][\\w$]*\\s*\\(':'';
+  return new RegExp(directEffectPattern.source+aliasSource,'g');
+}
 for (const [name, policy] of Object.entries(manifest)) {
   if (policy.access !== 'protected') continue;
   const root = funcs.get(name).body;
@@ -141,7 +169,7 @@ for (const [name, policy] of Object.entries(manifest)) {
     ? /\brequireBackOfficeAccess_\s*\(\s*\)/.exec(root)
     : [...root.matchAll(/\brequirePermission_\s*\(\s*(['"])([^'"]+)\1\s*\)/g)]
         .find(match => match[2] === policy.permission);
-  const effects = [...executableRoot.matchAll(directEffectPattern)];
+  const effects = [...executableRoot.matchAll(directEffectPatternFor(root))];
   if (guard) {
     const firstEffect = effects[0];
     assert(!firstEffect || guard.index < firstEffect.index,
@@ -149,6 +177,97 @@ for (const [name, policy] of Object.entries(manifest)) {
   } else {
     assert.equal(effects.length, 0,
       'RPC without an inline guard delegates before performing direct storage/service effects: ' + name);
+  }
+}
+/* Transitive guard dominance: reject protected RPCs that invoke data-access helpers
+ * before authorization, even when a guard exists later in the reachable call graph. */
+const effectMemo=new Map();
+
+function hasDirectEffectBefore(body,position){
+  const executable=stripStrings(body);
+  const pattern=directEffectPatternFor(body);
+  return [...executable.matchAll(pattern)].some(match=>match.index<position);
+}
+const effectBeforeGuardFixture="sheet.getDataRange(); requirePermission_('admin.config');";
+const effectBeforeGuardIndex=effectBeforeGuardFixture.indexOf('requirePermission_');
+const guardBeforeEffectFixture="requirePermission_('admin.config'); sheet.getDataRange();";
+const guardBeforeEffectIndex=guardBeforeEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(effectBeforeGuardFixture,effectBeforeGuardIndex),true,
+  'Delegated authorization rejects direct storage effects before the guard');
+assert.equal(hasDirectEffectBefore(guardBeforeEffectFixture,guardBeforeEffectIndex),false,
+  'Delegated authorization permits direct storage effects after the guard');
+const namespaceEffectFixture="SpreadsheetApp.openById('sheet-id'); requirePermission_('admin.config');";
+const namespaceGuardIndex=namespaceEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(namespaceEffectFixture,namespaceGuardIndex),true,
+  'Delegated authorization rejects direct Apps Script service access before the guard');
+const externalEffectFixture="UrlFetchApp.fetch('https://example.invalid'); requirePermission_('admin.config');";
+const externalGuardIndex=externalEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(externalEffectFixture,externalGuardIndex),true,
+  'Delegated authorization rejects external service calls before the guard');
+const aliasedServiceEffectFixture="const sheets = SpreadsheetApp; sheets.openById('sheet-id'); requirePermission_('admin.config');";
+const aliasedServiceGuardIndex=aliasedServiceEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(aliasedServiceEffectFixture,aliasedServiceGuardIndex),true,
+  'Delegated authorization rejects aliased Apps Script service access before the guard');
+const destructuredServiceEffectFixture="const {openById: openSheet} = SpreadsheetApp; openSheet('sheet-id'); requirePermission_('admin.config');";
+const destructuredServiceGuardIndex=destructuredServiceEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(destructuredServiceEffectFixture,destructuredServiceGuardIndex),true,
+  'Delegated authorization rejects destructured Apps Script service access before the guard');
+const methodAliasEffectFixture="const openSheet = SpreadsheetApp.openById; openSheet('sheet-id'); requirePermission_('admin.config');";
+const methodAliasGuardIndex=methodAliasEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(methodAliasEffectFixture,methodAliasGuardIndex),true,
+  'Delegated authorization rejects aliased Apps Script service methods before the guard');
+const chainedAliasEffectFixture="const sheets = SpreadsheetApp; const openSheet = sheets.openById; const openAgain = openSheet; openAgain('sheet-id'); requirePermission_('admin.config');";
+const chainedAliasGuardIndex=chainedAliasEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(chainedAliasEffectFixture,chainedAliasGuardIndex),true,
+  'Delegated authorization rejects chained Apps Script service aliases before the guard');
+const chainedDestructureEffectFixture="const services = SpreadsheetApp; const {openById: openSheet} = services; openSheet('sheet-id'); requirePermission_('admin.config');";
+const chainedDestructureGuardIndex=chainedDestructureEffectFixture.indexOf('requirePermission_');
+assert.equal(hasDirectEffectBefore(chainedDestructureEffectFixture,chainedDestructureGuardIndex),true,
+  'Delegated authorization rejects destructured aliases from service aliases before the guard');
+function reachesDataEffect(name,stack=new Set()){
+  if(effectMemo.has(name))return effectMemo.get(name);
+  if(stack.has(name)||!funcs.has(name))return false;
+  const next=new Set(stack);next.add(name);
+  const body=stripStrings(funcs.get(name).body);
+  if(directEffectPatternFor(body).test(body)){effectMemo.set(name,true);return true;}
+  for(const match of body.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
+    if(funcs.has(match[1])&&reachesDataEffect(match[1],next)){effectMemo.set(name,true);return true;}
+  }
+  effectMemo.set(name,false);return false;
+}
+function isAuthGuardDelegator(name,permission,stack=new Set()){
+  if(stack.has(name)||!funcs.has(name))return false;
+  const source=funcs.get(name).body;
+  const body=stripStrings(source);
+  const guard=permission==='backoffice.access'
+    ?/\brequireBackOfficeAccess_\s*\(/.exec(source)
+    :[...source.matchAll(/\brequirePermission_\s*\(\s*(['"])([^'"]+)\1\s*\)/g)].find(match=>match[2]===permission);
+  if(!guard)return false;
+  if(hasDirectEffectBefore(source,guard.index))return false;
+  const next=new Set(stack);next.add(name);
+  for(const match of body.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
+    if(match.index>=guard.index)break;
+    if(match[1]==='requirePermission_'||match[1]==='requireBackOfficeAccess_')continue;
+    if(funcs.has(match[1])&&reachesDataEffect(match[1])&&!isAuthGuardDelegator(match[1],permission,next))return false;
+  }
+  return true;
+}
+for(const [name,policy] of Object.entries(manifest)){
+  if(policy.access!=='protected')continue;
+  const guardSource=funcs.get(name).body;
+  const root=stripStrings(guardSource);
+  const inlineGuard=policy.permission==='backoffice.access'
+    ?/\brequireBackOfficeAccess_\s*\(/.exec(guardSource)
+    :[...guardSource.matchAll(/\brequirePermission_\s*\(\s*(['"])([^'"]+)\1\s*\)/g)].find(match=>match[2]===policy.permission);
+  for(const match of root.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)){
+    const called=match[1];
+    if(!funcs.has(called))continue;
+    if(inlineGuard&&match.index>=inlineGuard.index)break;
+    if(!inlineGuard&&isAuthGuardDelegator(called,policy.permission))break;
+    if(called==='requirePermission_'||called==='requireBackOfficeAccess_')continue;
+    if(reachesDataEffect(called)){
+      assert.fail('Protected RPC reaches storage/service helper before authorization guard: '+name+' -> '+called);
+    }
   }
 }
 console.log('RPC security contract passed: '+declared.size+' callable functions, '+Object.keys(manifest).length+' manifest entries.');
