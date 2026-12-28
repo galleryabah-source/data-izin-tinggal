@@ -6,6 +6,10 @@ function appendSnapshotVerificationAuditV1_(result){
 }
 
 function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheetId){
+  return withSnapshotVerificationLockV1_(()=>getLatestSnapshotVerificationEvidenceLockedV1_(datasetKey,snapshotSpreadsheetId));
+}
+
+function getLatestSnapshotVerificationEvidenceLockedV1_(datasetKey,snapshotSpreadsheetId){
   requirePermission_('audit.read');
   const key=String(datasetKey||'').trim(),snapshotId=String(snapshotSpreadsheetId||'').trim();
   if(!key||!snapshotId)return {available:false,valid:false,integrityVerified:false,status:'IDENTITY_REQUIRED'};
