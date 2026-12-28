@@ -5,7 +5,7 @@
 **Status:** RELEASE CANDIDATE — LATEST CODE CI PASSED; PRODUCTION GATES OPEN  
 **PR:** #442  
 **Verified code/test head:** `1bf699ae25a7402c82b85c6f911191501a46d295`  
-**Latest documentation/PR head at this update:** `3f8834d5d3fc202d897daf87cfc43b11e9193553`
+**Latest documentation/PR head at this update:** `48ab4cb123c57230c057fde91223754fcbdefc37`
 
 ## Objective
 
@@ -41,7 +41,7 @@ Verified on PR source/test head `1bf699ae25a7402c82b85c6f911191501a46d295`:
 
 - RPC Security Contract workflow run `52251645064`: **success**; job “RPC manifest and guard contract” and all steps completed successfully.
 - Deploy Google Apps Script workflow run `52251645065`: validation job “validate” and `npm test` completed successfully; deploy job was **skipped** for the pull-request event.
-- Earlier code/test-head runs `52251580579` and `52251580657` also passed. The latest PR-head workflows therefore reconfirmed the branch's automated validation.
+- Earlier code/test-head runs `52251580579` and `52251580657` also passed. The latest workflow pair above ran on documentation/PR head `3f8834d5d3fc202d897daf87cfc43b11e9193553`; the current documentation-only commit does not change executable source or tests and did not create another workflow run.
 - Google Apps Script deployment is not authorized by this PR event and has not been performed.
 
 The snapshot evidence contract test now includes both fail-closed negative cases and a positive Residence fixture that exercises matching live source, snapshot, manifest fingerprint, schema signature, row counts, audit correlation, and configured-folder membership. The fixture asserts that every evidence check is true and the result is `INTEGRITY_REVALIDATED_LIVE`.
@@ -68,4 +68,4 @@ Do not merge or deploy before the remaining release gates and explicit owner app
 
 ## Current state
 
-PR #442 remains Draft and unmerged. The branch is based on `main`, is 35 commits ahead and 0 behind at the latest comparison, and GitHub currently reports it mergeable. The latest documentation/PR head has successful validation workflows; the Apps Script deploy job was skipped. The exact ahead count is intentionally not pinned here because documentation updates also advance the release branch. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
+PR #442 remains Draft and unmerged. The branch is based on `main`, is 35 commits ahead and 0 behind at the latest comparison, and GitHub currently reports it mergeable. The latest executable code/test head remains `1bf699ae25a7402c82b85c6f911191501a46d295`, with successful validation workflows. Documentation-only commits after that head do not alter executable source or tests. The exact ahead count is intentionally not pinned here because documentation updates also advance the release branch. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
