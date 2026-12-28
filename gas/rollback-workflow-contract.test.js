@@ -20,8 +20,8 @@ assert(workflow.includes('deployment_match_count')&&workflow.includes('Expected 
 assert(workflow.includes('deployment_after_count'),'rollback requires a unique post-update deployment match');
 assert(workflow.includes('CURRENT_APPS_SCRIPT_VERSION=$current_version'),'rollback captures the prior production version before mutation');
 assert(workflow.includes('previousAppsScriptVersion: Number(process.env.CURRENT_APPS_SCRIPT_VERSION)'),'rollback evidence records the prior production version');
-assert(workflow.includes('current_version="$(printf'), 'rollback parses the current deployment version');
-assert(workflow.includes('current_version" =~ ^[1-9][0-9]*
+assert(workflow.includes('current_version="$(printf'),'rollback parses the current deployment version');
+assert(workflow.includes('if ! [[ "$current_version" =~ ^[1-9][0-9]*$ ]]'),'rollback fails closed when the current deployment version is not numeric');
 assert(workflow.includes('clasp deploy \\\n            --deploymentId "$APPS_SCRIPT_DEPLOYMENT_ID" \\\n            --versionNumber "$TARGET_VERSION"'),'rollback updates the existing deployment to the selected version');
 assert(!workflow.includes('clasp push'),'rollback must not push source');
 assert(!workflow.includes('clasp version '),'rollback must not create a new Apps Script version');
