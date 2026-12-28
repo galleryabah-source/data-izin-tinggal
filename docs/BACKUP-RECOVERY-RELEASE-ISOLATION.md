@@ -397,10 +397,10 @@ This remains contract-level verification, not live Apps Script runtime UAT. Runt
 
 ## Release status reconciliation — current repository refresh — 2026-12-28
 
-This entry supersedes prior PR-head and workflow-run references above.
+This entry supersedes prior PR-head and workflow-run references above. The workflow runs below are attached to the code/test head stated here; a subsequent documentation-only commit did not trigger a new run because no executable source or test files changed.
 
-- PR #442 current head: `9158678453116d2bbd1546e91a899f8d90d04357`.
-- PR state: **OPEN, DRAFT, UNMERGED, MERGEABLE**; 182 commits and 26 changed files at this refresh.
+- Last code/test head verified by CI: `9158678453116d2bbd1546e91a899f8d90d04357`.
+- The subsequent documentation reconciliation commit does not modify executable source or tests. PR remains OPEN, DRAFT, UNMERGED, and mergeable; its commit count increased by the documentation-only update.
 - RPC Security Contract run [52263822529](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52263822529): **success**.
 - Deploy Google Apps Script run [52263822348](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52263822348): validation and `npm test` **success**; production `deploy` job **skipped** for the pull-request event.
 - No submitted independent review and no inline review threads are present.
