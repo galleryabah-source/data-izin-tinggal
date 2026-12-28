@@ -672,6 +672,32 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
   const orphanFileRows=stageRows.filter(row=>fileRows.length?!fileIds.has(String(row.file_id||'')):!!row.file_id);
   if(orphanFileRows.length)mismatches.push({code:'STAGING_FILE_REFERENCE_ORPHAN',count:orphanFileRows.length});
   if(duplicateStagingIds.length)mismatches.push({code:'DUPLICATE_STAGING_ID',ids:duplicateStagingIds});
+  const recordsByStage=new Map(),recordIdsSeen=new Set(),duplicateRecordIds=[];
+  committedRecords.forEach(record=>{
+    const stagingId=String(record.source_staging_id||''),recordId=String(record.record_id||'');
+    const linked=recordsByStage.get(stagingId)||[];linked.push(record);recordsByStage.set(stagingId,linked);
+    if(!recordId||recordIdsSeen.has(recordId))duplicateRecordIds.push(recordId||'(blank)');
+    recordIdsSeen.add(recordId);
+  });
+  if(duplicateRecordIds.length)mismatches.push({code:'DUPLICATE_OR_MISSING_RECORD_ID',ids:duplicateRecordIds});
+  stageRows.forEach(stage=>{
+    const stagingId=String(stage.staging_id||''),linked=recordsByStage.get(stagingId)||[];
+    const isCommitted=String(stage.state||'').toUpperCase()==='COMMITTED';
+    if(isCommitted&&linked.length!==1)mismatches.push({code:linked.length?'MULTIPLE_RECORDS_FOR_STAGING':'COMMITTED_STAGING_RECORD_MISSING',
+      stagingId,expected:1,observed:linked.length});
+    if(!isCommitted&&linked.length)mismatches.push({code:'RECORD_LINKED_TO_NONCOMMITTED_STAGING',
+      stagingId,state:String(stage.state||''),observed:linked.length});
+    if(linked.length===1){
+      const record=linked[0];
+      if(String(record.current_payload_sha256||'')!==String(stage.payload_sha256||''))
+        mismatches.push({code:'COMMITTED_PAYLOAD_HASH_MISMATCH',stagingId,
+          expected:String(stage.payload_sha256||''),observed:String(record.current_payload_sha256||'')});
+      if(String(record.application_number||'')!==String((()=>{try{return JSON.parse(String(stage.normalized_values_json||'{}')).nomor_permohonan||'';}catch(error){return '';}})()))
+        mismatches.push({code:'COMMITTED_APPLICATION_NUMBER_MISMATCH',stagingId});
+      if(String(record.kanwil_scope_id||'').trim()!==String(batch.kanwil_scope_id||'').trim())
+        mismatches.push({code:'COMMITTED_RECORD_SCOPE_MISMATCH',stagingId});
+    }
+  });
   if(committedStageRows!==committedRecords.length)mismatches.push({code:'COMMIT_RECORD_COUNT_MISMATCH',expected:committedStageRows,observed:committedRecords.length});
   const snapshot={
     batchId,sourceRowsExpected,parsedRows,stagedRows:stageRows.length,validRows,invalidRows,
