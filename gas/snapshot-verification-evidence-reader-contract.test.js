@@ -13,7 +13,9 @@ const header=['event_id','timestamp','actor','action','dataset_key','batch_id','
 const row=[eventId,'2026-12-28T00:00:00+07:00','operator@example.test','BACKUP_SNAPSHOT_VERIFY','DATASET_X','snapshot-001',3,'SUCCESS',JSON.stringify(details)];
 auditRows=[header,row];
 let result=fn('DATASET_X','snapshot-001');
-assert.equal(result.valid,true,'matching audit event and current manifest are correlated');
+assert.equal(result.valid,false,'evidence remains fail-closed when the live canonical source cannot be reopened');
+assert.equal(result.checks.currentManifestUnchanged,true,'current manifest fingerprint is correlated');
+assert.equal(result.checks.live_sourceReadable,false,'unsupported or unavailable source cannot pass live revalidation');
 assert.equal(result.integrityVerified,false,'audit correlation alone never certifies integrity');
 assert.equal(result.checks.eventIdMatches,true);
 manifestRows=[['key','value'],['status','COMPLETE'],['tampered','yes']];
