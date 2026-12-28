@@ -1,3 +1,7 @@
+function getSnapshotManifestFingerprintV1_(manifestValues){
+  const rows=(manifestValues||[]).map(row=>(row||[]).map(value=>value instanceof Date?Utilities.formatDate(value,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):String(value===null||value===undefined?'':value)));
+  return sha256Hex_(JSON.stringify(rows));
+}
 function setSnapshotManifestStatusV1_(manifest,status){
   const values=manifest.getDataRange().getValues(),matches=[];
   for(let i=1;i<values.length;i++)if(String(values[i][0]||'').trim()==='status')matches.push(i+1);
@@ -239,8 +243,10 @@ function verifyResidencePermitSnapshotLocked_(snapshotSpreadsheetId){
   const sourceAfterVerification=getSnapshotSourceFingerprintV1_(sourceSheet,'\n');
   const sourceStableDuringVerification=sourceAfterVerification.checksum===sourceChecksum&&sourceAfterVerification.rowCount===sourceRowCount;
   if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
+  const manifestFingerprint=getSnapshotManifestFingerprintV1_(manifestValues);
   const result={
     ok:issues.length===0,
+    manifestFingerprint,
     sourceStableDuringVerification,
     verifiedAt:nowIso_(),
     actor:user.email,
@@ -259,15 +265,7 @@ function verifyResidencePermitSnapshotLocked_(snapshotSpreadsheetId){
     manifestSchemaSignature:String(manifestMap.schema_signature||''),
     issues
   };
-  appendAudit_('BACKUP_SNAPSHOT_VERIFY',datasetKey,snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify({
-    snapshotSpreadsheetId:snapshotId,
-    inConfiguredFolder,
-    sourceRowCount,
-    snapshotRowCount,
-    sourceChecksum,
-    snapshotChecksum,
-    issues
-  }));
+  result.auditEventId=appendAudit_('BACKUP_SNAPSHOT_VERIFY',datasetKey,snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result));
   Logger.log(JSON.stringify(result));
   return result;
 }
