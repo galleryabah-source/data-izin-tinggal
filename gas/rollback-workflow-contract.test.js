@@ -47,3 +47,8 @@ assert(deployWorkflow.includes('artifacts/deployments-before.txt')&&deployWorkfl
 assert(/path: \|\s+artifacts\/deployment-evidence\.json\s+artifacts\/deployments-before\.txt/.test(deployWorkflow),'deployment artifact paths use a valid YAML block scalar');
 assert(deployWorkflow.includes('PREVIOUS_APPS_SCRIPT_VERSION: \${{ env.PREVIOUS_APPS_SCRIPT_VERSION }}'),'previous production version is passed into the evidence manifest');
 console.log('Apps Script rollback and deployment evidence workflow contract: PASS');
+
+assert(workflow.includes('name: Write rollback execution status')&&workflow.includes('if: always()'),'rollback writes execution status even after an earlier step fails');
+assert(workflow.includes('name: Upload rollback execution status')&&workflow.includes('rollback-run-status-'),'rollback uploads a uniquely named failure-safe execution status artifact');
+assert(deployWorkflow.includes('name: Write deployment execution status')&&deployWorkflow.includes('if: always()'),'deployment writes execution status even after an earlier step fails');
+assert(deployWorkflow.includes('name: Upload deployment execution status')&&deployWorkflow.includes('deployment-run-status-'),'deployment uploads a uniquely named failure-safe execution status artifact');
