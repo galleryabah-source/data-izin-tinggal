@@ -6,23 +6,10 @@ const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const dataset = read('gas/DatasetService.gs');
 const importer = read('gas/ImportService.gs');
 function fn(source, name) {
-  const marker = 'function ' + name + '(';
-  const start = source.indexOf(marker);
+  const start = source.indexOf('function ' + name + '(');
   assert.notEqual(start, -1, 'function exists: ' + name);
-  const open = source.indexOf('{', start);
-  let depth = 0, quote = '', state = 'code';
-  for (let i = open; i < source.length; i++) {
-    const c = source[i], n = source[i + 1];
-    if (state === 'line') { if (c === '\\n') state = 'code'; continue; }
-    if (state === 'block') { if (c === '*' && n === '/') { state = 'code'; i++; } continue; }
-    if (state === 'string') { if (c === '\\\\') { i++; continue; } if (c === quote) state = 'code'; continue; }
-    if (c === '/' && n === '/') { state = 'line'; i++; continue; }
-    if (c === '/' && n === '*') { state = 'block'; i++; continue; }
-    if (c === "'" || c === '"' || c === '`') { quote = c; state = 'string'; continue; }
-    if (c === '{') depth++;
-    if (c === '}' && --depth === 0) return source.slice(open + 1, i);
-  }
-  throw new Error('Unbalanced function: ' + name);
+  const end = source.indexOf('\\nfunction ', start + 1);
+  return source.slice(start, end < 0 ? source.length : end);
 }
 const ensure = fn(dataset, 'ensureDataset_');
 const locked = fn(dataset, 'ensureDatasetLockedV1_');
