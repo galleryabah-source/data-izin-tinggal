@@ -2061,13 +2061,13 @@ assert(read('RpcManifest.js').includes("reconcileKanwilBatch:{access:'protected'
 const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSource+'\nreturn {kanwilBuildBatchReconciliationV1_};')({
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]
 });
-const kanwilReconBatch={batch_id:'B1',file_count:1,record_count:2};
+const kanwilReconBatch={batch_id:'B1',kanwil_scope_id:'SCOPE-1',file_count:1,record_count:2};
 const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_row_count:2}];
 const kanwilReconStage=[
- {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',validation_errors_json:'[]'},
- {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',validation_errors_json:'[]'}
+ {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',validation_errors_json:'[]',normalized_values_json:'{}',payload_sha256:'H1'},
+ {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',validation_errors_json:'[]',normalized_values_json:'{"nomor_permohonan":"APP-2"}',payload_sha256:'H2'}
 ];
-const kanwilReconRecords=[{source_staging_id:'S2'}];
+const kanwilReconRecords=[{record_id:'R2',source_staging_id:'S2',application_number:'APP-2',current_payload_sha256:'H2',kanwil_scope_id:'SCOPE-1'}];
 const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords);
 assert(kanwilReconPass.status==='PASS'&&kanwilReconPass.stagedRows===2&&kanwilReconPass.committedRows===1,'Kanwil batch reconciliation passes when source, staging, and committed records agree');
 const kanwilReconMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,[{batch_id:'B1',file_id:'F1',source_row_count:3}],kanwilReconStage,kanwilReconRecords);
