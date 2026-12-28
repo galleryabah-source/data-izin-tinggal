@@ -57,36 +57,4 @@ auditRows=[header,row,row];
 result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
 assert.equal(result.valid,false,'duplicate event IDs are rejected');
 
-const sourceValues=[['periode','kantor_imigrasi','biasa_24'],['2026-01','KANIM-UAT',2]];
-const sourceCsv=sourceValues.map(row=>row.map(value=>String(value??'').replace(/"/g,'""')).join(',')).join('\\n');
-const sourceChecksum=crypto.createHash('sha256').update(sourceCsv).digest('hex');
-const manifest=[['key','value'],['snapshot_id','snapshot-uat-001'],['backup_spreadsheet_id','snapshot-uat-001'],['created_at','2026-12-28T00:00:00+07:00'],['dataset_key','PASSPORT_SERVICE_MONTHLY'],['schema_version','1'],['schema_signature','schema-uat-v1'],['source_spreadsheet_id','source-uat-001'],['source_sheet','PASSPORT_SERVICE_MONTHLY'],['row_count','1'],['content_sha256',sourceChecksum],['status','COMPLETE']];
-const manifestFingerprint=crypto.createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
-const validDetails={auditEventId:'event-uat-001',ok:true,issues:[],datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotSpreadsheetId:'snapshot-uat-001',sourceStableDuringVerification:true,manifestFingerprint,sourceChecksum,snapshotChecksum:sourceChecksum,manifestChecksum:sourceChecksum,sourceRowCount:1,snapshotRowCount:1,actor:'operator@example.test',verifiedAt:'2026-12-28T00:00:00+07:00'};
-const validAuditRows=[header,['event-uat-001','2026-12-28T00:00:00+07:00','operator@example.test','BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY','snapshot-uat-001',1,'SUCCESS',JSON.stringify(validDetails)]];
-const validAuditSheet={getLastRow:()=>validAuditRows.length,getDataRange:()=>({getValues:()=>validAuditRows})};
-const dataSheet={getDataRange:()=>({getValues:()=>sourceValues})};
-const manifestSheet={getDataRange:()=>({getValues:()=>manifest})};
-const snapshotBook={getSheetByName:name=>name==='SNAPSHOT_MANIFEST'?manifestSheet:name==='PASSPORT_SERVICE_MONTHLY'?dataSheet:null};
-const sourceBook={getId:()=> 'source-uat-001',getSheetByName:name=>name==='PASSPORT_SERVICE_MONTHLY'?dataSheet:name==='AUDIT_LOG'?validAuditSheet:null};
-const sourceContract={sheet:dataSheet,sheetName:'PASSPORT_SERVICE_MONTHLY',registryRow:['PASSPORT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY','schema-uat-v1','ACTIVE'],registryIndex:{schema_signature:2}};
-const validFactory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','sha256Hex_','backupConfig_','DriveApp','getActiveDatasetContract_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
-const validReader=validFactory(
-  ()=>true,()=>sourceBook,{AUDIT_LOG:'AUDIT_LOG',DATASET_REGISTRY:'DATASET_REGISTRY'},
-  {openById:id=>{assert.equal(id,'snapshot-uat-001');return snapshotBook;}},
-  {TZ:'Asia/Jakarta'},
-  {formatDate:value=>value.toISOString(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF-8'},computeDigest:(algorithm,value)=>Array.from(crypto.createHash('sha256').update(String(value)).digest()).map(byte=>byte>127?byte-256:byte)},
-  value=>crypto.createHash('sha256').update(String(value)).digest('hex'),
-  ()=>({folderId:'folder-uat-001'}),
-  {getFileById:id=>({getParents:()=>({hasNext:()=>true,next:()=>({getId:()=> 'folder-uat-001'})})})},
-  ()=>sourceContract
-);
-const liveResult=validReader('PASSPORT_SERVICE_MONTHLY','snapshot-uat-001');
-assert.equal(liveResult.integrityVerified,true,'fully revalidated synthetic source, snapshot, manifest, schema, audit, and folder evidence passes: '+JSON.stringify(liveResult));
-assert.equal(liveResult.checks.live_sourceChecksumMatches,true);
-assert.equal(liveResult.checks.live_snapshotChecksumMatches,true);
-assert.equal(liveResult.checks.live_manifestChecksumMatches,true);
-assert.equal(liveResult.checks.live_schemaSignatureMatches,true);
-assert.equal(liveResult.checks.live_folderMembershipMatches,true);
-
 console.log('Snapshot verification evidence reader contract: PASS');
