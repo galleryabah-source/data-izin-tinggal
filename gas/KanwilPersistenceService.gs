@@ -629,7 +629,7 @@ function kanwilRowsAsObjectsV1_(sheet){
   return values.slice(1).filter(row=>row.some(value=>value!==''&&value!==null))
     .map(row=>Object.fromEntries(headers.map((key,index)=>[key,row[index]])));
 }
-function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
+function kanwilBuildBatchReconciliationV1_(batch,files,staging,records,events,audit){
   const batchId=String(batch.batch_id||''),fileRows=(files||[]).filter(row=>String(row.batch_id||'')===batchId);
   const stageRows=(staging||[]).filter(row=>String(row.batch_id||'')===batchId);
   const stageIds=new Set(),duplicateStagingIds=[];
@@ -699,6 +699,44 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
     }
   });
   if(committedStageRows!==committedRecords.length)mismatches.push({code:'COMMIT_RECORD_COUNT_MISMATCH',expected:committedStageRows,observed:committedRecords.length});
+  const batchAudit=(audit||[]).filter(row=>String(row.batch_id||'')===batchId);
+  const batchEvents=(events||[]).filter(row=>stageIds.has(String(row.staging_id||''))||
+    (String(row.record_id||'')&&committedRecords.some(record=>String(record.record_id||'')===String(row.record_id||''))));
+  const eventIds=new Set(),duplicateEventIds=[];
+  batchEvents.forEach(event=>{
+    const eventId=String(event.event_id||'');
+    if(!eventId||eventIds.has(eventId))duplicateEventIds.push(eventId||'(blank)');
+    eventIds.add(eventId);
+    const eventType=String(event.event_type||''),correlation=String(event.correlation_id||'');
+    const stagingId=String(event.staging_id||''),recordId=String(event.record_id||''),actor=String(event.actor_id||'');
+    const candidates=batchAudit.filter(entry=>{
+      if(String(entry.correlation_id||'')!==correlation||String(entry.actor_id||'')!==actor)return false;
+      if(eventType==='FILE_IMPORT_ROW')return String(entry.action||'')==='FILE_IMPORT'&&String(entry.staging_id||'')===''&&String(entry.record_id||'')==='';
+      return String(entry.action||'')===eventType&&String(entry.staging_id||'')===stagingId&&String(entry.record_id||'')===recordId;
+    });
+    if(candidates.length!==1)mismatches.push({code:candidates.length?'EVENT_AUDIT_AMBIGUOUS':'EVENT_AUDIT_MISSING',
+      eventId,eventType,stagingId,correlationId:correlation,matchingAuditRows:candidates.length});
+  });
+  if(duplicateEventIds.length)mismatches.push({code:'DUPLICATE_OR_MISSING_EVENT_ID',ids:duplicateEventIds});
+  const auditIds=new Set(),duplicateAuditIds=[];
+  batchAudit.forEach(entry=>{
+    const auditId=String(entry.audit_id||'');
+    if(!auditId||auditIds.has(auditId))duplicateAuditIds.push(auditId||'(blank)');
+    auditIds.add(auditId);
+    const stagingId=String(entry.staging_id||'');
+    if(stagingId&&!stageIds.has(stagingId))mismatches.push({code:'AUDIT_STAGING_REFERENCE_ORPHAN',auditId,stagingId});
+  });
+  if(duplicateAuditIds.length)mismatches.push({code:'DUPLICATE_OR_MISSING_AUDIT_ID',ids:duplicateAuditIds});
+  const sequencesByStage=new Map();
+  batchEvents.forEach(event=>{
+    const id=String(event.staging_id||'');if(!id)return;
+    const list=sequencesByStage.get(id)||[];list.push(Number(event.event_sequence));sequencesByStage.set(id,list);
+  });
+  sequencesByStage.forEach((sequences,stagingId)=>{
+    const sorted=sequences.slice().sort((a,b)=>a-b);
+    if(sorted.some((value,index)=>!Number.isInteger(value)||value!==index+1))
+      mismatches.push({code:'EVENT_SEQUENCE_GAP_OR_DUPLICATE',stagingId,sequences:sorted});
+  });
   const snapshot={
     batchId,sourceRowsExpected,parsedRows,stagedRows:stageRows.length,validRows,invalidRows,
     reviewRequiredRows:countState('REVIEW_REQUIRED')+countState('VALIDATION_REQUIRED'),
@@ -720,7 +758,8 @@ function reconcileKanwilBatch(batchId){
     if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
     if(String(matches[0].kanwil_scope_id||'').trim()!==scope)throw new Error('KANWIL_BATCH_SCOPE_MISMATCH');
     const result=kanwilBuildBatchReconciliationV1_(matches[0],kanwilRowsAsObjectsV1_(sheets.files),
-      kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records));
+      kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records),
+      kanwilRowsAsObjectsV1_(sheets.events),kanwilRowsAsObjectsV1_(sheets.audit));
     const reconciliationId=Utilities.getUuid(),correlationId=Utilities.getUuid(),createdAt=nowIso_();
     const checkpoint=kanwilCheckpointV1_(sheets,['reconciliations','audit']);
     try{
