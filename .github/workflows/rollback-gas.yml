@@ -92,7 +92,20 @@ jobs:
             exit 1
           fi
           echo "CURRENT_APPS_SCRIPT_VERSION=$current_version" >> "$GITHUB_ENV"
+          mkdir -p ../artifacts
+          cp "$RUNNER_TEMP/deployments-before.txt" ../artifacts/deployments-before.txt
+          printf '%s\\n' "$current_version" > ../artifacts/previous-production-version.txt
           echo "Rollback target exists; current production version $current_version will be recorded."
+
+      - name: Upload pre-rollback evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: rollback-preflight-${{ github.run_id }}
+          path: |
+            artifacts/deployments-before.txt
+            artifacts/previous-production-version.txt
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Update the existing production deployment to the selected version
         working-directory: gas
