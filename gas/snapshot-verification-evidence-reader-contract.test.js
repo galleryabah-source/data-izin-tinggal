@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const backup=fs.readFileSync(path.join(__dirname,'BackupService.gs'),'utf8');
-const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','getSnapshotManifestFingerprintV1_',backup+'\\nreturn getLatestSnapshotVerificationEvidenceV1_;');
+const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','getSnapshotManifestFingerprintV1_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
 let auditRows=[],manifestRows=[['key','value'],['status','COMPLETE']];
 const auditSheet={getLastRow:()=>auditRows.length,getDataRange:()=>({getValues:()=>auditRows})};
 const snapshot={getSheetByName:name=>name==='SNAPSHOT_MANIFEST'?{getDataRange:()=>({getValues:()=>manifestRows})}:null};
