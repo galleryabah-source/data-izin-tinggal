@@ -239,9 +239,11 @@ function createResidencePermitSnapshotLocked_(){
   const checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
   const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
   const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
+  let manifest=null;
+  try{
   dataSheet.setName(datasetKey);
   if(values.length&&values[0].length){dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);}
-  const manifest=backup.insertSheet('SNAPSHOT_MANIFEST');
+  manifest=backup.insertSheet('SNAPSHOT_MANIFEST');
   manifest.getRange(1,1,1,2).setValues([['key','value']]);
   manifest.getRange(2,1,11,2).setValues([
     ['snapshot_id',snapshotId],['backup_spreadsheet_id',backupId],['created_at',timestamp],['dataset_key',datasetKey],['schema_version','1'],
@@ -254,6 +256,14 @@ function createResidencePermitSnapshotLocked_(){
   try{DriveApp.getRootFolder().removeFile(file);}catch(e){}
   finalizeSnapshotCreationV1_({manifest,backupId,datasetKey,snapshotId,rowCount,details:{backupSpreadsheetId:backupId,filename,checksum,folderId:cfg.folderId}});
   return {ok:true,snapshotId,backupSpreadsheetId:backupId,filename,rowCount,checksum,folderId:cfg.folderId};
+  }catch(error){
+    const message=String(error&&error.message||error);
+    // Finalizer already attempted rollback/reconciliation; do not run cleanup twice.
+    if(message.indexOf('SNAPSHOT_')===0&&(/_ROLLED_BACK|_RECONCILIATION_REQUIRED/.test(message)))throw error;
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    if(rolledBack)throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
+    throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId);
+  }
 }
 
 function assertSnapshotInConfiguredFolderV1_(snapshotId,folderId){
