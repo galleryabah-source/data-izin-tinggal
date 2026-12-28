@@ -138,7 +138,7 @@ function commitImportInternalV1_(pastedText,sourceProvenance){
     // Validate both journals before dataset provisioning to avoid orphan metadata
     // when the import/audit schema is absent or malformed.
     const journal=assertImportJournalReadyV1_(getDb_());
-    const dataset=ensureDatasetLockedV1__(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName),batchId=Utilities.getUuid();
+    const dataset=ensureDatasetLockedV1_(schema,user.email),sh=getDb_().getSheetByName(dataset.sheetName),batchId=Utilities.getUuid();
     const start=sh.getLastRow()+1,importLog=journal.importLog;
     const statusIndex=journal.statusIndex,errorIndex=journal.errorIndex;
     let logRow=0,writeAttempted=false,auditCommitted=false,cacheGeneration=null;
