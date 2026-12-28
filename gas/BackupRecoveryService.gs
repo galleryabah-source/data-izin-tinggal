@@ -1,24 +1,30 @@
 function getBackupRecoveryCenterV1(){
   const user=requirePermission_('audit.read');
   const health=getDatasetHealthCenterV1();
-  const datasets=(health.datasets||[]).map(d=>({
-    datasetKey:d.datasetKey,
-    rowCount:d.rowCount,
-    periodRange:d.periodRange,
-    snapshot:{
-      configured:Boolean(d.snapshot&&d.snapshot.configured),
-      fresh:Boolean(d.snapshot&&d.snapshot.fresh),
-      name:d.snapshot&&d.snapshot.name||'',
-      spreadsheetId:d.snapshot&&d.snapshot.spreadsheetId||'',
-      rowCount:Number(d.snapshot&&d.snapshot.rowCount||0),
-      manifestStatus:d.snapshot&&d.snapshot.manifestStatus||'',
-      freshnessBasis:d.snapshot&&d.snapshot.freshnessBasis||'UNKNOWN',
-      integrityVerified:d.snapshot&&d.snapshot.integrityVerified===true,
-      integrityStatus:d.snapshot&&d.snapshot.integrityStatus||'UNKNOWN',
-      verificationEvidence:d.snapshot&&d.snapshot.spreadsheetId?getLatestSnapshotVerificationEvidenceV1_(d.datasetKey,d.snapshot.spreadsheetId):{available:false,valid:false,integrityVerified:false,status:'NO_SNAPSHOT'},
-      lastUpdated:d.snapshot&&d.snapshot.lastUpdated||''
-    }
-  }));
+  const datasets=(health.datasets||[]).map(d=>{
+    const evidence=d.snapshot&&d.snapshot.spreadsheetId
+      ?getLatestSnapshotVerificationEvidenceV1_(d.datasetKey,d.snapshot.spreadsheetId)
+      :{available:false,valid:false,integrityVerified:false,status:'NO_SNAPSHOT'};
+    const integrityVerified=evidence.integrityVerified===true;
+    return {
+      datasetKey:d.datasetKey,
+      rowCount:d.rowCount,
+      periodRange:d.periodRange,
+      snapshot:{
+        configured:Boolean(d.snapshot&&d.snapshot.configured),
+        fresh:Boolean(d.snapshot&&d.snapshot.fresh),
+        name:d.snapshot&&d.snapshot.name||'',
+        spreadsheetId:d.snapshot&&d.snapshot.spreadsheetId||'',
+        rowCount:Number(d.snapshot&&d.snapshot.rowCount||0),
+        manifestStatus:d.snapshot&&d.snapshot.manifestStatus||'',
+        freshnessBasis:d.snapshot&&d.snapshot.freshnessBasis||'UNKNOWN',
+        integrityVerified,
+        integrityStatus:integrityVerified?'LIVE_REVALIDATION_PASSED':evidence.status||'NOT_VERIFIED',
+        verificationEvidence:evidence,
+        lastUpdated:d.snapshot&&d.snapshot.lastUpdated||''
+      }
+    };
+  });
   return {
     ok:health.ok===true && datasets.every(d=>d.snapshot.configured&&d.snapshot.fresh&&d.snapshot.integrityVerified===true&&d.snapshot.manifestStatus==='COMPLETE'),
     verifiedAt:nowIso_(),
