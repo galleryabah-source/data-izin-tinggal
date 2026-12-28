@@ -393,3 +393,21 @@ CI on code/test head `ca5ff5baa09ace22947b30b5073cc4ef0f1ba8b3`:
 - Deploy Google Apps Script run `52263755844`: validation and `npm test` **success**; production deploy job **skipped** for the pull-request event.
 
 This remains contract-level verification, not live Apps Script runtime UAT. Runtime UAT, independent review, live clasp output compatibility, and rollback rehearsal remain open. No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation was performed.
+
+
+## Release status reconciliation — current repository refresh — 2026-12-28
+
+This entry supersedes prior PR-head and workflow-run references above.
+
+- PR #442 current head: `9158678453116d2bbd1546e91a899f8d90d04357`.
+- PR state: **OPEN, DRAFT, UNMERGED, MERGEABLE**; 182 commits and 26 changed files at this refresh.
+- RPC Security Contract run [52263822529](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52263822529): **success**.
+- Deploy Google Apps Script run [52263822348](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52263822348): validation and `npm test` **success**; production `deploy` job **skipped** for the pull-request event.
+- No submitted independent review and no inline review threads are present.
+- Runtime UAT remains **PREPARED — NOT EXECUTED**. No isolated Apps Script deployment, synthetic source spreadsheet, or dedicated UAT backup folder has been confirmed.
+- The `clasp versions` / `clasp deployments` parsing assumptions remain unverified against live output from the target Apps Script project.
+- Rollback workflow contract tests pass, but no live rollback rehearsal has been executed.
+
+A further source review confirmed that the failure-audit wrapper preserves and rethrows the original verification exception. The append helper generates the persisted audit event ID and writes it into the serialized details object before appending. Failure-audit persistence is intentionally best-effort: if `AUDIT_LOG` access or append fails, the verification exception remains primary and a durable FAILED event cannot be guaranteed.
+
+**Current decision:** retain Draft status; do not merge or deploy. The latest CI results establish repository-level contract/test success only. They do not establish Google Apps Script runtime behavior, live Drive/Sheets permissions, production deployment mapping, or rollback success. No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation was performed by this refresh.
