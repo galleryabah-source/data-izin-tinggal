@@ -239,7 +239,7 @@ function createResidencePermitSnapshotLocked_(){
   const checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
   const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
   const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
-  let manifest=null;
+  let manifest=null,finalizationStarted=false;
   try{
   dataSheet.setName(datasetKey);
   if(values.length&&values[0].length){dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);}
@@ -254,12 +254,13 @@ function createResidencePermitSnapshotLocked_(){
   const folder=DriveApp.getFolderById(cfg.folderId),file=DriveApp.getFileById(backupId);
   folder.addFile(file);
   try{DriveApp.getRootFolder().removeFile(file);}catch(e){}
+  finalizationStarted=true;
   finalizeSnapshotCreationV1_({manifest,backupId,datasetKey,snapshotId,rowCount,details:{backupSpreadsheetId:backupId,filename,checksum,folderId:cfg.folderId}});
   return {ok:true,snapshotId,backupSpreadsheetId:backupId,filename,rowCount,checksum,folderId:cfg.folderId};
   }catch(error){
     const message=String(error&&error.message||error);
-    // Finalizer already attempted rollback/reconciliation; do not run cleanup twice.
-    if(message.indexOf('SNAPSHOT_')===0&&(/_ROLLED_BACK|_RECONCILIATION_REQUIRED/.test(message)))throw error;
+    // Once finalization starts, its own failure path owns rollback/reconciliation.
+    if(finalizationStarted)throw error;
     const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
     if(rolledBack)throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
     throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId);
