@@ -25,7 +25,7 @@ assert(backup.includes('live.snapshotMatchesSourceRowCount=snapshotRowCount===so
 
 assert(backup.includes('live.manifestChecksumMatches=currentManifestContentChecksum===details.manifestChecksum&&currentManifestContentChecksum===sourceChecksum'), 'manifest checksum is bound to current source checksum');
 assert(backup.includes('checks.manifestKeysUnique=manifestReadable&&!duplicateManifestKeys'), 'duplicate manifest keys invalidate live evidence');
-assert(backup.includes("live.manifestSnapshotIdMatches=Boolean(String(currentManifestMap.snapshot_id||'').trim())"), 'logical manifest snapshot ID must be present without being confused with the Drive file ID');
+assert(backup.includes('live.manifestSnapshotIdMatches=isValidSnapshotLogicalIdV1_(currentManifestMap.snapshot_id)'), 'logical manifest snapshot ID must be a valid UUID without being confused with the Drive file ID');
 assert(backup.includes('live.manifestBackupIdMatches=currentManifestMap.backup_spreadsheet_id===snapshotId'), 'manifest backup spreadsheet identity is matched');
 assert(backup.includes('live.manifestDatasetMatches=currentManifestMap.dataset_key===key'), 'manifest dataset identity is matched');
 assert(backup.includes('live.manifestSourceSpreadsheetMatches=currentManifestMap.source_spreadsheet_id===source.getId()'), 'manifest source spreadsheet identity is matched');
@@ -35,7 +35,7 @@ assert(backup.includes('live.manifestSchemaVersionMatches=currentManifestMap.sch
 assert(backup.includes("schemaVersion=String(contract.contract.version)"), 'Passport manifest schema version follows active dataset contract');
 
 const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','LockService','sha256Hex_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
-let auditRows=[],manifestRows=[['key','value'],['status','COMPLETE']];
+let auditRows=[],manifestRows=[['key','value'],['snapshot_id','550e8400-e29b-41d4-a716-446655440000'],['status','COMPLETE']];
 const auditSheet={getLastRow:()=>auditRows.length,getDataRange:()=>({getValues:()=>auditRows})};
 let openCalls=0;
 const snapshot={getSheetByName:name=>name==='SNAPSHOT_MANIFEST'?{getDataRange:()=>({getValues:()=>manifestRows})}:null};
@@ -53,11 +53,11 @@ assert.equal(result.checks.currentManifestUnchanged,true,'current manifest finge
 assert.equal(result.checks.live_sourceReadable,false,'unsupported or unavailable source cannot pass live revalidation');
 assert.equal(result.integrityVerified,false,'audit correlation alone never certifies integrity');
 assert.equal(result.checks.eventIdMatches,true);
-manifestRows=[['key','value'],['status','COMPLETE'],['tampered','yes']];
+manifestRows=[['key','value'],['snapshot_id','550e8400-e29b-41d4-a716-446655440000'],['status','COMPLETE'],['tampered','yes']];
 result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
 assert.equal(result.valid,false,'manifest drift invalidates historical evidence');
 assert.equal(result.checks.currentManifestUnchanged,false);
-manifestRows=[['key','value'],['status','COMPLETE']];
+manifestRows=[['key','value'],['snapshot_id','550e8400-e29b-41d4-a716-446655440000'],['status','COMPLETE']];
 auditRows=[header,[...row.slice(0,8),JSON.stringify({...details,auditEventId:'different-event'})]];
 result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
 assert.equal(result.valid,false,'event ID mismatch is rejected');
@@ -122,7 +122,7 @@ const positiveCsv=positiveValues.map(row=>row.map(value=>String(value===null||va
 const positiveChecksum=crypto.createHash('sha256').update(positiveCsv).digest('hex');
 const positiveManifest=[
   ['key','value'],
-  ['snapshot_id','logical-snapshot-positive'],
+  ['snapshot_id','550e8400-e29b-41d4-a716-446655440001'],
   ['backup_spreadsheet_id','snapshot-positive'],
   ['created_at','2026-12-28T00:00:00+07:00'],
   ['dataset_key','RESIDENCE_PERMIT_SERVICE_MONTHLY'],
@@ -217,7 +217,7 @@ function runPositivePassportFixture(datasetKey,rowSeparator,snapshotId){
   const sheetName='SHEET_'+datasetKey;
   const manifest=[
     ['key','value'],
-    ['snapshot_id','logical-'+snapshotId],
+    ['snapshot_id','550e8400-e29b-41d4-a716-446655440002'],
     ['backup_spreadsheet_id',snapshotId],
     ['created_at','2026-12-28T00:00:00+07:00'],
     ['dataset_key',datasetKey],
