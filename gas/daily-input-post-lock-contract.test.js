@@ -15,8 +15,7 @@ function assertDailyPostLock(name,permission,needsGate){
   const tail=text.slice(lock),tryIndex=tail.search(/\btry\s*\{/);
   assert.notEqual(tryIndex,-1,'lock is protected by try/finally: '+name);
   const protectedWork=tail.slice(tryIndex);
-  const auth=new RegExp('requirePermission_\\s*\\(\\s*[\\'"]'+permission.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[\\'"]\\s*\\)');
-  assert(auth.test(protectedWork),'permission is rechecked after lock: '+name);
+  assert(protectedWork.includes("requirePermission_('"+permission+"')"),'permission is rechecked after lock: '+name);
   if(needsGate)assert(/assertDailyInputEnabled_\s*\(/.test(protectedWork),'Gate 9.1 is rechecked after lock: '+name);
   assert(/finally\s*\{[\s\S]*?releaseLock\s*\(/.test(tail),'lock released on denial: '+name);
 }
