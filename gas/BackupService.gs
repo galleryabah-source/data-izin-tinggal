@@ -38,19 +38,20 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
     actorMatches:Boolean(String(row[i.actor]||'').trim()&&String(row[i.actor]||'')===String(details.actor||'')),
     verifiedAtPresent:Boolean(details.verifiedAt)
   };
-  let currentManifestFingerprint='',manifestStatus='',manifestStatusCount=0,manifestReadable=false,currentManifestSchemaSignature='',currentManifestContentChecksum='';
+  let currentManifestFingerprint='',manifestStatus='',manifestStatusCount=0,manifestReadable=false,currentManifestSchemaSignature='',currentManifestContentChecksum='',currentManifestMap={},manifestKeyCounts={},duplicateManifestKeys=false;
   try{
     const snapshot=SpreadsheetApp.openById(snapshotId),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
     if(manifest){
       const manifestValues=manifest.getDataRange().getValues();
       currentManifestFingerprint=getSnapshotManifestFingerprintV1_(manifestValues);
-      manifestValues.slice(1).forEach(r=>{const manifestKey=String(r[0]||'').trim();if(manifestKey==='status'){manifestStatusCount++;manifestStatus=String(r[1]||'');}if(manifestKey==='schema_signature')currentManifestSchemaSignature=String(r[1]||'');if(manifestKey==='content_sha256')currentManifestContentChecksum=String(r[1]||'');});
+      manifestValues.slice(1).forEach(r=>{const manifestKey=String(r[0]||'').trim();if(!manifestKey)return;manifestKeyCounts[manifestKey]=(manifestKeyCounts[manifestKey]||0)+1;if(manifestKeyCounts[manifestKey]>1)duplicateManifestKeys=true;currentManifestMap[manifestKey]=String(r[1]??'');if(manifestKey==='status'){manifestStatusCount++;manifestStatus=String(r[1]||'');}if(manifestKey==='schema_signature')currentManifestSchemaSignature=String(r[1]||'');if(manifestKey==='content_sha256')currentManifestContentChecksum=String(r[1]||'');});
       manifestReadable=true;
     }
   }catch(error){}
   checks.currentManifestReadable=manifestReadable;
   checks.currentManifestUnchanged=Boolean(manifestReadable&&currentManifestFingerprint===details.manifestFingerprint);
   checks.manifestComplete=manifestStatusCount===1&&manifestStatus==='COMPLETE';
+  checks.manifestKeysUnique=manifestReadable&&!duplicateManifestKeys;
   let live={sourceReadable:false,snapshotDataReadable:false,sourceChecksumMatches:false,snapshotChecksumMatches:false,manifestChecksumMatches:false,sourceRowCountMatches:false,snapshotRowCountMatches:false,headerMatches:false,schemaSignatureMatches:false,folderMembershipMatches:false};
   try{
     const cfg=backupConfig_(),source=getDb_();
@@ -68,6 +69,13 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
       const sep=key==='PASSPORT_SERVICE_MONTHLY_2025'?'\\n':'\n';
       const sourceCsv=normalizedSource.map(row=>row.map(csvEscapeBackup_).join(',')).join(sep),sourceChecksum=sha256Hex_(sourceCsv),sourceRowCount=Math.max(0,sourceValues.length-1);
       live.sourceReadable=true;live.sourceChecksumMatches=sourceChecksum===details.sourceChecksum;live.manifestChecksumMatches=currentManifestContentChecksum===details.manifestChecksum&&currentManifestContentChecksum===sourceChecksum;live.sourceRowCountMatches=sourceRowCount===Number(details.sourceRowCount);
+      live.manifestSnapshotIdMatches=currentManifestMap.snapshot_id===snapshotId;
+      live.manifestBackupIdMatches=currentManifestMap.backup_spreadsheet_id===snapshotId;
+      live.manifestDatasetMatches=currentManifestMap.dataset_key===key;
+      live.manifestSourceSpreadsheetMatches=currentManifestMap.source_spreadsheet_id===source.getId();
+      live.manifestSourceSheetMatches=currentManifestMap.source_sheet===sourceSheet.getName();
+      live.manifestRowCountMatches=Number(currentManifestMap.row_count)===sourceRowCount;
+      live.manifestSchemaVersionMatches=currentManifestMap.schema_version==='1';
       if(snapData){
         const snapshotValues=snapData.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
         const snapshotCsv=normalizedSnapshot.map(row=>row.map(csvEscapeBackup_).join(',')).join(sep),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1);
