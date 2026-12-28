@@ -1,5 +1,16 @@
 function ensureOfficeReferenceSheet(){
   requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error('OFFICE_REFERENCE_SETUP_LOCK_TIMEOUT');
+  try{
+    requirePermission_('admin.config');
+    return ensureOfficeReferenceSheetLocked_();
+  }finally{
+    lock.releaseLock();
+  }
+}
+
+function ensureOfficeReferenceSheetLocked_(){
   const ss=getDb_();
   let sh=ss.getSheetByName('OFFICE_REFERENCE');
   const header=['office_key','kantor_imigrasi','address','latitude','longitude','source_url','verified_at','status'];
@@ -60,7 +71,11 @@ function getOfficeReferenceStatus_(){
 
 function seedOfficeReferenceDraft(){
   requirePermission_('admin.config');
-  ensureOfficeReferenceSheet();
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error('OFFICE_REFERENCE_SEED_LOCK_TIMEOUT');
+  try{
+    requirePermission_('admin.config');
+    ensureOfficeReferenceSheetLocked_();
   const ss=getDb_();
   const sh=ss.getSheetByName('OFFICE_REFERENCE');
   const values=sh.getDataRange().getValues();
@@ -85,12 +100,19 @@ function seedOfficeReferenceDraft(){
   if(rows.length)sh.getRange(sh.getLastRow()+1,1,rows.length,rows[0].length).setValues(rows);
   appendAudit_('OFFICE_REFERENCE_DRAFT_SEED','', '',rows.length,'SUCCESS',JSON.stringify({inserted:rows.length,skipped:draftRows.length-rows.length,status:'PENDING'}));
   return {ok:true,inserted:rows.length,skipped:draftRows.length-rows.length,status:'PENDING'};
+  }finally{
+    lock.releaseLock();
+  }
 }
 
 
 function prepareOfficeReferenceDraftMetadata(){
   requirePermission_('admin.config');
-  ensureOfficeReferenceSheet();
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error('OFFICE_REFERENCE_METADATA_LOCK_TIMEOUT');
+  try{
+    requirePermission_('admin.config');
+    ensureOfficeReferenceSheetLocked_();
   const ss=getDb_();
   const sh=ss.getSheetByName('OFFICE_REFERENCE');
   const values=sh.getDataRange().getValues();
@@ -106,6 +128,9 @@ function prepareOfficeReferenceDraftMetadata(){
   });
   if(updated) appendAudit_('OFFICE_REFERENCE_DRAFT_REPAIR','', '',updated,'SUCCESS',JSON.stringify({updated,status:'PENDING'}));
   return {ok:true,updated,status:'PENDING'};
+  }finally{
+    lock.releaseLock();
+  }
 }
 
 function previewOfficeReferenceGeocoding(){
