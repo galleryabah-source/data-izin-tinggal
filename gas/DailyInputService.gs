@@ -86,6 +86,8 @@ function provisionDailyInputStorageV1(){
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    // Revalidate authorization after lock acquisition to avoid stale permission decisions.
+    requirePermission_('admin.config');
     const id=dailyStagingId_();
     const canonicalId=String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')||'').trim();
     if(!canonicalId||id===canonicalId)throw new Error('DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL');
