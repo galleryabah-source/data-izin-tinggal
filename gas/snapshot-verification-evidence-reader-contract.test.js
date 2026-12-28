@@ -22,7 +22,7 @@ const eventId='event-001',details={auditEventId:eventId,ok:true,issues:[],datase
 const header=['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details'];
 const row=[eventId,'2026-12-28T00:00:00+07:00','operator@example.test','BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY','snapshot-001',3,'SUCCESS',JSON.stringify(details)];
 auditRows=[header,row];
-let result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
+let result=fn('NOT_SUPPORTED_DATASET','snapshot-001');
 assert.equal(result.status,'UNSUPPORTED_DATASET','unsupported dataset is rejected by explicit allowlist');
 assert.equal(openCalls,0,'unsupported dataset is rejected before opening external spreadsheet');
 result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
