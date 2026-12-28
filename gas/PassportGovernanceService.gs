@@ -118,13 +118,23 @@ function createPassportServiceSnapshotLocked_(){
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
   const filename='BACKUP_PASSPORT_SERVICE_MONTHLY_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
   const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
+  let manifest=null;
+  try{
   dataSheet.setName('PASSPORT_SERVICE_MONTHLY');
   dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);
-  const manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
+  manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
   manifest.getRange(2,1,11,2).setValues([['snapshot_id',snapshotId],['backup_spreadsheet_id',backupId],['created_at',timestamp],['dataset_key','PASSPORT_SERVICE_MONTHLY'],['schema_version',String(d.contract.version)],['schema_signature',String(d.registryRow[d.registryIndex.schema_signature]||'')],['source_spreadsheet_id',source.getId()],['source_sheet',d.sheetName],['row_count',rowCount],['content_sha256',checksum],['status','AUDIT_PENDING']]);manifest.setFrozenRows(1);
   const folder=DriveApp.getFolderById(cfg.folderId),file=DriveApp.getFileById(backupId);folder.addFile(file);try{DriveApp.getRootFolder().removeFile(file);}catch(e){}
   finalizeSnapshotCreationV1_({manifest,backupId,datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotId,rowCount,details:{backupSpreadsheetId:backupId,filename,checksum,folderId:cfg.folderId}});
   return {ok:true,snapshotId,backupSpreadsheetId:backupId,filename,rowCount,checksum,folderId:cfg.folderId};
+  }catch(error){
+    const message=String(error&&error.message||error);
+    // Finalizer already attempted rollback/reconciliation; do not run cleanup twice.
+    if(message.indexOf('SNAPSHOT_')===0&&(/_ROLLED_BACK|_RECONCILIATION_REQUIRED/.test(message)))throw error;
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    if(rolledBack)throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
+    throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId);
+  }
 }
 
 function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
@@ -191,9 +201,11 @@ function createPassportServiceMonthly2025SnapshotLocked_(){
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
   const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
   const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
+  let manifest=null;
+  try{
   dataSheet.setName(datasetKey);
   dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);
-  const manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
+  manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
   manifest.getRange(2,1,11,2).setValues([
     ['snapshot_id',snapshotId],['backup_spreadsheet_id',backupId],['created_at',timestamp],['dataset_key',datasetKey],['schema_version',String(d.contract.version)],
     ['schema_signature',String(d.registryRow[d.registryIndex.schema_signature]||'')],['source_spreadsheet_id',source.getId()],
@@ -202,6 +214,14 @@ function createPassportServiceMonthly2025SnapshotLocked_(){
   const folder=DriveApp.getFolderById(cfg.folderId),file=DriveApp.getFileById(backupId);folder.addFile(file);try{DriveApp.getRootFolder().removeFile(file);}catch(e){}
   finalizeSnapshotCreationV1_({manifest,backupId,datasetKey,snapshotId,rowCount,details:{backupSpreadsheetId:backupId,filename,checksum,folderId:cfg.folderId}});
   return {ok:true,snapshotId,backupSpreadsheetId:backupId,filename,rowCount,checksum,folderId:cfg.folderId};
+  }catch(error){
+    const message=String(error&&error.message||error);
+    // Finalizer already attempted rollback/reconciliation; do not run cleanup twice.
+    if(message.indexOf('SNAPSHOT_')===0&&(/_ROLLED_BACK|_RECONCILIATION_REQUIRED/.test(message)))throw error;
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    if(rolledBack)throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
+    throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId);
+  }
 }
 
 function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
