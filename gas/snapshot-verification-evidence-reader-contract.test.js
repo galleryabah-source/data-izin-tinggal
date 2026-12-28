@@ -205,3 +205,90 @@ assert.equal(positiveResult.status,'INTEGRITY_REVALIDATED_LIVE');
 for(const [name,value] of Object.entries(positiveResult.checks)){
   assert.equal(value,true,'positive fixture must pass check: '+name);
 }
+
+
+// Positive live-revalidation fixtures for both Passport datasets. The fixtures
+// intentionally use each dataset's canonical separator and active contract.
+function runPositivePassportFixture(datasetKey,rowSeparator,snapshotId){
+  const values=[['period','office','total'],['2025-01','Kanim A',17]];
+  const csv=values.map(row=>row.map(value=>String(value===null||value===undefined?'':value)).join(',')).join(rowSeparator);
+  const checksum=crypto.createHash('sha256').update(csv).digest('hex');
+  const schemaSignature='schema-'+datasetKey;
+  const sheetName='SHEET_'+datasetKey;
+  const manifest=[
+    ['key','value'],
+    ['snapshot_id',snapshotId],
+    ['backup_spreadsheet_id',snapshotId],
+    ['created_at','2026-12-28T00:00:00+07:00'],
+    ['dataset_key',datasetKey],
+    ['schema_version','7'],
+    ['schema_signature',schemaSignature],
+    ['source_spreadsheet_id','source-'+datasetKey],
+    ['source_sheet',sheetName],
+    ['row_count','1'],
+    ['content_sha256',checksum],
+    ['status','COMPLETE']
+  ];
+  const eventId='event-'+datasetKey;
+  const details={
+    auditEventId:eventId,ok:true,issues:[],datasetKey,snapshotSpreadsheetId:snapshotId,
+    sourceStableDuringVerification:true,
+    manifestFingerprint:crypto.createHash('sha256').update(JSON.stringify(manifest)).digest('hex'),
+    sourceChecksum:checksum,snapshotChecksum:checksum,manifestChecksum:checksum,
+    sourceRowCount:1,snapshotRowCount:1,actor:'operator@example.test',
+    verifiedAt:'2026-12-28T00:00:00+07:00'
+  };
+  const auditRows=[header,[
+    eventId,'2026-12-28T00:00:00+07:00','operator@example.test',
+    'BACKUP_SNAPSHOT_VERIFY',datasetKey,snapshotId,1,'SUCCESS',JSON.stringify(details)
+  ]];
+  const audit={getLastRow:()=>auditRows.length,getDataRange:()=>({getValues:()=>auditRows})};
+  const data={getName:()=>sheetName,getDataRange:()=>({getValues:()=>values})};
+  const registryValues=[
+    ['dataset_key','status','sheet_name','schema_signature'],
+    [datasetKey,'ACTIVE',sheetName,schemaSignature]
+  ];
+  const registry={getDataRange:()=>({getValues:()=>registryValues})};
+  const source={
+    getId:()=> 'source-'+datasetKey,
+    getSheetByName:name=>name==='AUDIT_LOG'?audit:name==='DATASET_REGISTRY'?registry:name===sheetName?data:null
+  };
+  const snap={
+    getSheetByName:name=>name==='SNAPSHOT_MANIFEST'?{getDataRange:()=>({getValues:()=>manifest})}:name===datasetKey?data:null
+  };
+  const utilities={
+    formatDate:value=>value.toISOString(),
+    DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF-8'},
+    computeDigest:(algorithm,value)=>Array.from(crypto.createHash('sha256').update(String(value)).digest()).map(byte=>byte>127?byte-256:byte)
+  };
+  const contract={
+    sheet:data,sheetName,registryRow:registryValues[1],
+    registryIndex:{schema_signature:3},
+    contract:{version:7}
+  };
+  const passportFactory=new Function(
+    'requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities',
+    'LockService','DriveApp','PropertiesService','getActiveDatasetContract_',
+    backup+'\\nreturn getLatestSnapshotVerificationEvidenceV1_;'
+  );
+  const reader=passportFactory(
+    ()=>true,()=>source,{AUDIT_LOG:'AUDIT_LOG',DATASET_REGISTRY:'DATASET_REGISTRY'},
+    {openById:id=>{assert.equal(id,snapshotId);return snap;}},
+    {TZ:'Asia/Jakarta',SHEET_PREFIX:''},utilities,
+    {getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
+    {getFileById:()=>({getParents:()=>{let done=false;return {
+      hasNext:()=>!done,next:()=>{done=true;return {getId:()=> 'folder-positive'};}
+    };}})},
+    {getScriptProperties:()=>({getProperty:key=>key==='BACKUP_FOLDER_ID'?'folder-positive':''})},
+    key=>{assert.equal(key,datasetKey);return contract;}
+  );
+  const result=reader(datasetKey,snapshotId);
+  assert.equal(result.valid,true,datasetKey+' matching live evidence validates');
+  assert.equal(result.integrityVerified,true,datasetKey+' certifies integrity only after live checks');
+  assert.equal(result.status,'INTEGRITY_REVALIDATED_LIVE');
+  for(const [name,value] of Object.entries(result.checks)){
+    assert.equal(value,true,datasetKey+' positive fixture must pass check: '+name);
+  }
+}
+runPositivePassportFixture('PASSPORT_SERVICE_MONTHLY','\n','snapshot-passport-monthly');
+runPositivePassportFixture('PASSPORT_SERVICE_MONTHLY_2025','\\n','snapshot-passport-2025');
