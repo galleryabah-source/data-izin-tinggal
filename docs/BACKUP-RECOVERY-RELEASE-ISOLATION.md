@@ -411,3 +411,8 @@ This entry supersedes prior PR-head and workflow-run references above. The workf
 A further source review confirmed that the failure-audit wrapper preserves and rethrows the original verification exception. The append helper generates the persisted audit event ID and writes it into the serialized details object before appending. Failure-audit persistence is intentionally best-effort: if `AUDIT_LOG` access or append fails, the verification exception remains primary and a durable FAILED event cannot be guaranteed.
 
 **Current decision:** retain Draft status; do not merge or deploy. The latest CI results establish repository-level contract/test success only. They do not establish Google Apps Script runtime behavior, live Drive/Sheets permissions, production deployment mapping, or rollback success. No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation was performed by this refresh.
+
+
+## Scope clarification — Recovery Center UI — 2026-12-28
+
+The final diff includes a small, intentional UI addition in `gas/index.html`: a read-only Snapshot Reconciliation Preview panel and manual scan action. This is part of the Backup/Recovery scope because it exposes `getBackupSnapshotReconciliationPreviewV1` to authorized operators. It is not a general UI redesign or unrelated application feature. The panel renders inventory and review classifications only; it does not delete, repair, restore, or mutate snapshots. The PR description's previous blanket exclusion of all UI changes was too broad and has been corrected.
