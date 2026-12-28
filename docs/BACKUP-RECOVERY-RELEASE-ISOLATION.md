@@ -2,8 +2,9 @@
 
 **Branch:** `release/backup-recovery-production-2026-12-28`  
 **Base:** `main`  
-**Status:** RELEASE CANDIDATE — SELECTED IMPLEMENTATION PORTED; REVIEW REQUIRED  
-**Decision:** No production deployment until the selected code has passed CI and source-level dependency review.
+**Status:** RELEASE CANDIDATE — SOURCE/CI GATES PASSED; PRODUCTION GATES OPEN  
+**PR:** #442  
+**Latest verified head:** `9b1dcb50f0b299976fb13162e556e27ce7c955b7`
 
 ## Objective
 
@@ -11,7 +12,7 @@ Prepare a narrowly scoped release candidate directly from `main`, avoiding the i
 
 ## Required production code scope
 
-The candidate must be limited to the minimum coherent set of changes required for backup/recovery integrity:
+The candidate is limited to the minimum coherent set of changes required for backup/recovery integrity:
 
 - Snapshot creation serialization and authorization.
 - Snapshot verification serialization and source-stability checks.
@@ -22,37 +23,48 @@ The candidate must be limited to the minimum coherent set of changes required fo
 - Recovery Center read-only readiness reporting; restore remains disabled.
 - Contract tests for the above behavior.
 
-Potential source files include `gas/AuditService.gs`, `gas/BackupService.gs`, `gas/BackupRecoveryService.gs`, `gas/DatasetHealthService.gs`, and `gas/PassportGovernanceService.gs`. These are not yet approved for wholesale copying: each file must be diff-reviewed because the development branch also modifies Daily Input, Import, Dataset, Office Reference, Period Closing, Source Connector, `Code.gs`, and UI.
+Only selected hunks were ported. The full source diff was reviewed for scope; unrelated Daily Input, Import, Dataset, Office Reference, Period Closing, Source Connector, and UI features are excluded.
 
-## Dependency audit required before porting
+## Dependency audit
 
-For each candidate change, record:
-1. Exact source commit and hunk from the development branch.
-2. Required helper, permission, schema, or RPC dependency.
-3. Whether that dependency already exists on `main`.
-4. Whether the dependency itself contains unrelated feature changes.
-5. Corresponding automated test.
-6. Production behavior and data-boundary impact.
+Source-level dependency mapping has been completed for the release candidate.
 
-Do not copy an entire changed file from the development branch unless its full diff against `main` is approved as part of this release.
+- Existing dependencies on `main` include the active dataset contract lookup, permission enforcement, audit log schema, and backup configuration.
+- Release-local helpers cover manifest fingerprinting, source fingerprinting, configured-folder membership validation, verification locking, and live evidence correlation.
+- Passport 2025 retains its historical literal backslash-n checksum separator; Passport monthly retains its newline separator. These formats must not be normalized.
+- The recovery reader validates live source, snapshot, manifest, schema, and folder evidence. Audit correlation alone cannot certify integrity.
+
+## Automated verification
+
+At head `9b1dcb50f0b299976fb13162e556e27ce7c955b7`:
+
+- RPC Security Contract workflow: **success**.
+- Repository test suite: **success**.
+- Deploy Google Apps Script validation and `npm test`: **success**.
+- Google Apps Script deployment job: **skipped** because this was a pull-request event. No production deployment is implied.
+
+The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation.
 
 ## Release gates
 
-- [ ] Source-level dependency map completed.
-- [ ] Only approved backup/recovery hunks ported.
-- [ ] Contract tests added to the canonical `npm test` suite.
-- [ ] Latest release-branch CI passes.
-- [ ] Independent review completed.
+- [x] Source-level dependency map completed.
+- [x] Only selected Backup/Recovery hunks ported and scope reviewed.
+- [x] Contract tests included in the canonical `npm test` suite.
+- [x] Latest release-branch CI passes at the recorded head SHA.
+- [x] Source-level review by the implementation owner completed.
+- [ ] Independent review by another reviewer completed.
+- [ ] Runtime Apps Script verification completed in an approved non-production or controlled environment.
 - [ ] Existing production Apps Script version/deployment recorded for rollback.
+- [ ] Rollback procedure and evidence validated.
 - [ ] Production configuration and canonical datasets confirmed unchanged by the release.
 - [ ] Owner explicitly authorizes production release after reviewing the exact PR diff.
 
 ## Explicit exclusions
 
-Do not include unrelated Daily Input, Import, Dataset, Office Reference, Period Closing, Source Connector, or UI changes unless a documented dependency is proven and separately approved.
-
 Do not enable restore. Do not change production Script Properties, canonical monthly datasets, existing backup folders, or production spreadsheet contents during release preparation.
+
+Do not merge or deploy before the remaining release gates and explicit owner approval are complete.
 
 ## Current state
 
-The branch was created from `main`. Selected Backup/Recovery source files and contract tests have since been ported. The release PR is #442. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
+PR #442 remains Draft and unmerged. CI success does not constitute Apps Script runtime evidence or production approval. This document is a release-control record, not a claim that runtime verification, rollback validation, or production deployment has completed.
