@@ -5,6 +5,30 @@ function appendSnapshotVerificationAuditV1_(result){
   return eventId;
 }
 
+function runSnapshotVerificationWithFailureAuditV1_(datasetKey,snapshotSpreadsheetId,work){
+  try{return work();}
+  catch(error){
+    const message=String(error&&error.message||error||'SNAPSHOT_VERIFICATION_FAILED');
+    let actor='system';
+    try{const user=getCurrentUser_();actor=String(user&&user.email||'system');}catch(actorError){}
+    const failure={
+      ok:false,
+      auditEventId:Utilities.getUuid(),
+      verifiedAt:nowIso_(),
+      actor,
+      datasetKey:String(datasetKey||''),
+      snapshotSpreadsheetId:String(snapshotSpreadsheetId||''),
+      sourceRowCount:0,
+      snapshotRowCount:0,
+      sourceStableDuringVerification:false,
+      issues:['VERIFICATION_EXCEPTION:'+message],
+      verificationError:message
+    };
+    try{appendSnapshotVerificationAuditV1_(failure);}catch(auditError){}
+    throw error;
+  }
+}
+
 function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheetId){
   return withSnapshotVerificationLockV1_(()=>getLatestSnapshotVerificationEvidenceLockedV1_(datasetKey,snapshotSpreadsheetId));
 }
@@ -294,7 +318,7 @@ function withSnapshotVerificationLockV1_(work){
 
 function verifyResidencePermitSnapshot(snapshotSpreadsheetId){
   const snapshotId=String(snapshotSpreadsheetId||'').trim();
-  return withSnapshotVerificationLockV1_(()=>verifyResidencePermitSnapshotLocked_(snapshotId));
+  return withSnapshotVerificationLockV1_(()=>runSnapshotVerificationWithFailureAuditV1_('RESIDENCE_PERMIT_SERVICE_MONTHLY',snapshotId,()=>verifyResidencePermitSnapshotLocked_(snapshotId)));
 }
 
 function verifyResidencePermitSnapshotLocked_(snapshotSpreadsheetId){
