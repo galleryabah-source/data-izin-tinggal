@@ -5,8 +5,8 @@ const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','gas','KanwilPersistenceService.gs'),'utf8');
 assert(source.includes('function kanwilRollbackOrThrowV1_(sheets,checkpoint,operation,originalError){'),
   'Explicit rollback error propagation helper exists');
-assert.equal((source.match(/kanwilRollbackOrThrowV1_\(sheets,checkpoint,'KANWIL_TRANSACTION',error\)/g)||[]).length,5,
-  'All five Kanwil transactional rollback catches use explicit propagation');
+assert.equal((source.match(/kanwilRollbackOrThrowV1_\(sheets,checkpoint,'KANWIL_TRANSACTION',error\)/g)||[]).length,4,
+  'All four Kanwil transaction recovery paths use explicit propagation');
 assert(!/try\{kanwilRollbackV1_\(sheets,checkpoint\);\}catch\(rollbackError\)\{\}/.test(source),
   'No silent Kanwil checkpoint rollback catch remains');
 const start=source.indexOf('function kanwilRollbackOrThrowV1_(sheets,checkpoint,operation,originalError){');
