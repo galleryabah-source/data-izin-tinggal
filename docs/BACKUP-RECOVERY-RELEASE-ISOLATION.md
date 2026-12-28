@@ -4,8 +4,7 @@
 **Base:** `main`  
 **Status:** RELEASE CANDIDATE — LATEST CODE CI PASSED; PRODUCTION GATES OPEN  
 **PR:** #442  
-**Verified source-bearing head:** `749b0864e4701e775def7b825d040cf14f820309`  
-**Current PR head:** documentation-only commit `ce724c7d6e5e877c36e9811159e70b06b1eff08e`
+**Verified PR head:** `66c70542e04d84c2a34c1f2e1a2d2726af9cfc0e`
 
 ## Objective
 
@@ -37,15 +36,13 @@ Source-level dependency mapping has been completed for the release candidate.
 
 ## Automated verification
 
-Verified on source-bearing head `749b0864e4701e775def7b825d040cf14f820309` (the source changes tested by these workflows; subsequent PR commits are documentation-only):
+Verified on the exact current PR head `66c70542e04d84c2a34c1f2e1a2d2726af9cfc0e`:
 
-- RPC Security Contract workflow run `52250998813`: **success**; job “RPC manifest and guard contract” completed successfully, including the repository test suite.
-- Deploy Google Apps Script workflow run `52250998737`: validation job **success**, including `npm test`.
+- RPC Security Contract workflow run `52251368339`: **success**; job “RPC manifest and guard contract” completed successfully and ran the repository test suite.
+- Deploy Google Apps Script workflow run `52251368255`: validation job **success**, including `npm test`.
 - Google Apps Script deployment job: **skipped** because this was a pull-request event. No production deployment is implied.
 
-The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation.
-
-The current documentation-only PR head does not alter production source code. The CI claims above are tied to the source-bearing head stated above, not to a claim that a workflow ran for every documentation-only commit.
+The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation. The test currently proves fail-closed behavior when the canonical source cannot be reopened; it does not yet provide a positive end-to-end fixture in which every live revalidation check passes. This is a test-coverage improvement opportunity, not evidence of a production defect.
 
 ## Release gates
 
