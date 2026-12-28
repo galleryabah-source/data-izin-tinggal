@@ -139,3 +139,8 @@ Affected functions:
 - `createPassportServiceMonthly2025SnapshotLocked_`
 
 The serialization contract test now requires the explicit flag and rejects the old message-regex heuristic. This change is source/test hardening only; no production artifacts or canonical data were touched. CI for this new head must pass before this correction is treated as verified.
+
+
+## CI finding on explicit finalization ownership — 2026-12-28
+
+The first CI attempt after introducing `finalizationStarted` failed in `snapshot-create-serialization-contract.test.js`: its older declaration assertion still expected the exact text `let manifest=null;`. The source now correctly declares `let manifest=null,finalizationStarted=false;`. This was a stale test assertion, not a runtime failure in the snapshot implementation. The assertion was updated in commit `6651a715fb745fdab73e86dcf4b30f189429001a`. The corrected head is awaiting fresh workflow results; do not mark the finalization ownership correction CI-verified until both required workflows pass.
