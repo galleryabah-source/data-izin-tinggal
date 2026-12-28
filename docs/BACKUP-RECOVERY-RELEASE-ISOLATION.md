@@ -185,3 +185,8 @@ The response declares `readOnly:true`, `restoreEnabled:false`, and `PREVIEW_ONLY
 ## Recovery Center UI integration — 2026-12-28
 
 The read-only reconciliation preview is now exposed in `gas/index.html` as a manually triggered “Snapshot Reconciliation Preview” panel. The scan is not automatic on page load; an authorized operator explicitly invokes it. The UI displays file name, dataset, manifest status, classification/reason, creation timestamp, spreadsheet ID, and the 200-item truncation indicator. UI contract assertions were added to the reconciliation preview test. No deletion, repair, restore, or audit mutation is exposed.
+
+
+## Snapshot audit lifecycle correlation — 2026-12-28
+
+The read-only reconciliation inventory now builds an in-memory index of existing audit rows for `BACKUP_SNAPSHOT_CREATE`, `BACKUP_SNAPSHOT_FINALIZE`, and `BACKUP_SNAPSHOT_VERIFY`, keyed by dataset and snapshot spreadsheet ID (`batch_id`). Each inventory item exposes event count and the latest observed status for each lifecycle action. The Recovery Center displays this summary. Missing audit rows are reported as no matching events; an unreadable or incompatible audit log is reported as unavailable. This is correlation metadata only: it does not establish snapshot integrity, replace the live verification evidence reader, or automatically classify/delete/repair an orphan. No audit rows or snapshot artifacts are modified.
