@@ -286,3 +286,10 @@ On code/test head `065483b41c6964a86730b600b4812b22d2854baf`:
 - RPC Security Contract run `52259090373` (939): **success**, repository test suite completed.
 
 This validates Node contract behavior and the PR validation job, not live Apps Script deployment mapping, the clasp CLI against production, or runtime application behavior. No production deployment or rollback was executed.
+
+
+## Runtime UAT plan linked to release gate — 2026-12-28
+
+The isolated runtime plan is now included at `docs/BACKUP-RECOVERY-RUNTIME-UAT-PLAN.md`. It defines 15 UAT cases covering successful snapshot lifecycle, checksum and manifest tampering, folder/identity guards, incomplete/duplicate manifest state, permission denial, failure compensation, concurrent creation, and Recovery Center readiness semantics.
+
+The plan explicitly requires a dedicated UAT deployment, synthetic-only source data, a separate UAT backup folder, and no production identifiers or credentials. It remains **PREPARED — NOT EXECUTED**. No UAT resources were created, no runtime test was run, and no production data or deployment was touched. UAT execution requires separate owner approval and confirmed isolated resource IDs.
