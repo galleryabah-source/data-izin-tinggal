@@ -1,4 +1,4 @@
-function getSnapshotManifestFingerprintV1_(manifestValues){
+function appendSnapshotVerificationAuditV1_(result){\n  const eventId=Utilities.getUuid();\n  result.auditEventId=eventId;\n  appendAudit_('BACKUP_SNAPSHOT_VERIFY',result.datasetKey,result.snapshotSpreadsheetId,result.sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result),eventId);\n  return eventId;\n}\nfunction getSnapshotManifestFingerprintV1_(manifestValues){
   const rows=(manifestValues||[]).map(row=>(row||[]).map(value=>value instanceof Date?Utilities.formatDate(value,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):String(value===null||value===undefined?'':value)));
   return sha256Hex_(JSON.stringify(rows));
 }
@@ -265,7 +265,7 @@ function verifyResidencePermitSnapshotLocked_(snapshotSpreadsheetId){
     manifestSchemaSignature:String(manifestMap.schema_signature||''),
     issues
   };
-  result.auditEventId=appendAudit_('BACKUP_SNAPSHOT_VERIFY',datasetKey,snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result));
+  appendSnapshotVerificationAuditV1_(result);
   Logger.log(JSON.stringify(result));
   return result;
 }
