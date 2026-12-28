@@ -234,3 +234,27 @@ jobs:
             artifacts/previous-production-version.txt
           if-no-files-found: error
           retention-days: 90
+
+      - name: Write deployment execution status
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p artifacts
+          {
+            printf 'job_status=%s\\n' "$JOB_STATUS"
+            printf 'run_id=%s\\n' "$GITHUB_RUN_ID"
+            printf 'run_attempt=%s\\n' "$GITHUB_RUN_ATTEMPT"
+            printf 'commit_sha=%s\\n' "$GITHUB_SHA"
+            printf 'ref=%s\\n' "$GITHUB_REF"
+            printf 'deployment_verification=see deployment-evidence.json when present\\n'
+          } > artifacts/deployment-run-status.txt
+
+      - name: Upload deployment execution status
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: deployment-run-status-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/deployment-run-status.txt
+          if-no-files-found: error
+          retention-days: 90
