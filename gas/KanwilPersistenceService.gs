@@ -144,6 +144,13 @@ function kanwilAssertCsvRowsMatchV1_(clientRows,serverRows){
   });
   return true;
 }
+function kanwilFindUniqueIdempotencyRowV1_(rows,keyIndex,key){
+  const target=String(key||'');
+  if(!target)return null;
+  const matches=(rows||[]).filter(row=>String(row[keyIndex]||'')===target);
+  if(matches.length>1)throw new Error('KANWIL_STAGING_IDEMPOTENCY_KEY_DUPLICATE');
+  return matches.length?matches[0]:null;
+}
 function kanwilBuildExistingIdempotencyIndexV1_(rows,keyIndex,hashIndex){
   const index=new Map();
   (rows||[]).forEach(row=>{
@@ -313,7 +320,7 @@ function saveKanwilApplication(payload){
   const hash=kanwilHashV1_(p),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
-    const existing=values.slice(1).find(r=>String(r[h.idempotency_key]||'')===submissionId);
+    const existing=kanwilFindUniqueIdempotencyRowV1_(values.slice(1),h.idempotency_key,submissionId);
     if(existing){
       if(String(existing[h.payload_sha256]||'')!==hash)throw new Error('KANWIL_IDEMPOTENCY_CONFLICT');
       const persistedBatches=sheets.batches.getDataRange().getValues(),persistedBatchHeader=kanwilHeader_(sheets.batches);
