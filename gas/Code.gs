@@ -1,12 +1,22 @@
 function doGet(e){let view=e&&e.parameter&&String(e.parameter.view||'').toLowerCase();if(view==='daily')requirePermission_('daily.read');else if(view==='kanwil')requireBackOfficeAccess_();else if(view!=='tv'&&view!=='tv-mobile'){const current=getCurrentUser_();if(current.authenticated&&current.permissions.includes('daily.read')&&!['ADMIN','SUPERVISOR'].includes(current.role))view='daily';else requireBackOfficeAccess_();}const file=view==='tv'?'tv':view==='tv-mobile'?'tv-mobile':view==='kanwil'?'KanwilEntry':'index';const title=view==='tv'?'INTAL TV · Command Display':view==='tv-mobile'?'INTAL TV Mobile · Command Display':view==='daily'?'Input Harian · Data Izin Tinggal':APP.NAME;const template=HtmlService.createTemplateFromFile(file);template.WEB_APP_URL=ScriptApp.getService().getUrl();return template.evaluate().setTitle(title).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);}
 function setupApp_(){
-  const props=PropertiesService.getScriptProperties();
-  const id=String(props.getProperty('SPREADSHEET_ID')||'').trim();
-  const ss=id?SpreadsheetApp.openById(id):SpreadsheetApp.getActiveSpreadsheet();
-  if(!ss)throw new Error('SPREADSHEET_ID belum dikonfigurasi pada Script Properties.');
-  props.setProperty('SPREADSHEET_ID',ss.getId());
-  initializeSchema_(ss); seedSecurity_(); seedDictionary_();
-  return {ok:true,spreadsheetId:ss.getId()};
+  // Editor-only maintenance entrypoint. Never infer the canonical database from
+  // the active spreadsheet: the explicit Script Property is the sole authority.
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const props=PropertiesService.getScriptProperties();
+    const id=String(props.getProperty('SPREADSHEET_ID')||'').trim();
+    if(!id)throw new Error('SPREADSHEET_ID_REQUIRED: configure the canonical database ID explicitly before setup.');
+    const ss=SpreadsheetApp.openById(id);
+    if(!ss||String(ss.getId())!==id)throw new Error('SPREADSHEET_IDENTITY_MISMATCH');
+    initializeSchema_(ss);
+    seedSecurity_();
+    seedDictionary_();
+    return {ok:true,spreadsheetId:id};
+  }finally{
+    lock.releaseLock();
+  }
 }
 function initializeSchema_(ss){
   const schemas={
@@ -72,9 +82,21 @@ function seedDictionary_(){
     ['penerbitan','Penerbitan','PENERBITAN;JUMLAH PENERBITAN','INTEGER','TRUE','','integer','INTERNAL','TRUE','TRUE','','1'],
     ['total','Total','TOTAL','INTEGER','FALSE','','derived_integer','INTERNAL','TRUE','TRUE','','1']
   ];
-  const existing=sh.getDataRange().getValues(),byKey={};
-  for(let r=1;r<existing.length;r++)byKey[String(existing[r][idx.canonical_key]||'')]=r+1;
-  rows.forEach(row=>{const key=row[0],target=byKey[key];if(target)sh.getRange(target,1,1,row.length).setValues([row]);else sh.appendRow(row);});
+  if(idx.canonical_key===undefined)throw new Error('DATA_DICTIONARY_SCHEMA_MISMATCH');
+  const existing=sh.getDataRange().getValues(),existingKeys=new Set();
+  for(let r=1;r<existing.length;r++){
+    const key=String(existing[r][idx.canonical_key]||'').trim();
+    if(key)existingKeys.add(key);
+  }
+  // Seed only missing canonical keys. Existing dictionary values may contain
+  // approved local aliases, classifications, or transformations and are not
+  // overwritten by a routine setup run.
+  rows.forEach(row=>{
+    const key=String(row[0]||'').trim();
+    if(!key||existingKeys.has(key))return;
+    sh.appendRow(row);
+    existingKeys.add(key);
+  });
 }
 function getBootstrap(){const u=requireBackOfficeAccess_();return {app:{name:APP.NAME,version:APP.VERSION,timezone:APP.TZ},user:u,permissions:u.permissions};}
 function getDailyBootstrap(){const u=requirePermission_('daily.read');return {app:{name:APP.NAME,version:APP.VERSION,timezone:APP.TZ},user:u,permissions:u.permissions,scope:'DAILY_INPUT_ONLY'};}
