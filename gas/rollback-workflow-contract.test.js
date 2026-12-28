@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const workflow=fs.readFileSync('.github/workflows/rollback-gas.yml','utf8');
+const deployWorkflow=fs.readFileSync('.github/workflows/deploy-gas.yml','utf8');
 assert(workflow.includes('workflow_dispatch:'),'rollback is manual-dispatch only');
 assert(workflow.includes("if: github.ref == 'refs/heads/main'"),'rollback can only run from main');
 assert(workflow.includes('environment: production'),'rollback requires production environment approval controls');
@@ -21,4 +22,11 @@ assert(workflow.includes('rollback-evidence.json'),'rollback writes an evidence 
 assert(workflow.includes('deployments-before.txt')&&workflow.includes('deployments-after.txt'),'rollback captures deployment mapping before and after');
 assert(workflow.includes('grep -Fq "@$TARGET_VERSION"'),'rollback verifies the deployed mapping points to the requested version');
 assert(workflow.includes('fs.writeFileSync("../artifacts/rollback-evidence.json"'),'rollback evidence is written to the uploaded artifact directory');
-console.log('Apps Script rollback workflow contract: PASS');
+assert(deployWorkflow.includes('Capture current production version for rollback'),'deployment captures the existing production version before source push');
+assert(deployWorkflow.includes('Upload pre-deployment rollback evidence'),'pre-deployment rollback target is persisted before mutation');
+assert(deployWorkflow.includes('PREVIOUS_APPS_SCRIPT_VERSION'),'previous immutable version is recorded in deployment evidence');
+assert(deployWorkflow.includes('Current production version is not present in the retained immutable version list'),'deployment fails closed without a retained rollback version');
+assert(deployWorkflow.includes('Verify deployed production version and capture mapping'),'deployment verifies its post-update version mapping');
+assert(deployWorkflow.includes('deployments-before.txt')&&deployWorkflow.includes('deployments-after.txt'),'deployment evidence contains before and after mappings');
+assert(deployWorkflow.includes('artifacts/deployments-before.txt')&&deployWorkflow.includes('artifacts/deployments-after.txt'),'deployment mapping evidence is included in the uploaded artifact');
+console.log('Apps Script rollback and deployment evidence workflow contract: PASS');
