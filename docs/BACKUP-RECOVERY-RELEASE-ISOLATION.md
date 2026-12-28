@@ -180,3 +180,8 @@ Current classifications deliberately remain review-only:
 - COMPLETE manifest that still requires live verification evidence.
 
 The response declares `readOnly:true`, `restoreEnabled:false`, and `PREVIEW_ONLY_NO_DELETE_NO_REPAIR`. It performs no trash, delete, manifest repair, audit append, or spreadsheet write. A COMPLETE manifest is not treated as proof of integrity. This is an inventory preview, not an automated orphan detector or reconciler; manual/external Drive files outside the configured folder and files whose names do not match the known prefixes are not enumerated. CI and UI integration remain pending.
+
+
+## Recovery Center UI integration — 2026-12-28
+
+The read-only reconciliation preview is now exposed in `gas/index.html` as a manually triggered “Snapshot Reconciliation Preview” panel. The scan is not automatic on page load; an authorized operator explicitly invokes it. The UI displays file name, dataset, manifest status, classification/reason, creation timestamp, spreadsheet ID, and the 200-item truncation indicator. UI contract assertions were added to the reconciliation preview test. No deletion, repair, restore, or audit mutation is exposed.
