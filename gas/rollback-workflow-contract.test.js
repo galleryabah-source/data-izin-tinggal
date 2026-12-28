@@ -5,7 +5,7 @@ const workflow=fs.readFileSync('.github/workflows/rollback-gas.yml','utf8');
 const deployWorkflow=fs.readFileSync('.github/workflows/deploy-gas.yml','utf8');
 assert(workflow.includes('workflow_dispatch:'),'rollback is manual-dispatch only');
 assert(workflow.includes("if: github.ref == 'refs/heads/main'"),'rollback can only run from main');
-assert(workflow.includes('environment: production'),'rollback requires production environment approval controls');
+assert(workflow.includes('environment: production'),'rollback job is bound to the production GitHub environment');
 assert(workflow.includes('target_version:'),'operator must select an existing version');
 assert(workflow.includes('reason:'),'operator must provide a rollback reason');
 assert(workflow.includes('concurrency:'),'rollback serializes against deployment');
