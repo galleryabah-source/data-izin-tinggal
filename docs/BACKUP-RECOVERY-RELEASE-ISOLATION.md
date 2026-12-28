@@ -317,3 +317,16 @@ CI on code/test head 920ad114b19d0b3e777626f88fa51af964349667:
 - Deploy Google Apps Script run 52260943478 (1556): validation and npm test **success**; production deploy job **skipped** for the pull-request event.
 
 No production deployment or rollback was executed. Runtime UAT remains PREPARED — NOT EXECUTED; the live clasp output contract, isolated Apps Script runtime behavior, independent review, and production environment protection remain open release gates.
+
+
+## Reverse-rollback retained-version guard and line-boundary correction — 2026-12-28
+
+Rollback preflight now requires both the requested target version and the currently active production version to exist in the retained immutable Apps Script version list. The current version is needed as a verified reverse-rollback target if the rollback itself must be undone.
+
+A source review caught a shell-formatting regression in the new guard: the `printf` format had two backslashes, which would emit a literal `\\n` instead of preserving one output line per version. It has been corrected to `printf '%s\\n' "$versions"`, and `gas/rollback-workflow-contract.test.js` now asserts this exact line-boundary contract.
+
+CI on head `65ee4c6d4411629d7262829006c8aaf6db442285`:
+- RPC Security Contract run `52261908041` (960): **success**, repository test suite passed.
+- Deploy Google Apps Script run `52261908038` (1561): **success**, validation and `npm test` passed; production deployment job was skipped for the pull-request event.
+
+This verifies the repository contract suite and workflow source assertions. It does not verify actual `clasp versions` / `clasp deployments` output from the live Apps Script project. Runtime UAT remains PREPARED — NOT EXECUTED. No production deployment, rollback, restore activation, or canonical data mutation was performed.
