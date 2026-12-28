@@ -137,6 +137,7 @@ function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
   const dataSheet=snapshot.getSheetByName('PASSPORT_SERVICE_MONTHLY'),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');if(!dataSheet)throw new Error('SNAPSHOT_DATASET_SHEET_NOT_FOUND');if(!manifest)throw new Error('SNAPSHOT_MANIFEST_NOT_FOUND');
   const mv=manifest.getDataRange().getValues(),mm={},manifestKeys=new Set();let duplicateManifestKeys=false;mv.slice(1).forEach(r=>{const key=String(r[0]||'');if(!key)return;if(manifestKeys.has(key))duplicateManifestKeys=true;manifestKeys.add(key);mm[key]=String(r[1]??'');});
   const snapshotValues=dataSheet.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v)),snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n'),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1),issues=[];
+  if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');
   if(mm.backup_spreadsheet_id!==snapshotId)issues.push('Manifest backup_spreadsheet_id tidak cocok dengan file yang diminta.');
   if(mm.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(mm.dataset_key!=='PASSPORT_SERVICE_MONTHLY')issues.push('Manifest dataset_key berbeda.');
@@ -205,7 +206,7 @@ function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
   const dataSheet=snapshot.getSheetByName(datasetKey),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');if(!dataSheet)throw new Error('SNAPSHOT_DATASET_SHEET_NOT_FOUND');if(!manifest)throw new Error('SNAPSHOT_MANIFEST_NOT_FOUND');
   const mv=manifest.getDataRange().getValues(),mm={},manifestKeys=new Set();let duplicateManifestKeys=false;mv.slice(1).forEach(r=>{const key=String(r[0]||'');if(!key)return;if(manifestKeys.has(key))duplicateManifestKeys=true;manifestKeys.add(key);mm[key]=String(r[1]??'');});
   const snapshotValues=dataSheet.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
-  const snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1),issues=[];if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');
+  const snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1),issues=[];if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');
   if(mm.backup_spreadsheet_id!==snapshotId)issues.push('Manifest backup_spreadsheet_id tidak cocok dengan file yang diminta.');
   if(mm.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(mm.dataset_key!==datasetKey)issues.push('Manifest dataset_key berbeda.');
