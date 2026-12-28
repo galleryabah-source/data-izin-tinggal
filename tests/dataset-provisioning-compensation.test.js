@@ -16,6 +16,7 @@ function fixture(options){
   const state={exists:true,rows:options.rows||[['periode','kantor_imigrasi','total']],deleted:0};
   const sheet={
     getLastRow:()=>state.rows.length,
+    getLastColumn:()=>state.rows.reduce((max,row)=>Math.max(max,row.length),0),
     getRange:()=>({getValues:()=>state.rows.map(row=>row.slice())})
   };
   const ss={
@@ -38,6 +39,10 @@ assert.equal(populated.state.deleted,0,'sheet with data is never deleted');
 const drifted=fixture({rows:[['wrong','header','shape']]});
 assert.throws(()=>cleanup(drifted.ss,'DATA_TEST',schema,true),/DATASET_PROVISIONING_CLEANUP_UNSAFE/);
 assert.equal(drifted.state.deleted,0,'sheet with mismatched header is never deleted');
+const extraColumn=fixture({rows:[['periode','kantor_imigrasi','total','unexpected'] ]});
+assert.throws(()=>cleanup(extraColumn.ss,'DATA_TEST',schema,true),/DATASET_PROVISIONING_CLEANUP_UNSAFE/);
+assert.equal(extraColumn.state.deleted,0,'sheet with extra populated columns is never deleted');
+
 const ensure=fn('ensureDatasetLockedV1_');
 assert.ok(ensure.includes('createdSheet=!sh'),'provisioning records whether it created the sheet');
 assert.ok(ensure.indexOf('getDatasetBySignature_(schema.signature)')<ensure.indexOf('cleanupUnregisteredDatasetSheetV1_'),
