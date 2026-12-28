@@ -1,0 +1,125 @@
+name: Rollback Google Apps Script Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: Existing immutable Apps Script version number to restore
+        required: true
+        type: string
+      reason:
+        description: Incident/change reference and reason for rollback
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Match deploy-gas.yml so deploy and rollback cannot update the same deployment concurrently.
+concurrency:
+  group: deploy-gas-refs/heads/main
+  cancel-in-progress: false
+
+env:
+  APPS_SCRIPT_DEPLOYMENT_ID: "AKfycbzwhcpZWp8LhyidPFsvqwBQ6ZrgXjEB60NkyNmaQYsiewsvm9uZ_pwPdrG5xZINF2NK"
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - run: npm install -g @google/clasp
+
+      - name: Configure clasp credentials
+        working-directory: gas
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLASPRC_JSON"
+          test -n "$APPS_SCRIPT_ID"
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '%s' "{\"scriptId\":\"$APPS_SCRIPT_ID\"}" > .clasp.json
+
+      - name: Validate existing rollback target
+        working-directory: gas
+        env:
+          TARGET_VERSION: ${{ inputs.target_version }}
+          ROLLBACK_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TARGET_VERSION" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::target_version must be a positive integer."
+            exit 1
+          fi
+          if [ -z "${ROLLBACK_REASON//[[:space:]]/}" ]; then
+            echo "::error::A non-empty rollback reason is required."
+            exit 1
+          fi
+          versions="$(clasp versions)"
+          printf '%s\n' "$versions"
+          if ! printf '%s\n' "$versions" | awk -v target="$TARGET_VERSION" '$1 == target && $2 == "-" { found=1 } END { exit !found }'; then
+            echo "::error::Requested rollback version does not exist in this Apps Script project."
+            exit 1
+          fi
+          deployments="$(clasp deployments)"
+          printf '%s\n' "$deployments" > "$RUNNER_TEMP/deployments-before.txt"
+          echo "Rollback target exists. Existing deployment mapping captured before update."
+
+      - name: Update the existing production deployment to the selected version
+        working-directory: gas
+        env:
+          TARGET_VERSION: ${{ inputs.target_version }}
+          ROLLBACK_REASON: ${{ inputs.reason }}
+          APPS_SCRIPT_DEPLOYMENT_ID: ${{ env.APPS_SCRIPT_DEPLOYMENT_ID }}
+        run: |
+          set -euo pipefail
+          clasp deploy \
+            --deploymentId "$APPS_SCRIPT_DEPLOYMENT_ID" \
+            --versionNumber "$TARGET_VERSION" \
+            --description "Rollback to version $TARGET_VERSION — $ROLLBACK_REASON"
+
+      - name: Capture rollback evidence
+        env:
+          TARGET_VERSION: ${{ inputs.target_version }}
+          ROLLBACK_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          clasp deployments > artifacts/deployments-after.txt
+          cp "$RUNNER_TEMP/deployments-before.txt" artifacts/deployments-before.txt
+          node <<'NODE'
+          const fs = require('fs');
+          const evidence = {
+            evidenceVersion: "1",
+            operation: "EXISTING_DEPLOYMENT_VERSION_ROLLBACK",
+            repository: process.env.GITHUB_REPOSITORY,
+            workflow: process.env.GITHUB_WORKFLOW,
+            runId: Number(process.env.GITHUB_RUN_ID),
+            runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+            commitSha: process.env.GITHUB_SHA,
+            ref: process.env.GITHUB_REF,
+            environment: "production",
+            appsScriptDeploymentId: process.env.APPS_SCRIPT_DEPLOYMENT_ID,
+            targetVersion: Number(process.env.TARGET_VERSION),
+            reason: process.env.ROLLBACK_REASON
+          };
+          fs.writeFileSync("artifacts/rollback-evidence.json", JSON.stringify(evidence, null, 2) + "\n");
+          NODE
+
+      - name: Upload rollback evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: apps-script-rollback-evidence-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
