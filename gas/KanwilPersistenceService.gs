@@ -165,9 +165,32 @@ function kanwilRollbackOrThrowV1_(sheets,checkpoint,operation,originalError){
       '; rollback='+String(rollbackError&&rollbackError.message||rollbackError));
   }
 }
-function kanwilRecoverFileImportFailureV1_(sheets,checkpoint,driveFile,originalError){
+function kanwilRollbackOwnedRowsV1_(sheets,ownedRows){
+  const failures=[],removed={};
+  Object.keys(ownedRows||{}).forEach(name=>{
+    const sheet=sheets[name],spec=ownedRows[name]||{};
+    if(!sheet){failures.push(name+':SHEET_MISSING');return;}
+    const headers=kanwilHeader_(sheet),identityIndex=headers[spec.identityField];
+    if(identityIndex===undefined){failures.push(name+':IDENTITY_COLUMN_MISSING:'+String(spec.identityField||''));return;}
+    const expected=new Set((Array.isArray(spec.ids)?spec.ids:[]).map(value=>String(value||'')).filter(Boolean));
+    const values=sheet.getDataRange().getValues(),found=new Map();
+    values.slice(1).forEach((row,index)=>{
+      const id=String(row[identityIndex]||'');
+      if(expected.has(id)){const list=found.get(id)||[];list.push(index+2);found.set(id,list);}
+    });
+    const duplicateIds=[];
+    found.forEach((rows,id)=>{if(rows.length!==1)duplicateIds.push(id);});
+    if(duplicateIds.length){failures.push(name+':IDENTITY_NOT_UNIQUE:'+duplicateIds.join(','));return;}
+    const rowNumbers=Array.from(found.values()).flat().sort((a,b)=>b-a);
+    rowNumbers.forEach(rowNumber=>sheet.deleteRow(rowNumber));
+    removed[name]=rowNumbers.length;
+  });
+  if(failures.length)throw new Error('KANWIL_IDENTITY_ROLLBACK_FAILED:'+failures.join('; '));
+  return {ok:true,removed};
+}
+function kanwilRecoverFileImportFailureV1_(sheets,checkpoint,driveFile,originalError,ownedRows){
   const failures=[];
-  try{kanwilRollbackV1_(sheets,checkpoint);}
+  try{if(ownedRows)kanwilRollbackOwnedRowsV1_(sheets,ownedRows);else kanwilRollbackV1_(sheets,checkpoint);}
   catch(rollbackError){failures.push('sheet_rollback='+String(rollbackError&&rollbackError.message||rollbackError));}
   if(driveFile){
     const fileId=String(driveFile.getId?driveFile.getId():'');
@@ -219,7 +242,9 @@ function kanwilResolveBatchScopeV1_(batchRows,batchHeader,batchId,configuredScop
   return persistedScope;
 }
 function kanwilAppendAuditV1_(sheets,batchId,recordId,stagingId,actor,action,reason,correlationId,fileId){
-  sheets.audit.appendRow([Utilities.getUuid(),batchId||'',fileId||'',recordId||'',stagingId||'',actor,action,kanwilSafeCellTextV1_(reason||''),correlationId,nowIso_()]);
+  const auditId=Utilities.getUuid();
+  sheets.audit.appendRow([auditId,batchId||'',fileId||'',recordId||'',stagingId||'',actor,action,kanwilSafeCellTextV1_(reason||''),correlationId,nowIso_()]);
+  return auditId;
 }
 function kanwilIsExplicitOwnerV1_(user){
   const email=String(user&&user.email||'').trim().toLowerCase();
@@ -454,7 +479,7 @@ function saveKanwilImportBatch(payload){
       server_verified_sha256:'',created_by:user.email,created_at:now};
     const fileRow=KANWIL_STAGING_SHEETS_V1.files.map(k=>fileValues[k]??'');
     const checkpoint=kanwilCheckpointV1_(sheets,['batches','files','staging','events','audit']);
-    let driveFile=null;
+    let driveFile=null,auditId=null;
     try{
       const blob=Utilities.newBlob(bytes,mime,fileName);
       driveFile=folder.createFile(blob);
@@ -470,9 +495,15 @@ function saveKanwilImportBatch(payload){
       sheets.batches.appendRow(batchRow);sheets.files.appendRow(persistedFileRow);
       sheets.staging.getRange(sheets.staging.getLastRow()+1,1,stageRows.length,stageRows[0].length).setValues(stageRows);
       sheets.events.getRange(sheets.events.getLastRow()+1,1,eventRows.length,eventRows[0].length).setValues(eventRows);
-      kanwilAppendAuditV1_(sheets,batchId,'','',user.email,'FILE_IMPORT','Imported '+stageRows.length+' rows; '+invalidCount+' require validation',correlationId,fileId);
+      auditId=kanwilAppendAuditV1_(sheets,batchId,'','',user.email,'FILE_IMPORT','Imported '+stageRows.length+' rows; '+invalidCount+' require validation',correlationId,fileId);
     }catch(error){
-      kanwilRecoverFileImportFailureV1_(sheets,checkpoint,driveFile,error);
+      kanwilRecoverFileImportFailureV1_(sheets,checkpoint,driveFile,error,{
+        batches:{identityField:'batch_id',ids:[batchId]},
+        files:{identityField:'file_id',ids:[fileId]},
+        staging:{identityField:'staging_id',ids:stageRows.map(row=>row[KANWIL_STAGING_SHEETS_V1.staging.indexOf('staging_id')])},
+        events:{identityField:'event_id',ids:eventRows.map(row=>row[0])},
+        audit:{identityField:'audit_id',ids:auditId?[auditId]:[]}
+      });
       throw new Error('KANWIL_IMPORT_WRITE_FAILED: '+String(error&&error.message||error));
     }
     return {ok:true,batchId,fileId,driveFileId:driveFile.getId(),driveFileUrl:driveFile.getUrl(),storageStatus:'STORED',serverVerifiedSha256:sha,inserted:stageRows.length,validCount,invalidCount,state:invalidCount?'VALIDATION_REQUIRED':'REVIEW_REQUIRED',sourceEvidenceStatus,sourceDataRowCount:sourceDataRowCount===null?null:sourceDataRowCount,parsedRecordCount:records.length,sourceRowManifestSha256};
