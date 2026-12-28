@@ -112,3 +112,96 @@ for(const invalidDetails of ['null','[]','"text"','{broken-json']){
 }
 
 console.log('Snapshot verification evidence reader contract: PASS');
+
+
+
+// Positive end-to-end fixture: a current Residence source, snapshot, manifest,
+// audit event, schema signature, and configured Drive folder all agree.
+const positiveValues=[['period','office','total'],['2026-01','A',12]];
+const positiveCsv=positiveValues.map(row=>row.map(value=>String(value===null||value===undefined?'':value)).join(',')).join('\n');
+const positiveChecksum=crypto.createHash('sha256').update(positiveCsv).digest('hex');
+const positiveManifest=[
+  ['key','value'],
+  ['snapshot_id','snapshot-positive'],
+  ['backup_spreadsheet_id','snapshot-positive'],
+  ['created_at','2026-12-28T00:00:00+07:00'],
+  ['dataset_key','RESIDENCE_PERMIT_SERVICE_MONTHLY'],
+  ['schema_version','1'],
+  ['schema_signature','schema-signature-1'],
+  ['source_spreadsheet_id','source-positive'],
+  ['source_sheet','RESIDENCE_PERMIT_SERVICE_MONTHLY'],
+  ['row_count','1'],
+  ['content_sha256',positiveChecksum],
+  ['status','COMPLETE']
+];
+const positiveEventId='event-positive-001';
+const positiveDetails={
+  auditEventId:positiveEventId,ok:true,issues:[],
+  datasetKey:'RESIDENCE_PERMIT_SERVICE_MONTHLY',
+  snapshotSpreadsheetId:'snapshot-positive',
+  sourceStableDuringVerification:true,
+  manifestFingerprint:crypto.createHash('sha256').update(JSON.stringify(positiveManifest)).digest('hex'),
+  sourceChecksum:positiveChecksum,snapshotChecksum:positiveChecksum,manifestChecksum:positiveChecksum,
+  sourceRowCount:1,snapshotRowCount:1,
+  actor:'operator@example.test',verifiedAt:'2026-12-28T00:00:00+07:00'
+};
+const positiveAuditRows=[header,[
+  positiveEventId,'2026-12-28T00:00:00+07:00','operator@example.test',
+  'BACKUP_SNAPSHOT_VERIFY','RESIDENCE_PERMIT_SERVICE_MONTHLY','snapshot-positive',
+  1,'SUCCESS',JSON.stringify(positiveDetails)
+]];
+const positiveAuditSheet={getLastRow:()=>positiveAuditRows.length,getDataRange:()=>({getValues:()=>positiveAuditRows})};
+const positiveDataSheet={
+  getName:()=>'RESIDENCE_PERMIT_SERVICE_MONTHLY',
+  getDataRange:()=>({getValues:()=>positiveValues})
+};
+const positiveRegistryValues=[
+  ['dataset_key','status','sheet_name','schema_signature'],
+  ['RESIDENCE_PERMIT_SERVICE_MONTHLY','ACTIVE','RESIDENCE_PERMIT_SERVICE_MONTHLY','schema-signature-1']
+];
+const positiveRegistrySheet={getDataRange:()=>({getValues:()=>positiveRegistryValues})};
+const positiveSource={
+  getId:()=>'source-positive',
+  getSheetByName:name=>{
+    if(name==='AUDIT_LOG')return positiveAuditSheet;
+    if(name==='DATASET_REGISTRY')return positiveRegistrySheet;
+    if(name==='RESIDENCE_PERMIT_SERVICE_MONTHLY')return positiveDataSheet;
+    return null;
+  }
+};
+const positiveSnapshot={
+  getName:()=>'positive snapshot',
+  getSheetByName:name=>{
+    if(name==='SNAPSHOT_MANIFEST')return {getDataRange:()=>({getValues:()=>positiveManifest})};
+    if(name==='RESIDENCE_PERMIT_SERVICE_MONTHLY')return positiveDataSheet;
+    return null;
+  }
+};
+const positiveUtilities={
+  formatDate:value=>value.toISOString(),
+  DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF-8'},
+  computeDigest:(algorithm,value)=>Array.from(crypto.createHash('sha256').update(String(value)).digest()).map(byte=>byte>127?byte-256:byte)
+};
+const positiveFactory=new Function(
+  'requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities',
+  'LockService','DriveApp','PropertiesService',
+  backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;'
+);
+const positiveFn=positiveFactory(
+  ()=>true,
+  ()=>positiveSource,
+  {AUDIT_LOG:'AUDIT_LOG',DATASET_REGISTRY:'DATASET_REGISTRY'},
+  {openById:id=>{assert.equal(id,'snapshot-positive');return positiveSnapshot;}},
+  {TZ:'Asia/Jakarta',SHEET_PREFIX:''},
+  positiveUtilities,
+  {getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
+  {getFileById:id=>({getParents:()=>{let done=false;return {hasNext:()=>!done,next:()=>{done=true;return {getId:()=> 'folder-positive'};}};}})},
+  {getScriptProperties:()=>({getProperty:key=>key==='BACKUP_FOLDER_ID'?'folder-positive':''})}
+);
+const positiveResult=positiveFn('RESIDENCE_PERMIT_SERVICE_MONTHLY','snapshot-positive');
+assert.equal(positiveResult.valid,true,'matching live source, snapshot, manifest, schema, audit, and folder evidence validates');
+assert.equal(positiveResult.integrityVerified,true,'only complete live revalidation certifies integrity');
+assert.equal(positiveResult.status,'INTEGRITY_REVALIDATED_LIVE');
+for(const [name,value] of Object.entries(positiveResult.checks)){
+  assert.equal(value,true,'positive fixture must pass check: '+name);
+}
