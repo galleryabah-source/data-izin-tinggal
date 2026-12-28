@@ -30,7 +30,7 @@ for (const [source, name] of cases) {
   if (secondCheck < 0) throw new Error(name + ': missing post-lock permission check');
   const helper = body(source, name + 'Locked_');
   if (!helper.includes('finalizeSnapshotCreationV1_(')) throw new Error(name + ': finalization path missing');
-  if (!helper.includes('let manifest=null;') || !helper.includes('try{') || !helper.includes('catch(error)')) throw new Error(name + ': pre-finalization artifact cleanup guard missing');
+  if (!helper.includes('let manifest=null,finalizationStarted=false;') || !helper.includes('try{') || !helper.includes('catch(error)')) throw new Error(name + ': pre-finalization artifact cleanup guard missing');
   if (!helper.includes('invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount}')) throw new Error(name + ': pre-finalization failure must attempt artifact invalidation');
   if (!helper.includes("SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId")) throw new Error(name + ': cleanup failure must expose snapshot ID for reconciliation');
   if (!helper.includes('finalizationStarted=false;') || !helper.includes('finalizationStarted=true;') || !helper.includes('if(finalizationStarted)throw error;')) throw new Error(name + ': finalizer ownership must be tracked explicitly');
