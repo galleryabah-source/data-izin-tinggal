@@ -46,6 +46,12 @@ Verified on PR source/test head `1bf699ae25a7402c82b85c6f911191501a46d295`:
 
 The snapshot evidence contract test now includes both fail-closed negative cases and a positive Residence fixture that exercises matching live source, snapshot, manifest fingerprint, schema signature, row counts, audit correlation, and configured-folder membership. The fixture asserts that every evidence check is true and the result is `INTEGRITY_REVALIDATED_LIVE`.
 
+## Deployment trigger and release hazard
+
+The current `.github/workflows/deploy-gas.yml` deploy job runs only for a push to `refs/heads/main` when the validation job detects deployable Apps Script source changes. A merge of this PR into `main` can therefore trigger the production deployment workflow automatically; merging is not a documentation-only action and must be treated as a production release operation. The deploy job uses the GitHub `production` environment, configures clasp credentials from repository secrets, pushes Apps Script source, creates a version, and updates the configured deployment. Do not merge until the owner has explicitly authorized that production release and the runtime/rollback gates above are satisfied.
+
+The workflow records a deployment evidence artifact after a successful deploy, but this does not replace pre-release capture of the currently active production version and a validated rollback path.
+
 ## Release gates
 
 - [x] Source-level dependency map completed.
