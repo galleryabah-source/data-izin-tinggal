@@ -165,6 +165,26 @@ function kanwilRollbackOrThrowV1_(sheets,checkpoint,operation,originalError){
       '; rollback='+String(rollbackError&&rollbackError.message||rollbackError));
   }
 }
+function kanwilRecoverFileImportFailureV1_(sheets,checkpoint,driveFile,originalError){
+  const failures=[];
+  try{kanwilRollbackV1_(sheets,checkpoint);}
+  catch(rollbackError){failures.push('sheet_rollback='+String(rollbackError&&rollbackError.message||rollbackError));}
+  if(driveFile){
+    const fileId=String(driveFile.getId?driveFile.getId():'');
+    try{
+      driveFile.setTrashed(true);
+      if(typeof driveFile.isTrashed==='function'&&!driveFile.isTrashed())
+        throw new Error('DRIVE_TRASH_STATE_NOT_CONFIRMED');
+    }catch(cleanupError){
+      failures.push('drive_cleanup='+fileId+':'+String(cleanupError&&cleanupError.message||cleanupError));
+    }
+  }
+  if(failures.length){
+    throw new Error('KANWIL_RECONCILIATION_REQUIRED:FILE_IMPORT: write='+
+      String(originalError&&originalError.message||originalError)+'; '+failures.join('; '));
+  }
+  return {ok:true,rolledBack:true,driveCleanup:driveFile?'TRASH_CONFIRMED':'NOT_REQUIRED'};
+}
 function kanwilRollbackV1_(sheets,checkpoint){
   Object.keys(checkpoint).reverse().forEach(name=>{
     const extra=sheets[name].getLastRow()-checkpoint[name];
@@ -438,8 +458,7 @@ function saveKanwilImportBatch(payload){
       sheets.events.getRange(sheets.events.getLastRow()+1,1,eventRows.length,eventRows[0].length).setValues(eventRows);
       kanwilAppendAuditV1_(sheets,batchId,'','',user.email,'FILE_IMPORT','Imported '+stageRows.length+' rows; '+invalidCount+' require validation',correlationId,fileId);
     }catch(error){
-      kanwilRollbackOrThrowV1_(sheets,checkpoint,'KANWIL_TRANSACTION',error);
-      if(driveFile){try{driveFile.setTrashed(true);}catch(cleanupError){}}
+      kanwilRecoverFileImportFailureV1_(sheets,checkpoint,driveFile,error);
       throw new Error('KANWIL_IMPORT_WRITE_FAILED: '+String(error&&error.message||error));
     }
     return {ok:true,batchId,fileId,driveFileId:driveFile.getId(),driveFileUrl:driveFile.getUrl(),storageStatus:'STORED',serverVerifiedSha256:sha,inserted:stageRows.length,validCount,invalidCount,state:invalidCount?'VALIDATION_REQUIRED':'REVIEW_REQUIRED',sourceEvidenceStatus,sourceDataRowCount:sourceDataRowCount===null?null:sourceDataRowCount,parsedRecordCount:records.length,sourceRowManifestSha256};
