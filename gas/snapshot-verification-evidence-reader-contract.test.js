@@ -82,7 +82,7 @@ const validReader=validFactory(
   ()=>sourceContract
 );
 const liveResult=validReader('PASSPORT_SERVICE_MONTHLY','snapshot-uat-001');
-assert.equal(liveResult.integrityVerified,true,'fully revalidated synthetic source, snapshot, manifest, schema, audit, and folder evidence passes');
+assert.equal(liveResult.integrityVerified,true,'fully revalidated synthetic source, snapshot, manifest, schema, audit, and folder evidence passes: '+JSON.stringify(liveResult));
 assert.equal(liveResult.checks.live_sourceChecksumMatches,true);
 assert.equal(liveResult.checks.live_snapshotChecksumMatches,true);
 assert.equal(liveResult.checks.live_manifestChecksumMatches,true);
