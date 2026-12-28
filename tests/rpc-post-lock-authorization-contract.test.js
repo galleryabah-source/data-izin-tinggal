@@ -13,7 +13,10 @@ function body(file,name){
 function assertAfterLock(file,name,guard){
   const text=body(file,name),lock=Math.max(text.indexOf('waitLock('),text.indexOf('tryLock('));
   assert.notEqual(lock,-1,'lock exists: '+name);
-  assert(guard.test(text.slice(lock)), 'authorization is rechecked after lock: '+name);
+  const tail=text.slice(lock),tryIndex=tail.search(/\btry\s*\{/);
+  assert.notEqual(tryIndex,-1,'lock is protected by try/finally: '+name);
+  assert(guard.test(tail.slice(tryIndex)), 'authorization is rechecked after lock inside try: '+name);
+  assert(/finally\s*\{[\s\S]*?releaseLock\s*\(/.test(tail), 'lock is released when post-lock authorization fails: '+name);
 }
 
 const kanwil=[
