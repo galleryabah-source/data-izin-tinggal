@@ -4,8 +4,8 @@
 **Base:** `main`  
 **Status:** RELEASE CANDIDATE — LATEST CODE CI PASSED; PRODUCTION GATES OPEN  
 **PR:** #442  
-**Verified PR head:** `749b0864e4701e775def7b825d040cf14f820309`  
-**Source scope:** production source unchanged by the latest documentation-only commits
+**Verified source-bearing head:** `749b0864e4701e775def7b825d040cf14f820309`  
+**Current PR head:** documentation-only commit `ce724c7d6e5e877c36e9811159e70b06b1eff08e`
 
 ## Objective
 
@@ -37,7 +37,7 @@ Source-level dependency mapping has been completed for the release candidate.
 
 ## Automated verification
 
-Verified on the exact current PR head `749b0864e4701e775def7b825d040cf14f820309`:
+Verified on source-bearing head `749b0864e4701e775def7b825d040cf14f820309` (the source changes tested by these workflows; subsequent PR commits are documentation-only):
 
 - RPC Security Contract workflow run `52250998813`: **success**; job “RPC manifest and guard contract” completed successfully, including the repository test suite.
 - Deploy Google Apps Script workflow run `52250998737`: validation job **success**, including `npm test`.
@@ -45,7 +45,7 @@ Verified on the exact current PR head `749b0864e4701e775def7b825d040cf14f820309`
 
 The snapshot evidence contract test covers repeated success, success followed by failure, failure followed by successful remediation, duplicate/corrupted/empty event IDs, invalid audit details, and fail-closed live validation.
 
-The exact PR head was also tested after the preceding documentation-only update. The documentation commit in this record does not alter production source code; CI claims above are tied to the exact head stated above.
+The current documentation-only PR head does not alter production source code. The CI claims above are tied to the source-bearing head stated above, not to a claim that a workflow ran for every documentation-only commit.
 
 ## Release gates
 
