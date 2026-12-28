@@ -85,10 +85,10 @@ jobs:
             cat "$RUNNER_TEMP/deployments-before.txt"
             exit 1
           fi
-          current_version="$(printf '%s\\n' "$deployment_matches" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\\1/p')"
+          current_version="$(printf '%s\n' "$deployment_matches" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\1/p')"
           if ! [[ "$current_version" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::Unable to resolve the current production deployment to a numeric immutable version."
-            printf '%s\\n' "$deployment_matches"
+            printf '%s\n' "$deployment_matches"
             exit 1
           fi
           echo "CURRENT_APPS_SCRIPT_VERSION=$current_version" >> "$GITHUB_ENV"
