@@ -1,0 +1,11 @@
+'use strict';
+const fs = require('fs');
+const health = fs.readFileSync('gas/DatasetHealthService.gs', 'utf8');
+const recovery = fs.readFileSync('gas/BackupRecoveryService.gs', 'utf8');
+if (!health.includes("freshnessBasis:'ROW_COUNT_AND_MANIFEST_ONLY'")) throw new Error('metadata freshness basis missing');
+if (!health.includes("integrityVerified:false,integrityStatus:'NOT_VERIFIED'")) throw new Error('snapshot must remain explicitly unverified until checksum verification is recorded');
+if (!health.includes("issues.push('snapshot_integrity_not_verified')")) throw new Error('health center must flag unverified snapshot integrity');
+if (!recovery.includes("d.snapshot&&d.snapshot.integrityVerified===true")) throw new Error('recovery center must expose integrity verification state');
+if (!recovery.includes("d.snapshot.integrityVerified===true&&d.snapshot.manifestStatus==='COMPLETE'")) throw new Error('recovery readiness must require integrity verification and COMPLETE manifest');
+if (!recovery.includes("restoreEnabled:false")) throw new Error('restore must remain disabled');
+console.log('Snapshot integrity status contract passed: metadata freshness is not represented as checksum verification and recovery readiness fails closed.');
