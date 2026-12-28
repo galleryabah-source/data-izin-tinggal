@@ -217,24 +217,36 @@ assert(backupCode.includes('inConfiguredFolder'), 'snapshot verification checks 
 assert(backupCode.includes('function assertSnapshotInConfiguredFolderV1_'), 'Snapshot verifier has a shared configured-folder preflight');
 assert(backupCode.includes('if(manifestMap.backup_spreadsheet_id!==snapshotId)'), 'Residence snapshot verifier binds manifest file ID to requested Drive file ID');
 assert(backupCode.includes("['backup_spreadsheet_id',backupId]"), 'New Residence snapshots persist their actual Drive file ID in the manifest');
-const backupVerifyBlock=backupCode.slice(backupCode.indexOf('function verifyResidencePermitSnapshot'),backupCode.indexOf('function verifyResidencePermitSnapshot')+2400);
-assert(backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')<backupVerifyBlock.indexOf('SpreadsheetApp.openById'), 'Residence verifier checks Drive folder membership before opening a supplied spreadsheet');
+const backupVerifyAt=backupCode.indexOf('function verifyResidencePermitSnapshotLocked_');
+const backupVerifyBlock=backupCode.slice(backupVerifyAt,backupCode.indexOf('\nfunction ',backupVerifyAt+10));
+assert(backupVerifyAt>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')<backupVerifyBlock.indexOf('SpreadsheetApp.openById'), 'Residence verifier checks Drive folder membership before opening a supplied spreadsheet');
+assert(backupCode.includes("function verifyResidencePermitSnapshot(snapshotSpreadsheetId){")&&backupCode.includes("withSnapshotVerificationLockV1_(()=>verifyResidencePermitSnapshotLocked_(snapshotId))"), 'Residence verifier public entrypoint serializes verification with the shared Script Lock');
 const passportBackupSource=read('PassportGovernanceService.gs');
 assert(passportBackupSource.includes('if(mm.backup_spreadsheet_id!==snapshotId)'), 'Passport snapshot verifiers bind manifest file ID to requested Drive file ID');
 assert((passportBackupSource.match(/\['backup_spreadsheet_id',backupId\]/g)||[]).length===2, 'Passport monthly and 2025 snapshots persist their actual Drive file IDs');
-const passport2025VerifyAt=passportBackupSource.indexOf('function verifyPassportServiceMonthly2025Snapshot');
-const passport2025VerifyBlock=passportBackupSource.slice(passport2025VerifyAt,passport2025VerifyAt+2600);
+const passport2025VerifyAt=passportBackupSource.indexOf('function verifyPassportServiceMonthly2025SnapshotLocked_');
+const passport2025VerifyEnd=passportBackupSource.indexOf('\nfunction ',passport2025VerifyAt+10);
+const passport2025VerifyBlock=passportBackupSource.slice(passport2025VerifyAt,passport2025VerifyEnd);
 assert(passport2025VerifyBlock.includes('if(mm.backup_spreadsheet_id!==snapshotId)'), 'Passport 2025 snapshot verifier binds manifest identity to requested file ID');
 for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly2025Snapshot']){
-  const at=passportBackupSource.indexOf('function '+fn);
-  const block=passportBackupSource.slice(at,at+2200);
+  const lockedFn=fn+'Locked_';
+  const at=passportBackupSource.indexOf('function '+lockedFn);
+  const end=passportBackupSource.indexOf('\nfunction ',at+10);
+  const block=passportBackupSource.slice(at,end);
   assert(at>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')<block.indexOf('SpreadsheetApp.openById'), fn+' checks folder membership before opening supplied spreadsheet');
+  assert(passportBackupSource.includes('withSnapshotVerificationLockV1_(()=>'+lockedFn+'(snapshotId))'),fn+' public entrypoint serializes verification with the shared Script Lock');
 }
 assert(backupCode.includes('const manifestMap={},manifestKeys=new Set();let duplicateManifestKeys=false;'), 'Residence snapshot verifier detects duplicate manifest keys');
 assert(backupCode.includes("if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');"), 'Residence snapshot verifier fails closed on duplicate manifest keys');
 assert((passportBackupSource.match(/let duplicateManifestKeys=false/g)||[]).length===2, 'Both Passport snapshot verifiers detect duplicate manifest keys');
 assert((passportBackupSource.match(/if\(duplicateManifestKeys\)issues\.push\('Manifest memiliki key duplikat\.'\)/g)||[]).length===2, 'Both Passport snapshot verifiers fail closed on duplicate manifest keys');
-for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly2025Snapshot']){const start=passportBackupSource.indexOf('function '+fn),end=passportBackupSource.indexOf('\n}\n',start);const block=passportBackupSource.slice(start,end);assert(block.includes("if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');"),fn+' rejects duplicate manifest keys exactly once');assert((block.match(/Manifest memiliki key duplikat/g)||[]).length===1,fn+' emits one duplicate-key issue');}
+for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly2025Snapshot']){const start=passportBackupSource.indexOf('function '+fn+'Locked_'),end=passportBackupSource.indexOf('\nfunction ',start+10);const block=passportBackupSource.slice(start,end);assert(block.includes("if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');"),fn+' rejects duplicate manifest keys exactly once');assert((block.match(/Manifest memiliki key duplikat/g)||[]).length===1,fn+' emits one duplicate-key issue');}
+assert(backupCode.includes('function getSnapshotSourceFingerprintV1_(sheet,rowSeparator){'), 'Snapshot verification has a reusable source fingerprint recheck');
+assert(backupCode.includes("getSnapshotSourceFingerprintV1_(sourceSheet,'\\n')"), 'Residence verifier rechecks source using canonical newline serialization');
+assert(passportBackupSource.includes("getSnapshotSourceFingerprintV1_(d.sheet,'\\n')"), 'Passport verifier rechecks source using canonical newline serialization');
+assert(passportBackupSource.includes("getSnapshotSourceFingerprintV1_(d.sheet,'\\\\n')"), 'Passport 2025 verifier preserves its historical literal backslash-n checksum serialization');
+assert((backupCode.match(/sourceStableDuringVerification/g)||[]).length===3, 'Residence source stability is included in verification result and guard');
+assert((passportBackupSource.match(/sourceStableDuringVerification/g)||[]).length===6, 'Both Passport verifiers report and guard source stability');
 const recoveryCode=read('BackupRecoveryService.gs');
 assert(recoveryCode.includes("if(key==='PASSPORT_SERVICE_MONTHLY_2025')return verifyPassportServiceMonthly2025Snapshot(id);"), 'Recovery dispatcher routes Passport 2025 snapshot verification');
 
@@ -822,7 +834,11 @@ assert(uiCode.includes('repairPassport2025Total()'), 'Governance UI exposes audi
 assert(uiCode.includes('verifyPassport2025()'), 'Governance UI exposes Passport 2025 verification');
 assert(uiCode.includes('createPassport2025Snapshot()'), 'Governance UI exposes Passport 2025 snapshot');
 
-assert(!read('BackupRecoveryService.gs').includes("PASSPORT_SERVICE_MONTHLY_2025"), 'Passport 2025 historical dataset does not alter canonical backup recovery paths');
+const backupRecoveryContract=read('BackupRecoveryService.gs');
+assert(backupRecoveryContract.includes("if(key==='RESIDENCE_PERMIT_SERVICE_MONTHLY')return verifyResidencePermitSnapshot(id);"), 'Residence backup recovery keeps its canonical verifier route');
+assert(backupRecoveryContract.includes("if(key==='PASSPORT_SERVICE_MONTHLY')return verifyPassportServiceSnapshot(id);"), 'Passport monthly backup recovery keeps its canonical verifier route');
+assert(backupRecoveryContract.includes("if(key==='PASSPORT_SERVICE_MONTHLY_2025')return verifyPassportServiceMonthly2025Snapshot(id);"), 'Passport 2025 historical snapshots use an explicit isolated verifier route');
+assert(backupRecoveryContract.includes("throw new Error('UNSUPPORTED_BACKUP_DATASET: '+key);"), 'Backup recovery rejects unknown dataset keys without fallback');
 assert(uiCode.includes('function importMonthPeriodFromSheetName_'), 'Passport 2025 import infers period from monthly sheet name');
 assert(uiCode.includes('function isPassport2025HeaderPair_'), 'Passport 2025 import recognizes the two-row source header');
 assert(uiCode.includes('function normalizePassport2025Sheet_'), 'Passport 2025 import normalizes monthly source sheets');

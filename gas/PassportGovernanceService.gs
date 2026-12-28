@@ -128,6 +128,11 @@ function createPassportServiceSnapshotLocked_(){
 }
 
 function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
+  const snapshotId=String(snapshotSpreadsheetId||'').trim();
+  return withSnapshotVerificationLockV1_(()=>verifyPassportServiceSnapshotLocked_(snapshotId));
+}
+
+function verifyPassportServiceSnapshotLocked_(snapshotSpreadsheetId){
   const user=requirePermission_('audit.read'),cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
   const snapshotId=String(snapshotSpreadsheetId||'').trim();if(!snapshotId)throw new Error('SNAPSHOT_SPREADSHEET_ID_REQUIRED');
   const d=getActiveDatasetContract_('PASSPORT_SERVICE_MONTHLY'),source=getDb_(),sourceValues=d.sheet.getDataRange().getValues(),normalizedSource=sourceValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
@@ -151,7 +156,10 @@ function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
   if(JSON.stringify(snapshotValues[0]||[])!==JSON.stringify(sourceValues[0]||[]))issues.push('Snapshot header berbeda dari source.');
   if(snapshotRowCount!==sourceRowCount)issues.push('Snapshot row count berbeda dari source.');
   if(snapshotChecksum!==sourceChecksum)issues.push('Snapshot content checksum berbeda dari source.');
-  const result={ok:issues.length===0,verifiedAt:nowIso_(),actor:user.email,datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
+  const sourceAfterVerification=getSnapshotSourceFingerprintV1_(d.sheet,'\n');
+  const sourceStableDuringVerification=sourceAfterVerification.checksum===sourceChecksum&&sourceAfterVerification.rowCount===sourceRowCount;
+  if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
+  const result={ok:issues.length===0,sourceStableDuringVerification,verifiedAt:nowIso_(),actor:user.email,datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
   appendAudit_('BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY',snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result));
   return result;
 }
@@ -196,6 +204,11 @@ function createPassportServiceMonthly2025SnapshotLocked_(){
 }
 
 function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
+  const snapshotId=String(snapshotSpreadsheetId||'').trim();
+  return withSnapshotVerificationLockV1_(()=>verifyPassportServiceMonthly2025SnapshotLocked_(snapshotId));
+}
+
+function verifyPassportServiceMonthly2025SnapshotLocked_(snapshotSpreadsheetId){
   const user=requirePermission_('audit.read'),cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
   const snapshotId=String(snapshotSpreadsheetId||'').trim();if(!snapshotId)throw new Error('SNAPSHOT_SPREADSHEET_ID_REQUIRED');
   const datasetKey='PASSPORT_SERVICE_MONTHLY_2025',d=getActiveDatasetContract_(datasetKey),source=getDb_();
@@ -220,7 +233,10 @@ function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
   if(JSON.stringify(snapshotValues[0]||[])!==JSON.stringify(sourceValues[0]||[]))issues.push('Snapshot header berbeda dari source.');
   if(snapshotRowCount!==sourceRowCount)issues.push('Snapshot row count berbeda dari source.');
   if(snapshotChecksum!==sourceChecksum)issues.push('Snapshot content checksum berbeda dari source.');
-  const result={ok:issues.length===0,verifiedAt:nowIso_(),actor:user.email,datasetKey,snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
+  const sourceAfterVerification=getSnapshotSourceFingerprintV1_(d.sheet,'\\n');
+  const sourceStableDuringVerification=sourceAfterVerification.checksum===sourceChecksum&&sourceAfterVerification.rowCount===sourceRowCount;
+  if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
+  const result={ok:issues.length===0,sourceStableDuringVerification,verifiedAt:nowIso_(),actor:user.email,datasetKey,snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
   appendAudit_('BACKUP_SNAPSHOT_VERIFY',datasetKey,snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result));
   return result;
 }
