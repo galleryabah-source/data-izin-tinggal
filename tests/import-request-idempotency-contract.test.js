@@ -16,8 +16,8 @@ function fn(source,name){
 const key=fn(importer,'normalizeImportRequestKeyV1_');
 assert.ok(key.includes('IMPORT_REQUEST_KEY_INVALID'),'request key must be a UUID v4');
 const fingerprint=fn(importer,'fingerprintImportRequestV1_');
-assert.ok(fingerprint.includes('schema.signature')&&fingerprint.includes('rows')&&fingerprint.includes('sourceProvenance'),
-  'fingerprint binds schema, normalized rows, and source provenance');
+assert.ok(fingerprint.includes('schema.signature')&&fingerprint.includes('sourceRows')&&fingerprint.includes('validRows')&&fingerprint.includes('sourceProvenance'),
+  'fingerprint binds schema, complete submitted rows, valid canonical rows, and source provenance');
 assert.ok(fingerprint.includes('SHA_256'),'fingerprint uses SHA-256');
 const lookup=fn(importer,'findImportRequestV1_');
 assert.ok(lookup.includes('IMPORT_IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD'),'same key with different payload is rejected');
@@ -25,7 +25,7 @@ assert.ok(lookup.includes("latest.status==='SUCCESS'")&&lookup.includes('replay:
 assert.ok(lookup.includes('IMPORT_IDEMPOTENCY_RECONCILIATION_REQUIRED'),'ambiguous in-flight requests fail closed');
 const commit=fn(importer,'commitImportInternalV1_');
 assert.ok(commit.includes('normalizeImportRequestKeyV1_(requestKey)'),'canonical import transaction requires a validated request key');
-assert.ok(commit.includes('fingerprintImportRequestV1_(')&&commit.includes('findImportRequestV1_('),'idempotency lookup runs under the import transaction');
+assert.ok(commit.includes('fingerprintImportRequestV1_(schema,matrix.slice(1),check.valid,sourceProvenance)')&&commit.includes('findImportRequestV1_('),'idempotency lookup runs under the import transaction');
 assert.ok(commit.indexOf('findImportRequestV1_(')<commit.indexOf('ensureDatasetLockedV1_('),'retry is resolved before dataset provisioning');
 assert.ok(commit.includes('idempotentReplay:true'),'retry response is explicitly marked');
 assert.ok(fn(importer,'commitImport').includes('commitImportInternalV1_(pastedText,null,requestKey)'),
