@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync('gas/BackupRecoveryService.gs','utf8');
 const start=source.indexOf('function getBackupSnapshotReconciliationPreviewV1(');
-const end=source.indexOf('\\nfunction ',start+10);
+const end=source.indexOf('\nfunction ',start+10);
 assert(start>=0,'read-only reconciliation preview exists');
 const body=source.slice(start,end<0?source.length:end);
 for(const token of [
