@@ -190,3 +190,10 @@ The read-only reconciliation preview is now exposed in `gas/index.html` as a man
 ## Snapshot audit lifecycle correlation — 2026-12-28
 
 The read-only reconciliation inventory now builds an in-memory index of existing audit rows for `BACKUP_SNAPSHOT_CREATE`, `BACKUP_SNAPSHOT_FINALIZE`, and `BACKUP_SNAPSHOT_VERIFY`, keyed by dataset and snapshot spreadsheet ID (`batch_id`). Each inventory item exposes event count and the latest observed status for each lifecycle action. The Recovery Center displays this summary. Missing audit rows are reported as no matching events; an unreadable or incompatible audit log is reported as unavailable. This is correlation metadata only: it does not establish snapshot integrity, replace the live verification evidence reader, or automatically classify/delete/repair an orphan. No audit rows or snapshot artifacts are modified.
+
+
+## Audit correlation fail-closed hardening — 2026-12-28
+
+The audit correlation index now requires the `event_id` column and excludes lifecycle rows whose event ID is blank or not globally unique in the audit sheet. It reports invalid and duplicate event-ID counts separately. Per-action status is derived from the last physical matching row because the audit log is append-only; timestamps are displayed as metadata and are not used to override physical append order. The UI exposes the invalid/duplicate counters so operators can see correlation quality limitations.
+
+Added `gas/snapshot-audit-correlation-contract.test.js` with behavioral fixtures for valid lifecycle correlation, success followed by failure, out-of-order timestamps, duplicate event IDs, blank IDs, missing audit sheet, incompatible schema, and audit read failure. Registered the test in the canonical `npm test` script. These are Node.js helper-level fixtures, not live Apps Script audit-sheet tests. Invalid/duplicate events are excluded from correlation and do not certify snapshot integrity.
