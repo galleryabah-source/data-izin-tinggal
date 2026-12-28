@@ -298,7 +298,6 @@ function assertDailyOperationalDate_(p){
 }
 function saveDailyDraft(payload){
   let user=requirePermission_('daily.draft');assertDailyInputEnabled_();
-  user=requirePermission_('daily.draft');assertDailyInputEnabled_();
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     user=requirePermission_('daily.draft');assertDailyInputEnabled_();
@@ -339,7 +338,6 @@ function saveDailyDraft(payload){
 }
 function submitDailyInput(payload){
   let user=requirePermission_('daily.submit');assertDailyInputEnabled_();
-  user=requirePermission_('daily.submit');assertDailyInputEnabled_();
   const result=validateDailyInputPayloadV1(payload);if(!result.ok)throw new Error('DAILY_INPUT_INVALID: '+JSON.stringify(result.errors));
   const p=result.normalized;assertDailyOperationalDate_(p);const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
@@ -373,7 +371,6 @@ function submitDailyInput(payload){
 }
 function reviewDailySubmission(recordId,decision,reason){
   let user=requirePermission_('daily.review');assertDailyInputEnabled_();
-  user=requirePermission_('daily.review');assertDailyInputEnabled_();
   const action=String(decision||'').trim().toUpperCase(),why=String(reason||'').trim();
   if(!['APPROVE','REJECT'].includes(action))throw new Error('DAILY_REVIEW_DECISION_INVALID');
   if(!why&&action==='REJECT')throw new Error('DAILY_REJECTION_REASON_REQUIRED');
@@ -394,7 +391,6 @@ function reviewDailySubmission(recordId,decision,reason){
 }
 function correctDailySubmission(recordId,payload,reason){
   let user=requirePermission_('daily.correct');assertDailyInputEnabled_();
-  user=requirePermission_('daily.correct');assertDailyInputEnabled_();
   const why=String(reason||'').trim();if(!why)throw new Error('DAILY_CORRECTION_REASON_REQUIRED');
   const result=validateDailyInputPayloadV1(payload);if(!result.ok)throw new Error('DAILY_INPUT_INVALID: '+JSON.stringify(result.errors));
   const p=result.normalized;assertDailyOperationalDate_(p);const lock=LockService.getScriptLock();lock.waitLock(30000);
@@ -422,7 +418,6 @@ function correctDailySubmission(recordId,payload,reason){
 }
 function voidDailySubmission(recordId,reason){
   let user=requirePermission_('daily.void');assertDailyInputEnabled_();
-  user=requirePermission_('daily.void');assertDailyInputEnabled_();
   const why=String(reason||'').trim();if(!why)throw new Error('DAILY_VOID_REASON_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
