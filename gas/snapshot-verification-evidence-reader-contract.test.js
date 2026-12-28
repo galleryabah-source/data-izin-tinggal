@@ -69,5 +69,37 @@ assert.equal(result.checks.actorMatches,false);
 auditRows=[header,row,row];
 result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
 assert.equal(result.valid,false,'duplicate event IDs are rejected');
+assert.equal(result.checks.eventIdMatches,false,'duplicated latest event ID invalidates evidence');
+
+// Repeated successful verification: the newest append-only audit row is authoritative.
+const row2=['event-002','2026-12-28T00:01:00+07:00','operator@example.test','BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY','snapshot-001',3,'SUCCESS',JSON.stringify({...details,auditEventId:'event-002'})];
+auditRows=[header,row,row2];
+result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
+assert.equal(result.eventId,'event-002','latest successful retry is selected');
+assert.equal(result.checks.success,true,'latest successful retry remains successful');
+assert.equal(result.matchingEventCount,2);
+assert.equal(result.supersededEventCount,1);
+
+// Success followed by failure: a newer failed attempt must never be masked.
+const failedRow=['event-003','2026-12-28T00:02:00+07:00','operator@example.test','BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY','snapshot-001',3,'FAILED',JSON.stringify({...details,auditEventId:'event-003',ok:false,issues:['checksum mismatch']})];
+auditRows=[header,row,row2,failedRow];
+result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
+assert.equal(result.eventId,'event-003','latest failed attempt is selected over older success');
+assert.equal(result.checks.success,false,'latest failure is visible and fail-closed');
+
+// Failed followed by successful remediation: latest successful attempt becomes authoritative.
+const recoveredRow=['event-004','2026-12-28T00:03:00+07:00','operator@example.test','BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY','snapshot-001',3,'SUCCESS',JSON.stringify({...details,auditEventId:'event-004'})];
+auditRows=[header,failedRow,recoveredRow];
+result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
+assert.equal(result.eventId,'event-004','successful remediation supersedes the earlier failed attempt');
+assert.equal(result.checks.success,true,'latest remediation success is visible');
+
+// Corrupted/missing IDs remain invalid even when the event is the latest row.
+auditRows=[header,[...row.slice(0,8),JSON.stringify({...details,auditEventId:'wrong-id'})]];
+result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
+assert.equal(result.checks.eventIdMatches,false,'corrupted event correlation is rejected');
+auditRows=[header,[...row.slice(0,8),JSON.stringify({...details,auditEventId:''})]];
+result=fn('PASSPORT_SERVICE_MONTHLY','snapshot-001');
+assert.equal(result.checks.eventIdMatches,false,'empty event ID is rejected');
 
 console.log('Snapshot verification evidence reader contract: PASS');
