@@ -94,7 +94,7 @@ jobs:
           echo "CURRENT_APPS_SCRIPT_VERSION=$current_version" >> "$GITHUB_ENV"
           mkdir -p ../artifacts
           cp "$RUNNER_TEMP/deployments-before.txt" ../artifacts/deployments-before.txt
-          printf '%s\\n' "$current_version" > ../artifacts/previous-production-version.txt
+          printf '%s\n' "$current_version" > ../artifacts/previous-production-version.txt
           echo "Rollback target exists; current production version $current_version will be recorded."
 
       - name: Upload pre-rollback evidence
