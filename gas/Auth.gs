@@ -103,9 +103,21 @@ function adminCreateUser(email,displayName,role){
 }
 
 function bootstrapAdmin_(email,displayName){
-  const ss=getDb_(),sh=ss.getSheetByName(SHEETS.USERS),normalized=String(email||'').trim().toLowerCase();
-  if(!normalized||normalized.indexOf('@')<1)throw new Error('Email admin tidak valid.');
-  if(sh.getLastRow()>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
-  const id=Utilities.getUuid();sh.appendRow([id,normalized,String(displayName||'Administrator'),'ADMIN','ACTIVE','','',nowIso_(),nowIso_()]);
-  return {ok:true,email:normalized,role:'ADMIN',userId:id};
+  const normalized=String(email||'').trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized))throw new Error('Email admin tidak valid.');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    // Bootstrap is an editor-only recovery operation. Serialize it and re-check
+    // the empty-USERS precondition while holding the lock to prevent two admins
+    // being provisioned by concurrent setup executions.
+    const sh=getDb_().getSheetByName(SHEETS.USERS);
+    if(!sh)throw new Error('USERS_SHEET_MISSING');
+    if(sh.getLastRow()>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
+    const id=Utilities.getUuid(),now=nowIso_();
+    sh.appendRow([id,normalized,String(displayName||'Administrator'),'ADMIN','ACTIVE','','',now,now]);
+    return {ok:true,email:normalized,role:'ADMIN',userId:id};
+  }finally{
+    lock.releaseLock();
+  }
 }
