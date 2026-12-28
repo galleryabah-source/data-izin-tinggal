@@ -62,10 +62,18 @@ function normalizeDriveFolderId_(value){
 function setBackupFolder(folderId){
   requirePermission_('admin.config');
   const id=normalizeDriveFolderId_(folderId);
-  const folder=DriveApp.getFolderById(id);
-  if(!folder)throw new Error('BACKUP_FOLDER_NOT_FOUND');
-  PropertiesService.getScriptProperties().setProperty('BACKUP_FOLDER_ID',id);
-  return {ok:true,folderId:id,name:folder.getName()};
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    // Reauthorize after waiting: permissions may have changed while this call queued.
+    requirePermission_('admin.config');
+    const folder=DriveApp.getFolderById(id);
+    if(!folder)throw new Error('BACKUP_FOLDER_NOT_FOUND');
+    PropertiesService.getScriptProperties().setProperty('BACKUP_FOLDER_ID',id);
+    return {ok:true,folderId:id,name:folder.getName()};
+  }finally{
+    lock.releaseLock();
+  }
 }
 function getBackupConfig(){
   requirePermission_('admin.config');
