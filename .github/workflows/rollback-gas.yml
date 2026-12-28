@@ -119,7 +119,7 @@ jobs:
             targetVersion: Number(process.env.TARGET_VERSION),
             reason: process.env.ROLLBACK_REASON
           };
-          fs.writeFileSync("artifacts/rollback-evidence.json", JSON.stringify(evidence, null, 2) + "\n");
+          fs.writeFileSync("../artifacts/rollback-evidence.json", JSON.stringify(evidence, null, 2) + "\n");
           NODE
 
       - name: Upload rollback evidence
