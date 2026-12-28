@@ -207,3 +207,8 @@ The reconciliation preview now evaluates audit lifecycle completeness against ma
 ## Lifecycle assessment summary — 2026-12-28
 
 The reconciliation response now includes counts grouped by lifecycle assessment status, and the Recovery Center displays the summary alongside audit-ID quality counters. Counts are derived only from the returned inventory (maximum 200 items), so when the scan is truncated they describe the displayed subset, not necessarily every matching file in the folder.
+
+
+## Manifest identity and metadata assessment — 2026-12-28
+
+The read-only reconciliation preview now checks the required manifest keys (`snapshot_id`, `backup_spreadsheet_id`, `dataset_key`, `schema_version`, `schema_signature`, `source_spreadsheet_id`, `source_sheet`, `row_count`, `content_sha256`, and `status`). It checks snapshot ID and backup spreadsheet ID against the Drive file ID, dataset identity against the filename-derived dataset route, schema version support, non-negative integer row-count representation, and SHA-256 checksum shape. Findings remain review-only. A structurally valid manifest still requires live verification; the preview does not recompute source/snapshot checksums or certify integrity.
