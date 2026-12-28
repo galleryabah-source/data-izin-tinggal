@@ -268,3 +268,8 @@ After deployment, the workflow reads the deployment list again and requires exac
 The contract test in `gas/rollback-workflow-contract.test.js` now covers both rollback and production deployment evidence controls. On commit `cfecd74fd910f769fd7f86c7b79d830b373da5bc`, RPC Security Contract run `52257068575` completed successfully, including the repository test suite. The Deploy Google Apps Script workflow did not produce a run for this head in the workflow-run query; do not claim its separate validation job was run for this latest workflow-file revision. The RPC contract workflow executes the canonical `npm test` suite, but it does not validate GitHub Actions YAML execution semantics.
 
 No production push, version creation, deployment update, or rollback was performed by this PR work.
+
+
+## Deployment workflow artifact-path correction — 2026-12-28
+
+A source reinspection found the final deployment artifact `path` had been serialized as literal backslash-n characters rather than a YAML block scalar. This was corrected to a proper multiline `path: |` list. The rollback workflow contract test now asserts the multiline artifact path and verifies that the previous production version is passed into the evidence-manifest step. This was a source-level correction; the latest commit did not return a new Actions run in the available workflow-run lookup, so YAML execution on GitHub Actions remains unverified for this exact head.
