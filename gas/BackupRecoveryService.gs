@@ -76,7 +76,7 @@ function getBackupSnapshotReconciliationPreviewV1(){
     }catch(error){item.reason='SNAPSHOT_INSPECTION_FAILED';item.error=String(error&&error.message||error);}
     items.push(item);
   }
-  return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,returned:items.length,truncated,items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
+  return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,returned:items.length,truncated,auditCorrelationSummary:{available:auditIndex.available,invalidEventCount:auditIndex.invalidEventCount||0,duplicateEventCount:auditIndex.duplicateEventCount||0},items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
 }
 
 
