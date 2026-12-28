@@ -31,4 +31,9 @@ const revoked=fixture({failSecondAuthorization:true});
 let denied=false,revokedWorkCalls=0;
 try{revoked.api(()=>{revokedWorkCalls++;});}catch(e){denied=e.message==='AUTH_REVOKED';}
 if(!denied||revokedWorkCalls!==0||revoked.lockReleased!==1)throw new Error('Post-lock authorization must deny work and still release lock');
+const readerStart=source.indexOf('function getLatestSnapshotVerificationEvidenceV1_(');
+const readerEnd=source.indexOf('function getLatestSnapshotVerificationEvidenceLockedV1_(',readerStart);
+if(readerStart<0||readerEnd<0)throw new Error('Evidence reader must expose a lock-protected public wrapper');
+const readerWrapper=source.slice(readerStart,readerEnd);
+if(!readerWrapper.includes('withSnapshotVerificationLockV1_(')||!readerWrapper.includes('getLatestSnapshotVerificationEvidenceLockedV1_('))throw new Error('Live evidence revalidation must use the shared Script Lock');
 console.log('Snapshot verification lock contract passed.');
