@@ -106,12 +106,13 @@ function normalizeRunningTextRow_(r,h){
 }
 function listRunningTextsAdmin(){
   requirePermission_('admin.config');
-  const sh=ensureRunningTextSheet_(),v=sh.getDataRange().getValues();
+  const sh=getRunningTextSheet_();
+  if(!sh)return [];
+  const v=sh.getDataRange().getValues();
   if(v.length<2)return [];
   return v.slice(1).filter(r=>String(r[0]||'').trim()).map(r=>normalizeRunningTextRow_(r,v[0])).sort((a,b)=>a.priority-b.priority||a.content.localeCompare(b.content));
 }
 function saveRunningText(payload){
-  requirePermission_('admin.config');
   const p=payload||{},content=String(p.content||'').trim(),status=String(p.status||'ACTIVE').toUpperCase();
   if(!content)throw new Error('Konten running text wajib diisi.');
   if(content.length>1000)throw new Error('Konten running text maksimal 1000 karakter.');
@@ -121,28 +122,43 @@ function saveRunningText(payload){
   if(startAt&&!Number.isFinite(startMs))throw new Error('Waktu mulai tidak valid.');
   if(endAt&&!Number.isFinite(endMs))throw new Error('Waktu selesai tidak valid.');
   if(startAt&&endAt&&startMs>endMs)throw new Error('Waktu mulai tidak boleh melewati waktu selesai.');
-  const sh=ensureRunningTextSheet_(),v=sh.getDataRange().getValues(),h=v[0],id=String(p.contentId||'').trim(),actor=getCurrentUser_().email,now=nowIso_();
-  let rowIndex=-1;
-  if(id){for(let r=1;r<v.length;r++)if(String(v[r][0]||'')===id){rowIndex=r+1;break;}}
-  const contentId=id||Utilities.getUuid();
-  const row=[contentId,content,status,priority,startAt,endAt,rowIndex>0?String(v[rowIndex-1][6]||actor):actor,rowIndex>0?String(v[rowIndex-1][7]||now):now,now];
-  if(rowIndex>0)sh.getRange(rowIndex,1,1,row.length).setValues([row]);else sh.appendRow(row);
-  appendAudit_('RUNNING_TEXT_SAVE','', '',1,'SUCCESS',JSON.stringify({contentId,status,priority}));
-  return {ok:true,contentId};
+  requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const user=requirePermission_('admin.config');
+    const sh=ensureRunningTextSheet_(),v=sh.getDataRange().getValues(),id=String(p.contentId||'').trim(),now=nowIso_();
+    let rowIndex=-1;
+    if(id){for(let r=1;r<v.length;r++)if(String(v[r][0]||'')===id){rowIndex=r+1;break;}}
+    const contentId=id||Utilities.getUuid();
+    const row=[contentId,content,status,priority,startAt,endAt,rowIndex>0?String(v[rowIndex-1][6]||user.email):user.email,rowIndex>0?String(v[rowIndex-1][7]||now):now,now];
+    if(rowIndex>0)sh.getRange(rowIndex,1,1,row.length).setValues([row]);else sh.appendRow(row);
+    appendAudit_('RUNNING_TEXT_SAVE','', '',1,'SUCCESS',JSON.stringify({contentId,status,priority}));
+    return {ok:true,contentId};
+  }finally{
+    lock.releaseLock();
+  }
 }
 function deleteRunningText(contentId){
-  requirePermission_('admin.config');
   const id=String(contentId||'').trim();
   if(!id)throw new Error('contentId wajib diisi.');
-  const sh=ensureRunningTextSheet_(),v=sh.getDataRange().getValues();
-  for(let r=1;r<v.length;r++){
-    if(String(v[r][0]||'')===id){
-      sh.deleteRow(r+1);
-      appendAudit_('RUNNING_TEXT_DELETE','', '',1,'SUCCESS',JSON.stringify({contentId:id}));
-      return {ok:true,contentId:id};
+  requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    requirePermission_('admin.config');
+    const sh=ensureRunningTextSheet_(),v=sh.getDataRange().getValues();
+    for(let r=1;r<v.length;r++){
+      if(String(v[r][0]||'')===id){
+        sh.deleteRow(r+1);
+        appendAudit_('RUNNING_TEXT_DELETE','', '',1,'SUCCESS',JSON.stringify({contentId:id}));
+        return {ok:true,contentId:id};
+      }
     }
+    throw new Error('Konten running text tidak ditemukan.');
+  }finally{
+    lock.releaseLock();
   }
-  throw new Error('Konten running text tidak ditemukan.');
 }
 function getActiveRunningTexts(){
   requirePermission_('dashboard.read');
