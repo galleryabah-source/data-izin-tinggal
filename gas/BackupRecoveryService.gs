@@ -6,10 +6,13 @@ function getBackupRecoveryCenterV1(){
       ?getLatestSnapshotVerificationEvidenceV1_(d.datasetKey,d.snapshot.spreadsheetId)
       :{available:false,valid:false,integrityVerified:false,status:'NO_SNAPSHOT'};
     const integrityVerified=evidence.integrityVerified===true;
+    const unresolvedHealthIssues=(d.issues||[]).filter(issue=>issue!=='snapshot_integrity_not_verified');
+    const datasetReady=unresolvedHealthIssues.length===0&&Boolean(d.snapshot&&d.snapshot.configured&&d.snapshot.fresh&&d.snapshot.manifestStatus==='COMPLETE')&&integrityVerified;
     return {
       datasetKey:d.datasetKey,
       rowCount:d.rowCount,
       periodRange:d.periodRange,
+      readiness:{ok:datasetReady,issues:unresolvedHealthIssues},
       snapshot:{
         configured:Boolean(d.snapshot&&d.snapshot.configured),
         fresh:Boolean(d.snapshot&&d.snapshot.fresh),
@@ -26,7 +29,7 @@ function getBackupRecoveryCenterV1(){
     };
   });
   return {
-    ok:health.ok===true && datasets.every(d=>d.snapshot.configured&&d.snapshot.fresh&&d.snapshot.integrityVerified===true&&d.snapshot.manifestStatus==='COMPLETE'),
+    ok:datasets.length>0&&datasets.every(d=>d.readiness.ok===true),
     verifiedAt:nowIso_(),
     actor:user.email,
     restoreEnabled:false,
