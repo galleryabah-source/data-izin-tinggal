@@ -80,6 +80,8 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
         const snapshotValues=snapData.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
         const snapshotCsv=normalizedSnapshot.map(row=>row.map(csvEscapeBackup_).join(',')).join(sep),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1);
         live.snapshotDataReadable=true;live.snapshotChecksumMatches=snapshotChecksum===details.snapshotChecksum;live.snapshotRowCountMatches=snapshotRowCount===Number(details.snapshotRowCount);
+        live.snapshotMatchesSourceChecksum=snapshotChecksum===sourceChecksum;
+        live.snapshotMatchesSourceRowCount=snapshotRowCount===sourceRowCount;
         live.headerMatches=JSON.stringify(snapshotValues[0]||[])===JSON.stringify(sourceValues[0]||[]);
       }
       const sourceAfterRead=getSnapshotSourceFingerprintV1_(sourceSheet,sep);
