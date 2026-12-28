@@ -127,3 +127,15 @@ The latest finalization-test commits are awaiting workflow discovery/completion.
 ## Current release gate state
 
 PR #442 remains Draft and unmerged. No production deployment, production RPC, restore activation, production Script Properties change, or canonical dataset mutation was performed. Independent review, controlled Apps Script runtime verification, production deployment/version capture, rollback rehearsal, and explicit owner release authorization remain open.
+
+
+## Explicit finalization ownership correction — 2026-12-28
+
+A source review after CI passed identified that the three snapshot creators distinguished pre-finalization errors from finalizer-owned errors by parsing error-message prefixes. This was unnecessarily fragile. The creators now use an explicit `finalizationStarted` flag: it is set immediately before invoking the finalizer, and any subsequent exception is rethrown because the finalizer owns rollback/reconciliation. Failures before that point invoke pre-finalization artifact invalidation. This avoids both accidental duplicate cleanup and reliance on error text.
+
+Affected functions:
+- `createResidencePermitSnapshotLocked_`
+- `createPassportServiceSnapshotLocked_`
+- `createPassportServiceMonthly2025SnapshotLocked_`
+
+The serialization contract test now requires the explicit flag and rejects the old message-regex heuristic. This change is source/test hardening only; no production artifacts or canonical data were touched. CI for this new head must pass before this correction is treated as verified.
