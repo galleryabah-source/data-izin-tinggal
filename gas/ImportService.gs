@@ -113,9 +113,10 @@ function rollbackImportRowsV1_(sheet,start,expectedRows){
 function commitImport(pastedText){return commitImportInternalV1_(pastedText,null);}
 
 function commitImportInternalV1_(pastedText,sourceProvenance){
-  const user=requirePermission_('dataset.import'),matrix=parseDelimited_(pastedText);if(matrix.length<2)throw new Error('Header dan minimal satu baris data diperlukan.');
+  let user=requirePermission_('dataset.import'),matrix=parseDelimited_(pastedText);if(matrix.length<2)throw new Error('Header dan minimal satu baris data diperlukan.');
   const schema=detectSchema_(matrix[0]),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('dataset.import');
     // Validation and dataset creation stay under the same script lock as the write.
     const check=validateRows_(schema,matrix.slice(1));if(!check.valid.length)throw new Error('Tidak ada baris valid untuk diimpor.');
     if(DATASET_CONTRACTS[schema.contractKey||''])assertPeriodsOpenForImport_(schema.contractKey,check.valid);

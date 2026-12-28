@@ -199,7 +199,7 @@ function getKanwilEntryStatus(){
     writeMode:'ISOLATED_KANWIL_STAGING',canonicalWrites:false};
 }
 function saveKanwilApplication(payload){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),p=kanwilPayloadV1_(payload);
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),p=kanwilPayloadV1_(payload);
   const submissionId=String(payload&&payload.submissionId||'').trim();
   if(!/^[A-Za-z0-9_-]{16,80}$/.test(submissionId))throw new Error('KANWIL_SUBMISSION_ID_INVALID');
   const reason=kanwilSafeCellTextV1_(String(payload&&payload.sourceReason||'MANUAL_ENTRY').trim().slice(0,250));
@@ -209,6 +209,7 @@ function saveKanwilApplication(payload){
   const intakeState=completenessErrors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED';
   const hash=kanwilHashV1_(p),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const existing=values.slice(1).find(r=>String(r[h.idempotency_key]||'')===submissionId);
     if(existing){
@@ -246,7 +247,7 @@ function saveKanwilApplication(payload){
   }finally{lock.releaseLock();}
 }
 function saveKanwilImportBatch(payload){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),x=payload&&typeof payload==='object'?payload:{};
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),x=payload&&typeof payload==='object'?payload:{};
   const source=x.sourceFile&&typeof x.sourceFile==='object'?x.sourceFile:{},channel=String(x.sourceChannel||'').toUpperCase();
   if(!['CSV','EXCEL','SCREENSHOT','CAMERA_PHOTO'].includes(channel))throw new Error('KANWIL_SOURCE_CHANNEL_INVALID');
   const fileName=kanwilSafeCellTextV1_(String(source.name||'').replace(/[\/\\]/g,'_').slice(0,255));
@@ -293,6 +294,7 @@ function saveKanwilImportBatch(payload){
   const contractVersion='KANWIL_PERMIT_APPLICATION_V1',parserVersion=kanwilSafeCellTextV1_(String(x.parserVersion||'browser-parser-v1').slice(0,80));
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),files=sheets.files.getDataRange().getValues(),fh=kanwilHeader_(sheets.files);
     const batchRows=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
     const priorFileMatches=files.slice(1).filter(r=>
@@ -575,10 +577,11 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
   return {status:mismatches.length?'MISMATCH':'PASS',...snapshot,snapshotSha256:kanwilHashV1_(snapshot)};
 }
 function reconcileKanwilBatch(batchId){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
   if(!id)throw new Error('KANWIL_RECONCILIATION_BATCH_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),batchRows=kanwilRowsAsObjectsV1_(sheets.batches);
     const matches=batchRows.filter(row=>String(row.batch_id||'')===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_BATCH_ID_NOT_UNIQUE':'KANWIL_BATCH_NOT_FOUND');
@@ -711,10 +714,11 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
   },mutationsApplied:false,canonicalWrites:false};
 }
 function inspectKanwilRecovery(batchId){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
   if(!id)throw new Error('KANWIL_RECOVERY_BATCH_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),batchRows=kanwilRowsAsObjectsV1_(sheets.batches);
     const matches=batchRows.filter(row=>String(row.batch_id||'')===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_BATCH_ID_NOT_UNIQUE':'KANWIL_BATCH_NOT_FOUND');
@@ -736,11 +740,12 @@ function kanwilLatestReviewEventV1_(sheets,stagingId){
     .sort((a,b)=>Number(b[h.event_sequence]||0)-Number(a[h.event_sequence]||0))[0]||null;
 }
 function permanentlyDeleteKanwilUatSampleV1(stagingId,reason){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
   if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
   if(!id||!why)throw new Error('KANWIL_UAT_DELETE_INPUT_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=rows.findIndex((row,i)=>i>0&&String(row[h.staging_id]||'')===id);
     if(index<1)throw new Error('KANWIL_UAT_SAMPLE_NOT_FOUND');
@@ -760,11 +765,12 @@ function permanentlyDeleteKanwilUatSampleV1(stagingId,reason){
   }finally{lock.releaseLock();}
 }
 function cancelKanwilIncompleteEntriesV1(reason){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),why=String(reason||'').trim();
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),why=String(reason||'').trim();
   if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
   if(!why)throw new Error('KANWIL_CANCELLATION_REASON_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const records=kanwilRowsAsObjectsV1_(sheets.records),committedStages=new Set(records.map(r=>String(r.source_staging_id||'')));
     const targets=[];
@@ -805,11 +811,12 @@ function cancelKanwilIncompleteEntriesV1(reason){
   }finally{lock.releaseLock();}
 }
 function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourceRecordId){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
   const expected=Number(expectedRevision);
   if(!id||!Number.isInteger(expected)||expected<1||!why)throw new Error('KANWIL_REVISION_REQUEST_INVALID');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const matches=rows.map((r,i)=>({r,i})).filter(x=>x.i>0&&String(x.r[h.staging_id])===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND');
@@ -873,12 +880,13 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
   }finally{lock.releaseLock();}
 }
 function reviewKanwilApplication(stagingId,decision,reason){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim();
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim();
   const action=String(decision||'').trim().toUpperCase(),why=String(reason||'').trim();
   if(!id||!['APPROVE','REJECT'].includes(action))throw new Error('KANWIL_REVIEW_REQUEST_INVALID');
   if(!why)throw new Error('KANWIL_REVIEW_REASON_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),v=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=v.findIndex((r,i)=>i>0&&String(r[h.staging_id])===id);if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
     const row=v[index],state=String(row[h.state]),now=nowIso_(),hash=String(row[h.payload_sha256]||'');
@@ -965,10 +973,11 @@ function reviewKanwilApplication(stagingId,decision,reason){
   }finally{lock.releaseLock();}
 }
 function commitKanwilApplication(stagingId,reason){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim(),why=String(reason||'').trim();
   if(!id||!why)throw new Error('KANWIL_COMMIT_FIELDS_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),v=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=v.findIndex((r,i)=>i>0&&String(r[h.staging_id])===id);if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
     const row=v[index],state=String(row[h.state]);
@@ -1102,12 +1111,13 @@ function getKanwilWorkspaceDataV1(filters){
 }
 
 function resolveKanwilDuplicateV1(stagingId,resolution,reason){
-  const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim();
+  let user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim();
   const choice=String(resolution||'').trim().toUpperCase(),why=String(reason||'').trim();
   const allowed=['CONFIRMED_DUPLICATE','POSSIBLE_REVISION','ESCALATE'];
   if(!id||!allowed.includes(choice)||why.length<8)throw new Error('KANWIL_DUPLICATE_RESOLUTION_INVALID');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requireBackOfficeAccess_();
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),header=kanwilHeader_(sheets.staging);
     const index=values.findIndex((row,i)=>i>0&&String(row[header.staging_id]||'')===id);
     if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
