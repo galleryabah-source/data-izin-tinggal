@@ -23,9 +23,11 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
     matches.push({row,rowNumber:n+1});
   }
   if(!matches.length)return {available:false,valid:false,integrityVerified:false,status:'NO_AUDIT_EVIDENCE'};
-  if(matches.length!==1)return {available:true,valid:false,integrityVerified:false,status:'AMBIGUOUS_AUDIT_EVIDENCE',matchingEventCount:matches.length};
-  const selected=matches[0],row=selected.row,eventId=String(row[i.event_id]||'');
-  const duplicateEventId=values.slice(1).filter(r=>String(r[i.event_id]||'')===eventId).length!==1;
+  // AUDIT_LOG is append-only. The last matching physical row is the authoritative
+  // latest attempt; never fall back to an older success when the latest attempt failed.
+  // Event IDs must remain globally unique, including across superseded attempts.
+  const selected=matches[matches.length-1],row=selected.row,eventId=String(row[i.event_id]||'');
+  const duplicateEventId=!eventId||values.slice(1).filter(r=>String(r[i.event_id]||'')===eventId).length!==1;
   let details;
   try{details=JSON.parse(String(row[i.details]||''));}catch(error){return {available:true,valid:false,integrityVerified:false,status:'AUDIT_DETAILS_INVALID',eventId};}
   const checks={
@@ -95,7 +97,7 @@ function getLatestSnapshotVerificationEvidenceV1_(datasetKey,snapshotSpreadsheet
   return {
     available:true,valid,integrityVerified:valid,status:valid?'INTEGRITY_REVALIDATED_LIVE':'EVIDENCE_INVALID_OR_STALE',
     eventId,timestamp:String(row[i.timestamp]||''),actor:String(row[i.actor]||''),datasetKey:key,
-    snapshotSpreadsheetId:snapshotId,manifestFingerprint:details.manifestFingerprint,
+    snapshotSpreadsheetId:snapshotId,manifestFingerprint:details.manifestFingerprint,matchingEventCount:matches.length,supersededEventCount:Math.max(0,matches.length-1),
     currentManifestFingerprint,checks,verifiedAt:String(details.verifiedAt||''),
     verificationBasis:'AUDIT_CORRELATION_PLUS_LIVE_SOURCE_SNAPSHOT_MANIFEST_SCHEMA_AND_FOLDER_REVALIDATION'
   };
