@@ -379,3 +379,17 @@ This entry supersedes the earlier reconciliation above for the current PR/CI sta
 - The production deployment workflow is triggered by qualifying pushes to `main`. Merging this PR with deployable Apps Script changes would initiate a production deployment path; PR CI itself did not deploy production.
 
 **Release decision:** retain Draft status. Do not merge or deploy until isolated runtime UAT, independent review, live deployment/version mapping verification, rollback rehearsal, and owner review of the exact final diff are complete. No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation was performed by this refresh.
+
+## Verification exception audit hardening — 2026-12-28
+
+A source-level review found that verification outcomes represented as integrity mismatches were appended to the audit log, but exceptions raised before result construction (for example, missing snapshot or runtime access failure) could escape without a correlated FAILED verification event. This could leave a prior successful verification as the newest persisted event until live revalidation detected the current problem.
+
+The three snapshot verification entrypoints now execute through a shared failure-audit wrapper while holding the existing Script Lock. When an authorized verification operation throws, the wrapper attempts to append a correlated `BACKUP_SNAPSHOT_VERIFY` event with FAILED status, the dataset/snapshot identity, actor, timestamp, and exception reason, then rethrows the original exception. If audit persistence itself fails, the original verification exception is preserved; therefore the failure event is best-effort and not guaranteed when AUDIT_LOG is unavailable.
+
+A dedicated contract test exercises exception propagation, failed-event correlation, and actor capture. The existing source contract was updated to assert all three wrappers use the new failure-audit path.
+
+CI on code/test head `ca5ff5baa09ace22947b30b5073cc4ef0f1ba8b3`:
+- RPC Security Contract run `52263755799`: **success**; repository test suite passed.
+- Deploy Google Apps Script run `52263755844`: validation and `npm test` **success**; production deploy job **skipped** for the pull-request event.
+
+This remains contract-level verification, not live Apps Script runtime UAT. Runtime UAT, independent review, live clasp output compatibility, and rollback rehearsal remain open. No production deployment, rollback, restore activation, Script Properties change, or canonical dataset mutation was performed.
