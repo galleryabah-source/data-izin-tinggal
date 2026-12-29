@@ -22,5 +22,5 @@ assert.match(source,/SESSION_USER_INACTIVE/);
 assert.match(source,/INVITATION_ALREADY_USED_OR_REVOKED/);
 assert.match(source,/INVITATION_EXPIRED/);
 assert.match(source,/INVITATION_EMAIL_MISMATCH/);
-assert.match(source,/function identityGatewayRevokeInvitationV1_/);
+assert.match(source,/function identityGatewayRevokeInvitationV1_/);\nassert.match(source,/MailApp\\.sendEmail\\(/);\nassert.match(source,/INVITATION_EMAIL_DELIVERY_FAILED/);\nassert.match(source,/return \\{ok:true, email:normalizedEmail, role:normalizedRole/);\nassert.doesNotMatch(source,/return \\{ok:true, invitationToken:rawToken/);
 console.log('Identity Gateway session and invitation contract passed.');
