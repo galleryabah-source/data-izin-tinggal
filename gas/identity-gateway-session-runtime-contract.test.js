@@ -115,6 +115,20 @@ assert.equal(nestedLockAttempted,false,'skipTouch avoids nested ScriptLock acqui
 assert.equal(Date.parse(sheets.IDENTITY_SESSIONS.values[1][7]),now-6*60*1000,'skipTouch does not mutate session activity');
 sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-1*60*1000).toISOString();
 
+// The locked touch must honor revocation that lands after the initial read.
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
+onLockWait=()=>{sheets.IDENTITY_SESSIONS.values[1][6]=new Date(now).toISOString();};
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_REVOKED/,'revocation during the touch wait is rechecked under lock');
+onLockWait=null;
+sheets.IDENTITY_SESSIONS.values[1][6]='';
+
+// The locked touch must also honor idle expiry that crosses while waiting.
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
+onLockWait=()=>{sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-31*60*1000).toISOString();};
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_IDLE_EXPIRED/,'idle expiry is rechecked against the latest timestamp under lock');
+onLockWait=null;
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-1*60*1000).toISOString();
+
 // Idle expiry is independent from the absolute eight-hour expiry.
 sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-31*60*1000).toISOString();
 assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_IDLE_EXPIRED/);
