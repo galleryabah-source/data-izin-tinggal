@@ -137,3 +137,16 @@ CI on implementation head `74ffe638016bb63d8f6a26c3a06a314bad526b27`:
 - Production deployment: SKIPPED (pull request).
 
 The provider is not yet runtime-certified. In particular, `ScriptApp.getService().getUrl()` must be observed from both actual deployments to prove it returns a distinct URL for the currently executing deployment. Until that is verified, do not configure UAT properties, execute invitation/session writes, merge, or deploy.
+
+### Additional auth and audit path isolation — 2026-12-29
+
+A follow-up cross-file audit found two more paths outside IdentityGatewayCore:
+- `adminCreateUser()` in `Auth.gs` previously wrote the USERS row through `getDb_()`. It now resolves the selected storage through `identityGatewayGetStorageV1_()` when the Identity Gateway provider is available.
+- `appendAudit_()` and `listAuditEventsAdmin()` in `AuditService.gs` previously accessed AUDIT_LOG through `getDb_()`. They now resolve the selected identity storage in Gateway context, so UAT user administration and its audit events remain in the synthetic store.
+
+Added contract assertions for the Auth and AuditService storage paths. CI on source head `50a8c8731f59341515a0a119a00ba5888c2f3314`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+This is still source-level verification. No runtime UAT, Gmail invitation, production deployment, merge, or canonical spreadsheet mutation has occurred.
