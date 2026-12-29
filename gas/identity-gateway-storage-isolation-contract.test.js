@@ -74,7 +74,7 @@ const configSource=fs.readFileSync(require('node:path').join(__dirname,'Config.g
 assert.ok(configSource.includes('IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED'), 'Central getDb_ must block business storage in identity-only UAT');
 const businessStorageFiles=[
  'DailyInputService.gs','KanwilPersistenceService.gs','KanwilStagingService.gs',
- 'SourceConnectorService.gs','BackupService.gs','BackupRecoveryService.gs','Code.gs'
+ 'SourceConnectorService.gs','BackupService.gs','BackupRecoveryService.gs','PassportGovernanceService.gs','Code.gs'
 ];
 for(const file of businessStorageFiles){
  const content=fs.readFileSync(require('node:path').join(__dirname,file),'utf8');
