@@ -54,6 +54,11 @@ assert.ok(redeemBody.includes('INVITATION_REDEMPTION_COMPENSATION_REQUIRED'), 'F
 const revokeInviteBody = source.slice(source.indexOf('function identityGatewayRevokeInvitationV1_'));
 assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation revocation revalidates actor after lock acquisition');
 assert.ok(revokeInviteBody.includes("currentActor.permissions.includes('admin.users')"), 'Invitation revocation rechecks admin permission');
+const createInviteBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayFindUserByEmailV1_'));
+assert.ok(createInviteBody.includes("currentActor.userId,now.toISOString()"), 'Invitation records the actor revalidated inside the lock');
+assert.ok(createInviteBody.includes('const compensationLock = LockService.getScriptLock()'), 'Email failure compensation is serialized with redemption');
+assert.ok(createInviteBody.includes('!matches[0].row[7] && !matches[0].row[8]'), 'Email failure compensation never revokes redeemed or already-revoked invitation');
+
 const clientConfigBody = source.slice(source.indexOf('function getGoogleIdentityClientConfigV1'), source.indexOf('function beginGoogleIdentitySignInV1'));
 assert.ok(clientConfigBody.includes("getProperty(IDENTITY_GATEWAY_V1_.CLIENT_ID_PROPERTY)"), 'OAuth client configuration is read from Script Properties');
 assert.ok(clientConfigBody.includes('configured:!!clientId'), 'OAuth client configuration reports explicit readiness');
