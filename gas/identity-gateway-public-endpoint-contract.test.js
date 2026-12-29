@@ -49,6 +49,13 @@ assert(rolePermissions.SUPERVISOR.includes('backoffice.access'),'SUPERVISOR can 
 assert(!rolePermissions.OPERATOR.includes('backoffice.access'),'OPERATOR remains outside the ADMIN/SUPERVISOR back-office shell');
 assert(!rolePermissions.VIEWER.includes('backoffice.access'),'VIEWER remains outside the ADMIN/SUPERVISOR back-office shell');
 assert(!rolePermissions.AUDITOR.includes('backoffice.access'),'AUDITOR remains outside the ADMIN/SUPERVISOR back-office shell');
+const authSource=fs.readFileSync(path.join(__dirname,'Auth.gs'),'utf8');
+const gatewaySource=fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8');
+assert(authSource.includes("INTAL_BACKOFFICE_ACCESS_PERMISSION_MIGRATED_V1"),'Existing installations receive a versioned one-time back-office permission migration');
+assert(authSource.includes("missing.map(role=>[role,'backoffice.access'])"),'Permission migration adds only missing ADMIN/SUPERVISOR entries');
+assert(authSource.includes("lock.waitLock(30000)"),'Permission migration is serialized by the Apps Script lock');
+assert(gatewaySource.includes("ensureBackOfficePermissionMigration_();"),'Gateway resolves migrated permissions before authorizing a session');
+
 function expectedPermissionsFromManifest(source){
   return [...new Set([...source.matchAll(/access:'protected',permission:'([^']+)'/g)].map(x=>x[1]))];
 }
