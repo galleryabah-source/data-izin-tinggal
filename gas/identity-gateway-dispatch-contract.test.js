@@ -85,9 +85,9 @@ function extractFunction(source, name) {
 }
 for (const name of publicEndpoints) {
   const body = extractFunction(publicTv, name);
-  assert.doesNotMatch(body, /\.(?:setValue|setValues|appendRow|insertRow|deleteRow|insertSheet|deleteSheet|clearContent|clear|deleteCells)\s*\\(/,
+  assert.doesNotMatch(body, /\.(?:setValue|setValues|appendRow|insertRow|deleteRow|insertSheet|deleteSheet|clearContent|clear|deleteCells)\s*[(]/,
     name + ' must not call spreadsheet mutation methods');
-  assert.doesNotMatch(body, /(?:adminCreateUser|adminCreateInvitationV1|commitImport|submitDailyInput|saveDailyDraft|closePeriod|reopenPeriod)\s*\\(/,
+  assert.doesNotMatch(body, /(?:adminCreateUser|adminCreateInvitationV1|commitImport|submitDailyInput|saveDailyDraft|closePeriod|reopenPeriod)\s*[(]/,
     name + ' must not invoke protected mutation RPCs');
 }
 
