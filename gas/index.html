@@ -890,8 +890,8 @@ function dailySourceFactChanged(){
   facts[key]=el.value.trim()===''?null:(/^\d+$/.test(el.value)&&Number.isSafeInteger(Number(el.value))?Number(el.value):null);
  });
  dailySourceReviewFacts=facts;
- if(dailyIssuanceMapping&&dailyIssuanceMapping.productQuantities){dailyAutoMapIssuanceBreakdown();}
- else if(dailyIssuanceMapping&&dailyIssuanceMapping.productKey){
+ const breakdownHandled=dailyAutoMapIssuanceBreakdown();
+ if(!breakdownHandled&&dailyIssuanceMapping&&dailyIssuanceMapping.productKey){
   const issuance=facts.totalIssuance;
   const target=document.querySelector('[data-daily-measure="'+dailyIssuanceMapping.productKey+'"]');
   if(target&&Number.isSafeInteger(issuance)){target.value=String(issuance);dailyIssuanceMapping.quantity=issuance;updateDailyTotalPreview();}
@@ -903,6 +903,7 @@ function dailySourceFactChanged(){
 }
 function dailyAutoMapIssuanceBreakdown(){
  const keys=['issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'];
+ if(dailyIssuanceMapping&&dailyIssuanceMapping.productKey){const previous=document.querySelector('[data-daily-measure=\"'+dailyIssuanceMapping.productKey+'\"]');if(previous&&String(previous.value)===String(dailyIssuanceMapping.quantity))previous.value='';}
  const measures={issuanceBiasa24:'biasa_24',issuanceBiasa48:'biasa_48',issuanceElektronik48:'elektronik_48',issuanceEPolikarbonat:'e_polikarbonat'};
  const facts=dailySourceReviewFacts||{};
  const any=keys.some(k=>facts[k]!==null&&facts[k]!==undefined);
@@ -984,7 +985,7 @@ async function parseDailySourceUi(){
   if(office)document.getElementById('dailyOfficeKey').value=office.key;
   const f=r.sourceFacts||{};
   dailySourceReviewFacts=JSON.parse(JSON.stringify(f));dailyIssuanceMapping=null;
-  const sourceLabels={quotaMPaspor:'Kuota M-Paspor (referensi)',mPaspor:'M-Paspor',walkIn:'Walk-in',priorityHumanRights:'Prioritas / Ramah HAM',acceleration:'Percepatan',bapService:'Layanan BAP',totalApplications:'Total permohonan',totalIssuance:'Total penerbitan'};
+  const sourceLabels={quotaMPaspor:'Kuota M-Paspor (referensi)',mPaspor:'M-Paspor',walkIn:'Walk-in',priorityHumanRights:'Prioritas / Ramah HAM',acceleration:'Percepatan',bapService:'Layanan BAP',totalApplications:'Total permohonan',totalIssuance:'Total penerbitan',issuanceBiasa24:'Penerbitan Paspor Biasa 24',issuanceBiasa48:'Penerbitan Paspor Biasa 48',issuanceElektronik48:'Penerbitan Paspor Elektronik 48',issuanceEPolikarbonat:'Penerbitan Paspor Elektronik Polikarbonat'};
   const sourceKeys=Object.keys(sourceLabels);
   const warning=(r.warnings||[]).map(x=>'<li>'+esc(x)+'</li>').join('');
   const officeNote=office?'Kantor cocok dengan OFFICE_REFERENCE VERIFIED.':'Kantor belum cocok persis dengan daftar kantor VERIFIED; pilih kantor yang benar secara manual.';
