@@ -74,15 +74,19 @@ assert.throws(
   /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
 );
 const boundNonce = vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context);
-const boundNonceKey = 'INTAL_GID_NONCE_V1_'+vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(boundNonce.nonce)+')',context);
-assert.equal(cache.get(boundNonceKey),invitationDigest,'Issued nonce is bound to the pending invitation digest');
+const boundNonceKey = 'INTAL_GID_NONCE_V1_'+invitationDigest;
+assert.equal(cache.get(boundNonceKey),vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(boundNonce.nonce)+')',context),'Nonce cache stores a digest in the invitation-specific slot');
+assert.equal(cache.size,1,'Only one nonce cache entry is created for this invitation');
+const replacementNonce = vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context);
+assert.equal(cache.size,1,'Repeated nonce issuance replaces the invitation slot instead of growing cache entries');
+assert.equal(cache.get(boundNonceKey),vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(replacementNonce.nonce)+')',context),'Latest nonce replaces the prior nonce digest');
 assert.throws(
-  () => vm.runInContext('consumeGoogleIdentityNonceV1_('+JSON.stringify(boundNonce.nonce)+','+JSON.stringify(TEST_INVITATION_DIGEST)+')',context),
-  /IDENTITY_NONCE_INVITATION_MISMATCH/
+  () => vm.runInContext('consumeGoogleIdentityNonceV1_('+JSON.stringify(boundNonce.nonce)+','+JSON.stringify(invitationDigest)+')',context),
+  /IDENTITY_NONCE_REPLACED_OR_MISMATCHED/
 );
-assert.equal(cache.get(boundNonceKey),invitationDigest,'Wrong-invitation nonce attempt does not consume the valid nonce');
-vm.runInContext('consumeGoogleIdentityNonceV1_('+JSON.stringify(boundNonce.nonce)+','+JSON.stringify(invitationDigest)+')',context);
-assert.equal(cache.has(boundNonceKey),false,'Correct invitation binding consumes the nonce exactly once');
+assert.equal(cache.get(boundNonceKey),vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(replacementNonce.nonce)+')',context),'A replaced nonce cannot consume the current invitation slot');
+vm.runInContext('consumeGoogleIdentityNonceV1_('+JSON.stringify(replacementNonce.nonce)+','+JSON.stringify(invitationDigest)+')',context);
+assert.equal(cache.has(boundNonceKey),false,'Correct invitation-bound nonce consumes the single slot exactly once');
 
 const validInvitationRow = invitationRows[1];
 const redeemedInvitationRow = validInvitationRow.slice();
@@ -166,7 +170,7 @@ assert.throws(
   () => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(transportFailureNonce)+')',context),
   error => error.message === 'GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE' && !error.message.includes('private')
 );
-assert.equal(cache.get('INTAL_GID_NONCE_V1_'+vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(transportFailureNonce)+')',context)),TEST_INVITATION_DIGEST,
+assert.equal(cache.get('INTAL_GID_NONCE_V1_'+TEST_INVITATION_DIGEST),vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(transportFailureNonce)+')',context),
   'A transient tokeninfo transport failure does not consume the one-time nonce');
 fetchThrows = false;
 
