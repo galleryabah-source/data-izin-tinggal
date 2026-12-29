@@ -71,7 +71,7 @@ for(const [src,name] of [
 
 function invalidationHarness(options={}){
  const events=[];
- const api=new Function('setSnapshotManifestStatusV1_','appendAudit_','trashSnapshotArtifactV1_','trashSnapshotArtifactByUniqueNameV1_',body('invalidateSnapshotArtifactV1_')+'\\nreturn invalidateSnapshotArtifactV1_;')(
+ const api=new Function('setSnapshotManifestStatusV1_','appendAudit_','trashSnapshotArtifactV1_','trashSnapshotArtifactByUniqueNameV1_',body('invalidateSnapshotArtifactV1_')+'\nreturn invalidateSnapshotArtifactV1_;')(
   ()=>{events.push('manifest');if(options.failManifest)throw new Error('MANIFEST_FAIL');},
   ()=>{events.push('audit');if(options.failAudit)throw new Error('AUDIT_FAIL');},
   ()=>{events.push('trashById');return options.failTrash===true?false:true;},

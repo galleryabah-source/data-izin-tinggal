@@ -11,10 +11,11 @@ function body(name){
 function harness(options={}){
   const events=[];
   let auditCalls=0,statusCalls=0,trashCalls=0;
-  const api=new Function('appendAudit_','setSnapshotManifestStatusV1_','invalidateSnapshotArtifactV1_',body('finalizeSnapshotCreationV1_')+'\nreturn finalizeSnapshotCreationV1_;')(
+  const api=new Function('appendAudit_','setSnapshotManifestStatusV1_','invalidateSnapshotArtifactV1_','snapshotRollbackCompletedV1_',body('finalizeSnapshotCreationV1_')+'\nreturn finalizeSnapshotCreationV1_;')(
     (...args)=>{auditCalls++;events.push(['audit',args[0],args[4]]);if(options.failAuditAt===auditCalls)throw new Error('AUDIT_WRITE_FAILED');},
     (manifest,status)=>{statusCalls++;events.push(['status',status]);if(options.failStatusAt===statusCalls)throw new Error('MANIFEST_WRITE_FAILED');},
-    (p,status,action,details)=>{events.push(['invalidate',status,action,details.reason]);trashCalls++;return {complete:options.trashResult!==false,cleanupSucceeded:options.trashResult!==false,auditRecorded:true,manifestMarked:true};}
+    (p,status,action,details)=>{events.push(['invalidate',status,action,details.reason]);trashCalls++;return {complete:options.trashResult!==false,cleanupSucceeded:options.trashResult!==false,auditRecorded:true,manifestMarked:true};},
+    result=>Boolean(result&&result.complete===true)
   );
   return {run:()=>api({backupId:'snapshot-1',manifest:{},datasetKey:'DATASET',snapshotId:'snapshot-1',rowCount:2,details:{}}),events,get auditCalls(){return auditCalls;},get statusCalls(){return statusCalls;},get trashCalls(){return trashCalls;}};
 }
