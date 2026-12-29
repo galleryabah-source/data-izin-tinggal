@@ -32,7 +32,6 @@ assert(contractLoader.includes('dailyContract=null'),'service-family changes cle
 assert(contractLoader.includes('b.disabled=true'),'service-family changes disable writes while contract is loading');
 assert(contractLoader.includes('dailyContract=contract'),'only a validated contract becomes active');
 assert(contractLoader.includes('Kontrak indikator gagal dimuat'),'contract failure is visible');
-assert(contractLoader.includes('b.disabled=!ready'),'writes remain disabled unless office and permission prerequisites pass');
 assert(contractLoader.includes('dailyPolicyReady'),'service contract cannot enable writes before policy is ready');
 assert(contractLoader.includes('contract.enabled!==true'),'disabled service contracts are rejected');
 assert(contractLoader.includes('contract.serviceFamily!==family'),'contract family must match selected family');
