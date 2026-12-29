@@ -234,3 +234,17 @@ CI on commit `805ac3179f5c558f3253514faeda7cf21a1729bc`:
 **Rollout boundary:** when no Gateway session exists, the browser still uses the legacy direct RPC path. This preserves current transitional behavior but means the application is not yet fully cut over to invite-only Gmail authentication. Google Sign-In UI, invitation redemption UI, logout control, and removal of the legacy fallback remain follow-up stages. Session token is held in tab-scoped `sessionStorage`; it is not persisted across browser sessions.
 
 **Validation:** CI is running for the latest code commit. No production deployment, merge, or canonical data mutation was performed.
+
+### Manifest-wide dispatcher and browser bridge CI — 2026-12-29
+
+Latest tested code commit: `d1fc13b4b2fb5c941603439ee98a4ba6cc2201c5`.
+
+- Dispatcher registry includes 104 manifest-approved callable handlers (web entrypoint and UAT-only RPCs excluded).
+- Authorization is still performed against the manifest before handler execution.
+- Browser shared call wrapper uses the dispatcher when a session token is present.
+- Tab-scoped session storage helpers are available for session set/read/clear.
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment job: SKIPPED because this was a pull request.
+
+This does not mean the app has completed the personal-Gmail invite-only migration: the Google Sign-In and invitation UI is not yet wired, legacy direct RPC remains the no-session fallback, and no production deployment was performed.
