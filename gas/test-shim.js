@@ -1763,6 +1763,7 @@ assert(dailyContractSource.includes('DAILY_INPUT_GATE_9_1') && dailyContractSour
     SHEETS:{CONFIG:'CONFIG'},
     PropertiesService:{getScriptProperties:()=>({getProperty:(key)=>key==='SPREADSHEET_ID'?'PRODUCTION-ID':key==='DAILY_INPUT_SPREADSHEET_ID'?'STAGING-ID':''})},
     SpreadsheetApp:{openById:(id)=>id==='STAGING-ID'?dailyStagingDb:fakeDb},
+    identityGatewayOpenBusinessSpreadsheetByIdV1_:(id)=>id==='STAGING-ID'?dailyStagingDb:fakeDb,
     getDb_:()=>fakeDb,
     requirePermission_:(permission)=>{if(!dailyTestUser.permissions.includes(permission))throw new Error('FORBIDDEN: '+permission);return dailyTestUser;},
     nowIso_:()=> '2026-10-16T03:00:00.000Z',
