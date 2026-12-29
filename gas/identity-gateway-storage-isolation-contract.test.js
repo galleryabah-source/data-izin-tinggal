@@ -7,13 +7,13 @@ const start=source.indexOf('const IDENTITY_STORAGE_V1_');
 const end=source.indexOf('const IDENTITY_SESSION_V1_',start);
 assert.ok(start>=0&&end>start,'Trusted storage provider is declared before session services');
 const providerSource=source.slice(start,end);
-function makeContext({runtimeUrl,properties,spreadsheetId='synthetic-spreadsheet-id-1234567890'}={}){
+function makeContext({scriptId,properties,spreadsheetId='synthetic-spreadsheet-id-1234567890'}={}){
   let canonicalCalls=0,openCalls=[];
   const props=Object.assign({},properties||{});
   const spreadsheet={getId:()=>spreadsheetId};
   const context={
     PropertiesService:{getScriptProperties:()=>({getProperty:key=>props[key]||null})},
-    ScriptApp:{getService:()=>({getUrl:()=>runtimeUrl})},
+    ScriptApp:{getScriptId:()=>scriptId},
     SpreadsheetApp:{openById:id=>{openCalls.push(id);return spreadsheet;}},
     getDb_:()=>{canonicalCalls++;return {canonical:true};},
     String, Object, Error
@@ -23,29 +23,29 @@ function makeContext({runtimeUrl,properties,spreadsheetId='synthetic-spreadsheet
   return {context,stats:()=>({canonicalCalls,openCalls})};
 }
 const props={
-  INTAL_PRODUCTION_WEBAPP_URL:'https://script.google.com/macros/s/PROD_DEPLOYMENT/exec',
-  INTAL_UAT_WEBAPP_URL:'https://script.google.com/macros/s/UAT_DEPLOYMENT/exec',
+  INTAL_PRODUCTION_SCRIPT_ID:'production-script-project-id-123456789',
+  INTAL_UAT_SCRIPT_ID:'uat-script-project-id-123456789',
   INTAL_UAT_SPREADSHEET_ID:'synthetic-spreadsheet-id-1234567890',
   SPREADSHEET_ID:'canonical-spreadsheet-id-1234567890'
 };
 {
- const c=makeContext({runtimeUrl:props.INTAL_UAT_WEBAPP_URL+'?x=browser-controlled',properties:props});
+ const c=makeContext({scriptId:props.INTAL_UAT_SCRIPT_ID,properties:props});
  const store=c.context.identityGatewayGetStorageV1_();
  assert.equal(store.getId(),props.INTAL_UAT_SPREADSHEET_ID);
  assert.deepEqual(c.stats(),{canonicalCalls:0,openCalls:[props.INTAL_UAT_SPREADSHEET_ID]});
 }
 {
- const c=makeContext({runtimeUrl:props.INTAL_PRODUCTION_WEBAPP_URL,properties:props});
+ const c=makeContext({scriptId:props.INTAL_PRODUCTION_SCRIPT_ID,properties:props});
  assert.equal(c.context.identityGatewayGetStorageV1_().canonical,true);
  assert.equal(c.stats().canonicalCalls,1);
  assert.deepEqual(c.stats().openCalls,[]);
 }
 for(const scenario of [
- {runtimeUrl:'https://script.google.com/macros/s/UNKNOWN/exec',properties:props,code:'IDENTITY_DEPLOYMENT_CONTEXT_UNKNOWN'},
- {runtimeUrl:props.INTAL_UAT_WEBAPP_URL,properties:{...props,INTAL_UAT_SPREADSHEET_ID:props.SPREADSHEET_ID},code:'IDENTITY_UAT_STORAGE_NOT_ISOLATED'},
- {runtimeUrl:'',properties:props,code:'IDENTITY_DEPLOYMENT_CONTEXT_UNAVAILABLE'},
- {runtimeUrl:props.INTAL_UAT_WEBAPP_URL,properties:{...props,INTAL_PRODUCTION_WEBAPP_URL:props.INTAL_UAT_WEBAPP_URL},code:'IDENTITY_DEPLOYMENT_CONTEXT_AMBIGUOUS'},
- {runtimeUrl:props.INTAL_UAT_WEBAPP_URL,properties:{...props,INTAL_UAT_WEBAPP_URL:''},code:'IDENTITY_DEPLOYMENT_CONTEXT_NOT_CONFIGURED'}
+ {scriptId:'unknown-script-project-id-123456789',properties:props,code:'IDENTITY_SCRIPT_CONTEXT_UNKNOWN'},
+ {scriptId:props.INTAL_UAT_SCRIPT_ID,properties:{...props,INTAL_UAT_SPREADSHEET_ID:props.SPREADSHEET_ID},code:'IDENTITY_UAT_STORAGE_NOT_ISOLATED'},
+ {scriptId:'',properties:props,code:'IDENTITY_SCRIPT_CONTEXT_UNAVAILABLE'},
+ {scriptId:props.INTAL_UAT_SCRIPT_ID,properties:{...props,INTAL_PRODUCTION_SCRIPT_ID:props.INTAL_UAT_SCRIPT_ID},code:'IDENTITY_SCRIPT_CONTEXT_AMBIGUOUS'},
+ {scriptId:props.INTAL_UAT_SCRIPT_ID,properties:{...props,INTAL_UAT_SCRIPT_ID:''},code:'IDENTITY_SCRIPT_CONTEXT_NOT_CONFIGURED'}
 ]){
  const c=makeContext(scenario);
  assert.throws(()=>c.context.identityGatewayGetStorageV1_(),new RegExp(scenario.code));
