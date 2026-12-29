@@ -580,3 +580,12 @@ A prior intermediate attempt at head `ae95eb36ae6dff55d8efefdf8fa808ebf07f0f68` 
 ## Cleanup search scope restriction — 2026-12-29
 
 The unknown-handle compensation fallback now requires the configured backup folder ID and searches only for an exact title match inside that folder (`'<folderId>' in parents`). It refuses to search or delete by filename when the folder ID is absent. All three snapshot creation paths pass the configured folder into compensation. Contract coverage asserts the parent-folder query constraint. This is still a source/contract result; Apps Script Drive query semantics and permissions require execution in the deployed environment.
+
+
+## CI result — folder-scoped orphan cleanup — 2026-12-29
+
+Code/test head `26d15647e3f8570c39cfa2b5a03affe3202e62af`:
+- RPC Security Contract run [52423389449](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52423389449): **success**; full repository test suite passed.
+- Deploy Google Apps Script run [52423389486](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52423389486): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
+
+The initial implementation run exposed stale assertions in the snapshot creator contract. Assertions were updated to require the configured folder ID. The successful rerun verifies the folder-scoped query and fail-closed behavior for the source/test contract. It does not exercise Google Drive runtime permissions or live folder membership.

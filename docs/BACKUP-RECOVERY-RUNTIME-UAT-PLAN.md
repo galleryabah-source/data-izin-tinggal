@@ -54,6 +54,7 @@ Use a separate disposable snapshot copy for tampering tests. Never mutate the so
 | BR-UAT-15 | Recovery Center with no snapshot | Use fresh UAT dataset/folder with no matching snapshot. | Health reports no snapshot/stale state; no auto-creation or mutation occurs. |
 | BR-UAT-16 | Logical snapshot ID validation | In disposable copies, replace manifest `snapshot_id` with blank, malformed, wrong UUID version, wrong variant, and a valid RFC UUID v4. | Only a valid canonical UUID with supported version/variant is accepted; invalid values produce `MANIFEST_SNAPSHOT_ID_INVALID` in reconciliation and verification fails closed. |
 | BR-UAT-17 | Spreadsheet create returns no handle | In isolated UAT only, inject a failure after a Drive file is created but before a usable spreadsheet ID/handle is returned. Confirm exact unique filename lookup finds the artifact. Repeat with zero matches and duplicate exact-name matches. | Exactly one match may be trashed; zero matches or multiple matches fail closed, preserve ambiguous files, and return the unique filename for manual reconciliation. No unrelated file is trashed. |
+| BR-UAT-18 | Same filename outside configured backup folder | In isolated UAT, create a disposable file with the same exact title outside the configured backup folder and trigger unknown-handle cleanup. | The lookup is scoped to the configured backup folder; the outside file is never trashed. Missing folder ID causes cleanup to fail closed without a global Drive search. |
 
 ## 5. Evidence to capture
 

@@ -33,7 +33,7 @@ function nameTrashHarness(options={}){
     {searchFiles:query=>{calls.push(['searchFiles',query]);cursor=0;return {hasNext:()=>cursor<files.length,next:()=>files[cursor++]};}},
     {flush:()=>calls.push(['flush'])}
   );
-  return {run:()=>api("BACKUP_DATASET_20261229_uuid-unique","backup-folder-1"),calls};
+  return {run:(folderId="backup-folder-1")=>api("BACKUP_DATASET_20261229_uuid-unique",folderId),calls};
 }
 const unique=nameTrashHarness({matches:['file-unique']});
 assert.equal(unique.run(),true,'exactly one unique-name match is safely trashed');
@@ -44,6 +44,10 @@ assert.equal(missing.run(),false,'no match is surfaced for reconciliation');
 const ambiguous=nameTrashHarness({matches:['file-a','file-b']});
 assert.equal(ambiguous.run(),false,'ambiguous exact-name matches are never deleted');
 assert(!ambiguous.calls.some(call=>call[0]==='setTrashed'),'ambiguous cleanup performs no deletion');
+const missingFolder=nameTrashHarness({matches:['file-outside']});
+assert.equal(missingFolder.run(''),false,'fallback cleanup refuses to search without a configured backup folder');
+assert(!missingFolder.calls.some(call=>call[0]==='searchFiles'),'missing folder ID must not trigger a global Drive search');
+
 for (const name of ['createResidencePermitSnapshotLocked_']) {
   const creator=body(name);
   assert(creator.includes('backup=SpreadsheetApp.create(filename);'),'Spreadsheet creation is inside cleanup guard');
