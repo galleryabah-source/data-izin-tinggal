@@ -188,8 +188,22 @@ function identityGatewayResolveSessionV1_(rawToken) {
   return {userId:user.userId,email:user.email,role:user.role,permissions:getRolePermissions_(user.role),googleSubject:String(row[3] || '')};
 }
 
-function identityGatewayRevokeSessionV1_(rawToken, actorUserId) {
-  const token = String(rawToken || '');
+function identityGatewayRequirePermissionV1_(sessionToken, permission) {
+  const user = identityGatewayResolveSessionV1_(sessionToken);
+  const requested = String(permission || '').trim();
+  if (!requested || !user.permissions.includes(requested)) throw new Error('FORBIDDEN');
+  return user;
+}
+
+function identityGatewayRequireBackOfficeV1_(sessionToken) {
+  const user = identityGatewayResolveSessionV1_(sessionToken);
+  if (!['ADMIN','SUPERVISOR'].includes(user.role)) throw new Error('BACKOFFICE_ACCESS_DENIED');
+  return user;
+}
+
+function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  const token = String(targetSessionToken || '');
   if (!token || token.length > 256) throw new Error('SESSION_INVALID');
   const digest = identityGatewayDigestV1_(token);
   const lock = LockService.getScriptLock();
@@ -199,10 +213,15 @@ function identityGatewayRevokeSessionV1_(rawToken, actorUserId) {
     const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
     const values = sh.getDataRange().getValues();
     const matches = [];
-    values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push(index + 2); });
+    values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
     if (matches.length !== 1) throw new Error('SESSION_INVALID');
+    const target = matches[0];
+    const isSelf = String(target.row[1]) === actor.userId;
+    const isAdmin = actor.role === 'ADMIN' && actor.permissions.includes('admin.users');
+    if (!isSelf && !isAdmin) throw new Error('SESSION_REVOKE_FORBIDDEN');
+    if (target.row[6]) return {ok:true,alreadyRevoked:true,revokedAt:String(target.row[6])};
     const now = new Date().toISOString();
-    sh.getRange(matches[0],7).setValue(now);
+    sh.getRange(target.index,7).setValue(now);
     return {ok:true,revokedAt:now};
   } finally {
     lock.releaseLock();
