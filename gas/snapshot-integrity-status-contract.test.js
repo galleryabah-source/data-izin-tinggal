@@ -1,0 +1,16 @@
+'use strict';
+const fs = require('fs');
+const health = fs.readFileSync('gas/DatasetHealthService.gs', 'utf8');
+const recovery = fs.readFileSync('gas/BackupRecoveryService.gs', 'utf8');
+if (!health.includes("freshnessBasis:'ROW_COUNT_AND_MANIFEST_ONLY'")) throw new Error('metadata freshness basis missing');
+if (!health.includes('f.getDateCreated().getTime()>latest.getDateCreated().getTime()')) throw new Error('latest snapshot selection must use immutable Drive creation time, not mutable modification time');
+if (!health.includes("f.getDateCreated().getTime()===latest.getDateCreated().getTime()&&f.getId()>latest.getId()")) throw new Error('equal creation timestamps must use deterministic snapshot ID tie-break');
+if (health.includes('f.getLastUpdated().getTime()>latest.getLastUpdated().getTime()')) throw new Error('mutable Drive modification time must not reorder snapshot candidates');
+if (!health.includes("integrityVerified:false,integrityStatus:'NOT_VERIFIED'")) throw new Error('snapshot must remain explicitly unverified until checksum verification is recorded');
+if (!health.includes("issues.push('snapshot_integrity_not_verified')")) throw new Error('health center must flag unverified snapshot integrity');
+if (!recovery.includes('const integrityVerified=evidence.integrityVerified===true;')) throw new Error('recovery center must derive integrity from live evidence revalidation');
+if (!recovery.includes("integrityStatus:integrityVerified?'LIVE_REVALIDATION_PASSED':evidence.status||'NOT_VERIFIED'")) throw new Error('recovery center must expose fail-closed live evidence status');
+if (!recovery.includes("const datasetReady=unresolvedHealthIssues.length===0&&Boolean(d.snapshot&&d.snapshot.configured&&d.snapshot.fresh&&d.snapshot.manifestStatus==='COMPLETE')&&integrityVerified;")) throw new Error('recovery readiness must require clear health, configured fresh snapshot, COMPLETE manifest, and live integrity verification');
+if (!recovery.includes('ok:datasets.length>0&&datasets.every(d=>d.readiness.ok===true)')) throw new Error('recovery center overall readiness must require every dataset to pass');
+if (!recovery.includes("restoreEnabled:false")) throw new Error('restore must remain disabled');
+console.log('Snapshot integrity status contract passed: metadata freshness is not represented as checksum verification and recovery readiness fails closed.');

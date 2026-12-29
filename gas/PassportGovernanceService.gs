@@ -99,22 +99,53 @@ function findLatestPassportServiceSnapshot_(){
 
 function createPassportServiceSnapshot(){
   requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    // Reauthorize after waiting before reading source or creating Drive artifacts.
+    requirePermission_('admin.config');
+    return createPassportServiceSnapshotLocked_();
+  }finally{
+    lock.releaseLock();
+  }
+}
+
+function createPassportServiceSnapshotLocked_(){
+  requirePermission_('admin.config');
   const cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
-  const d=getActiveDatasetContract_('PASSPORT_SERVICE_MONTHLY'),source=getDb_(),values=d.sheet.getDataRange().getValues();
+  const datasetKey='PASSPORT_SERVICE_MONTHLY',d=getActiveDatasetContract_(datasetKey),source=getDb_(),values=d.sheet.getDataRange().getValues();
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
-  const filename='BACKUP_PASSPORT_SERVICE_MONTHLY_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
-  const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
+  const filename='BACKUP_PASSPORT_SERVICE_MONTHLY_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss')+'_'+snapshotId;
+  let backup=null,backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
+  try{
+  backup=SpreadsheetApp.create(filename);
+  backupId=backup.getId();
+  dataSheet=backup.getSheets()[0];
   dataSheet.setName('PASSPORT_SERVICE_MONTHLY');
   dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);
-  const manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
+  manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
   manifest.getRange(2,1,11,2).setValues([['snapshot_id',snapshotId],['backup_spreadsheet_id',backupId],['created_at',timestamp],['dataset_key','PASSPORT_SERVICE_MONTHLY'],['schema_version',String(d.contract.version)],['schema_signature',String(d.registryRow[d.registryIndex.schema_signature]||'')],['source_spreadsheet_id',source.getId()],['source_sheet',d.sheetName],['row_count',rowCount],['content_sha256',checksum],['status','AUDIT_PENDING']]);manifest.setFrozenRows(1);
   const folder=DriveApp.getFolderById(cfg.folderId),file=DriveApp.getFileById(backupId);folder.addFile(file);try{DriveApp.getRootFolder().removeFile(file);}catch(e){}
+  finalizationStarted=true;
   finalizeSnapshotCreationV1_({manifest,backupId,datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotId,rowCount,details:{backupSpreadsheetId:backupId,filename,checksum,folderId:cfg.folderId}});
   return {ok:true,snapshotId,backupSpreadsheetId:backupId,filename,rowCount,checksum,folderId:cfg.folderId};
+  }catch(error){
+    const message=String(error&&error.message||error);
+    // Once finalization starts, its own failure path owns rollback/reconciliation.
+    if(finalizationStarted)throw error;
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,folderId:cfg.folderId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+(backupId||filename));
+    throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename));
+  }
 }
 
 function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
+  const snapshotId=String(snapshotSpreadsheetId||'').trim();
+  return withSnapshotVerificationLockV1_(()=>runSnapshotVerificationWithFailureAuditV1_('PASSPORT_SERVICE_MONTHLY',snapshotId,()=>verifyPassportServiceSnapshotLocked_(snapshotId)));
+}
+
+function verifyPassportServiceSnapshotLocked_(snapshotSpreadsheetId){
   const user=requirePermission_('audit.read'),cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
   const snapshotId=String(snapshotSpreadsheetId||'').trim();if(!snapshotId)throw new Error('SNAPSHOT_SPREADSHEET_ID_REQUIRED');
   const d=getActiveDatasetContract_('PASSPORT_SERVICE_MONTHLY'),source=getDb_(),sourceValues=d.sheet.getDataRange().getValues(),normalizedSource=sourceValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
@@ -122,8 +153,10 @@ function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
   const inConfiguredFolder=assertSnapshotInConfiguredFolderV1_(snapshotId,cfg.folderId);
   let snapshot;try{snapshot=SpreadsheetApp.openById(snapshotId);}catch(e){throw new Error('SNAPSHOT_NOT_FOUND: '+snapshotId);}
   const dataSheet=snapshot.getSheetByName('PASSPORT_SERVICE_MONTHLY'),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');if(!dataSheet)throw new Error('SNAPSHOT_DATASET_SHEET_NOT_FOUND');if(!manifest)throw new Error('SNAPSHOT_MANIFEST_NOT_FOUND');
-  const mv=manifest.getDataRange().getValues(),mm={};mv.slice(1).forEach(r=>{if(String(r[0]||''))mm[String(r[0])]=String(r[1]??'');});
+  const mv=manifest.getDataRange().getValues(),mm={},manifestKeys=new Set();let duplicateManifestKeys=false;mv.slice(1).forEach(r=>{const key=String(r[0]||'');if(!key)return;if(manifestKeys.has(key))duplicateManifestKeys=true;manifestKeys.add(key);mm[key]=String(r[1]??'');});
   const snapshotValues=dataSheet.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v)),snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n'),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1),issues=[];
+  if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');
+  if(!isValidSnapshotLogicalIdV1_(mm.snapshot_id))issues.push('Manifest snapshot_id tidak valid.');
   if(mm.backup_spreadsheet_id!==snapshotId)issues.push('Manifest backup_spreadsheet_id tidak cocok dengan file yang diminta.');
   if(mm.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(mm.dataset_key!=='PASSPORT_SERVICE_MONTHLY')issues.push('Manifest dataset_key berbeda.');
@@ -137,8 +170,12 @@ function verifyPassportServiceSnapshot(snapshotSpreadsheetId){
   if(JSON.stringify(snapshotValues[0]||[])!==JSON.stringify(sourceValues[0]||[]))issues.push('Snapshot header berbeda dari source.');
   if(snapshotRowCount!==sourceRowCount)issues.push('Snapshot row count berbeda dari source.');
   if(snapshotChecksum!==sourceChecksum)issues.push('Snapshot content checksum berbeda dari source.');
-  const result={ok:issues.length===0,verifiedAt:nowIso_(),actor:user.email,datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
-  appendAudit_('BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY',snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result));
+  const sourceAfterVerification=getSnapshotSourceFingerprintV1_(d.sheet,'\n');
+  const sourceStableDuringVerification=sourceAfterVerification.checksum===sourceChecksum&&sourceAfterVerification.rowCount===sourceRowCount;
+  if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
+  const manifestFingerprint=getSnapshotManifestFingerprintV1_(mv);
+  const result={ok:issues.length===0,manifestFingerprint,sourceStableDuringVerification,verifiedAt:nowIso_(),actor:user.email,datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
+  appendSnapshotVerificationAuditV1_(result);
   return result;
 }
 
@@ -149,26 +186,57 @@ function verifyPassportServiceMonthly2025(){
 
 function createPassportServiceMonthly2025Snapshot(){
   requirePermission_('admin.config');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    // Reauthorize after waiting before reading source or creating Drive artifacts.
+    requirePermission_('admin.config');
+    return createPassportServiceMonthly2025SnapshotLocked_();
+  }finally{
+    lock.releaseLock();
+  }
+}
+
+function createPassportServiceMonthly2025SnapshotLocked_(){
+  requirePermission_('admin.config');
   const cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
   const datasetKey='PASSPORT_SERVICE_MONTHLY_2025',d=getActiveDatasetContract_(datasetKey),source=getDb_(),values=d.sheet.getDataRange().getValues();
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
-  const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
-  const backup=SpreadsheetApp.create(filename),backupId=backup.getId(),dataSheet=backup.getSheets()[0];
+  const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss')+'_'+snapshotId;
+  let backup=null,backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
+  try{
+  backup=SpreadsheetApp.create(filename);
+  backupId=backup.getId();
+  dataSheet=backup.getSheets()[0];
   dataSheet.setName(datasetKey);
   dataSheet.getRange(1,1,values.length,values[0].length).setValues(normalized);dataSheet.setFrozenRows(1);
-  const manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
+  manifest=backup.insertSheet('SNAPSHOT_MANIFEST');manifest.getRange(1,1,1,2).setValues([['key','value']]);
   manifest.getRange(2,1,11,2).setValues([
     ['snapshot_id',snapshotId],['backup_spreadsheet_id',backupId],['created_at',timestamp],['dataset_key',datasetKey],['schema_version',String(d.contract.version)],
     ['schema_signature',String(d.registryRow[d.registryIndex.schema_signature]||'')],['source_spreadsheet_id',source.getId()],
     ['source_sheet',d.sheetName],['row_count',rowCount],['content_sha256',checksum],['status','AUDIT_PENDING']
   ]);manifest.setFrozenRows(1);
   const folder=DriveApp.getFolderById(cfg.folderId),file=DriveApp.getFileById(backupId);folder.addFile(file);try{DriveApp.getRootFolder().removeFile(file);}catch(e){}
+  finalizationStarted=true;
   finalizeSnapshotCreationV1_({manifest,backupId,datasetKey,snapshotId,rowCount,details:{backupSpreadsheetId:backupId,filename,checksum,folderId:cfg.folderId}});
   return {ok:true,snapshotId,backupSpreadsheetId:backupId,filename,rowCount,checksum,folderId:cfg.folderId};
+  }catch(error){
+    const message=String(error&&error.message||error);
+    // Once finalization starts, its own failure path owns rollback/reconciliation.
+    if(finalizationStarted)throw error;
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,folderId:cfg.folderId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+(backupId||filename));
+    throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename));
+  }
 }
 
 function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
+  const snapshotId=String(snapshotSpreadsheetId||'').trim();
+  return withSnapshotVerificationLockV1_(()=>runSnapshotVerificationWithFailureAuditV1_('PASSPORT_SERVICE_MONTHLY_2025',snapshotId,()=>verifyPassportServiceMonthly2025SnapshotLocked_(snapshotId)));
+}
+
+function verifyPassportServiceMonthly2025SnapshotLocked_(snapshotSpreadsheetId){
   const user=requirePermission_('audit.read'),cfg=backupConfig_();if(!cfg.folderId)throw new Error('BACKUP_FOLDER_NOT_CONFIGURED');
   const snapshotId=String(snapshotSpreadsheetId||'').trim();if(!snapshotId)throw new Error('SNAPSHOT_SPREADSHEET_ID_REQUIRED');
   const datasetKey='PASSPORT_SERVICE_MONTHLY_2025',d=getActiveDatasetContract_(datasetKey),source=getDb_();
@@ -177,9 +245,10 @@ function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
   const inConfiguredFolder=assertSnapshotInConfiguredFolderV1_(snapshotId,cfg.folderId);
   let snapshot;try{snapshot=SpreadsheetApp.openById(snapshotId);}catch(e){throw new Error('SNAPSHOT_NOT_FOUND: '+snapshotId);}
   const dataSheet=snapshot.getSheetByName(datasetKey),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');if(!dataSheet)throw new Error('SNAPSHOT_DATASET_SHEET_NOT_FOUND');if(!manifest)throw new Error('SNAPSHOT_MANIFEST_NOT_FOUND');
-  const mv=manifest.getDataRange().getValues(),mm={};mv.slice(1).forEach(r=>{if(String(r[0]||''))mm[String(r[0])]=String(r[1]??'');});
+  const mv=manifest.getDataRange().getValues(),mm={},manifestKeys=new Set();let duplicateManifestKeys=false;mv.slice(1).forEach(r=>{const key=String(r[0]||'');if(!key)return;if(manifestKeys.has(key))duplicateManifestKeys=true;manifestKeys.add(key);mm[key]=String(r[1]??'');});
   const snapshotValues=dataSheet.getDataRange().getValues(),normalizedSnapshot=snapshotValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
-  const snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1),issues=[];
+  const snapshotCsv=normalizedSnapshot.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),snapshotChecksum=sha256Hex_(snapshotCsv),snapshotRowCount=Math.max(0,snapshotValues.length-1),issues=[];if(duplicateManifestKeys)issues.push('Manifest memiliki key duplikat.');
+  if(!isValidSnapshotLogicalIdV1_(mm.snapshot_id))issues.push('Manifest snapshot_id tidak valid.');
   if(mm.backup_spreadsheet_id!==snapshotId)issues.push('Manifest backup_spreadsheet_id tidak cocok dengan file yang diminta.');
   if(mm.status!=='COMPLETE')issues.push('Snapshot manifest status bukan COMPLETE.');
   if(mm.dataset_key!==datasetKey)issues.push('Manifest dataset_key berbeda.');
@@ -193,8 +262,12 @@ function verifyPassportServiceMonthly2025Snapshot(snapshotSpreadsheetId){
   if(JSON.stringify(snapshotValues[0]||[])!==JSON.stringify(sourceValues[0]||[]))issues.push('Snapshot header berbeda dari source.');
   if(snapshotRowCount!==sourceRowCount)issues.push('Snapshot row count berbeda dari source.');
   if(snapshotChecksum!==sourceChecksum)issues.push('Snapshot content checksum berbeda dari source.');
-  const result={ok:issues.length===0,verifiedAt:nowIso_(),actor:user.email,datasetKey,snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
-  appendAudit_('BACKUP_SNAPSHOT_VERIFY',datasetKey,snapshotId,sourceRowCount,result.ok?'SUCCESS':'FAILED',JSON.stringify(result));
+  const sourceAfterVerification=getSnapshotSourceFingerprintV1_(d.sheet,'\\n');
+  const sourceStableDuringVerification=sourceAfterVerification.checksum===sourceChecksum&&sourceAfterVerification.rowCount===sourceRowCount;
+  if(!sourceStableDuringVerification)issues.push('Source berubah selama proses verifikasi snapshot.');
+  const manifestFingerprint=getSnapshotManifestFingerprintV1_(mv);
+  const result={ok:issues.length===0,manifestFingerprint,sourceStableDuringVerification,verifiedAt:nowIso_(),actor:user.email,datasetKey,snapshotSpreadsheetId:snapshotId,inConfiguredFolder,sourceRowCount,snapshotRowCount,sourceChecksum,snapshotChecksum,manifestChecksum:String(mm.content_sha256||''),issues};
+  appendSnapshotVerificationAuditV1_(result);
   return result;
 }
 
