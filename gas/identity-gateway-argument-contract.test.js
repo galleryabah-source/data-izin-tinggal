@@ -115,6 +115,7 @@ accepted('deleteRunningText', ['text-1']);
 rejected('deleteRunningText', ['']);
 accepted('getActiveRunningTexts', []);
 
+rejected('rpcNameNotInManifest', []);
 accepted('getDashboardSummary', []);
 rejected('getDashboardSummary', ['unexpected']);
 accepted('getResidencePermitDashboard', [{ periode: '2026-12', kantor_imigrasi: 'Kanim Bandung', metric: 'total' }]);
