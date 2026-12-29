@@ -1733,6 +1733,8 @@ assert(dailyContractSource.includes('DAILY_INPUT_GATE_9_1') && dailyContractSour
   dailyStagingDb.add('DAILY_INPUT_LEDGER',[dailyLedgerHeaders]).setFrozenRows(1);
   const dailyStagingAudit=dailyStagingDb.add('DAILY_INPUT_AUDIT',[['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details']]);
   dailyStagingAudit.setFrozenRows(1);
+  const dailySourceHeaders=['source_id','record_id','submission_id','source_type','parser_version','raw_text','parsed_json','source_sha256','created_by','created_at'];
+  dailyStagingDb.add('DAILY_INPUT_SOURCE',[dailySourceHeaders]).setFrozenRows(1);
   let dailyTestUser={email:'operator@example.com',role:'OPERATOR',permissions:['daily.read','daily.draft','daily.submit','daily.correct']};
   let dailyTestAuditFails=false,dailyTestUuid=0;
   const originalDailyStagingAuditAppend=dailyStagingAudit.appendRow.bind(dailyStagingAudit);
