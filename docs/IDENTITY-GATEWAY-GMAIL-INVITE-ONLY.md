@@ -389,3 +389,24 @@ CI on commit `ecda2689b1b5251fc9c81b88148d57a043c67ddb`:
 - Production deployment: SKIPPED (pull request).
 
 Scope note: this confirms DOM target presence and source-level routing/authorization contracts. It is not a live browser runtime test, Apps Script deployment test, or proof that every backing data service is healthy.
+
+### Navigation-to-RPC integration audit — 2026-12-29
+
+A further integration audit found two navigation edge cases after centralizing route loaders:
+1. The Import Data page (`adminSection`) was a valid DOM target but was missing from the route permission/loader map. It could open without initializing the selected source mode and its navigation visibility was not explicitly tied to `dataset.import`.
+2. A direct hash/deep link was initially activated before the Gateway permissions were hydrated. The authenticated bootstrap needed to invoke the selected route's loader after session permissions were available. Existing bootstrap prefetches also risked duplicate requests for routes already loaded by bootstrap.
+
+Corrections:
+- Added `adminSection` to the route permission map with `dataset.import` and initialized it using `setImportSourceMode`.
+- Hide Import Data navigation when the current role lacks `dataset.import`.
+- Invoke the route-specific loader after permissions are hydrated for deep-linked routes not already handled by the bootstrap prefetch.
+- Avoid duplicate route-loader calls for Dashboard, Daily Input, Registry, TV Content, Dataset Health, and Audit, which already have explicit bootstrap loading.
+- Added `gas/navigation-rpc-integration-contract.test.js`: every literal browser RPC call must exist in both the RPC manifest and static Gateway dispatcher; every route permission must correspond to a protected RPC permission.
+- Extended full navigation contract to cover Import Data route initialization, permission gating, and authenticated deep-link loading.
+
+CI on code/test head `2d0b96bdcc5716e44c70dbf58efef700d50fb923`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+This remains source-level verification. It does not execute Google Apps Script against live Sheets/Drive, verify OAuth client configuration, or prove browser rendering in the deployed production app. No production deployment or canonical dataset write was performed.
