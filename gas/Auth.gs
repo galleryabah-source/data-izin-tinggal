@@ -47,7 +47,7 @@ function getRolePermissions_(role){
 }
 // Server-only context set by a future static RPC dispatcher after validating
 // the opaque Identity Gateway session. Browser arguments cannot set this value.
-var INTAL_RPC_IDENTITY_CONTEXT_V1_ = null;
+if (typeof INTAL_RPC_IDENTITY_CONTEXT_V1_ === 'undefined') INTAL_RPC_IDENTITY_CONTEXT_V1_ = null;
 function getCurrentUser_(){
   const rpcContext = INTAL_RPC_IDENTITY_CONTEXT_V1_;
   if (rpcContext && rpcContext.user && rpcContext.rpcName) {
