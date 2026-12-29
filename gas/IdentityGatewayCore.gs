@@ -240,7 +240,7 @@ function identityGatewayIssueSessionV1_(identity) {
     if (!currentUser || currentUser.status !== 'ACTIVE' || currentUser.userId !== user.userId) throw new Error('USER_NOT_ACTIVE');
     const now = new Date();
     expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000);
-    const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
     sh.appendRow([digest,currentUser.userId,currentUser.email,String(identity.subject),now.toISOString(),expires.toISOString(),'',now.toISOString()]);
   } finally {
     lock.releaseLock();
@@ -258,7 +258,7 @@ function identityGatewayReadRolePermissionsV1_(role) {
   }
   const normalized = String(role || '').trim().toUpperCase();
   if (!normalized) throw new Error('SESSION_ROLE_INVALID');
-  const sh = getDb_().getSheetByName(SHEETS.PERMISSIONS);
+  const sh = identityGatewayGetStorageV1_().getSheetByName(SHEETS.PERMISSIONS);
   if (!sh) throw new Error('PERMISSIONS_STORAGE_NOT_INITIALIZED');
   const values = sh.getDataRange().getValues();
   if (!values.length) throw new Error('PERMISSIONS_SCHEMA_INVALID');
@@ -277,7 +277,7 @@ function identityGatewayResolveSessionV1_(rawToken) {
   if (!token || token.length > 256) throw new Error('SESSION_INVALID');
   identityGatewayEnsureStorageV1_(false);
   const digest = identityGatewayDigestV1_(token);
-  const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+  const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
   const values = sh.getDataRange().getValues();
   const matches = values.slice(1).filter(row => String(row[0]) === digest);
   if (matches.length !== 1) throw new Error('SESSION_INVALID');
@@ -489,7 +489,7 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
   try {
     const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
     identityGatewayEnsureStorageV1_();
-    const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
     const values = sh.getDataRange().getValues();
     const matches = [];
     values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
@@ -529,7 +529,7 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
     identityGatewayEnsureStorageV1_();
     const existing = identityGatewayFindUserByEmailV1_(normalizedEmail);
     if (existing && existing.status === 'ACTIVE') throw new Error('USER_EMAIL_ALREADY_ACTIVE');
-    const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
     const values = sh.getDataRange().getValues();
     const now = new Date();
     const activeDuplicate = values.slice(1).some(row =>
@@ -569,7 +569,7 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
     try {
       compensationLock = LockService.getScriptLock();
       compensationLock.waitLock(30000);
-      const inviteSheet = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+      const inviteSheet = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
       if (!inviteSheet) throw new Error('INVITATION_STORAGE_NOT_INITIALIZED');
       const inviteRows = inviteSheet.getDataRange().getValues();
       const matches = [];
@@ -698,7 +698,7 @@ function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) 
     const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
     if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
     identityGatewayEnsureStorageV1_();
-    const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
     const values = sh.getDataRange().getValues();
     const matches = [];
     values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push(index+2); });
