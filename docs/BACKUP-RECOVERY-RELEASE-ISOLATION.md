@@ -475,3 +475,13 @@ The first test attempt exposed a test-harness newline escaping issue; the harnes
 ## Reconciliation scan coverage surfaced in Recovery Center — 2026-12-29
 
 The Recovery Center now displays the number of Drive files visited and explicitly warns when the inventory is truncated by either the 200 returned-snapshot limit or the 5,000-file traversal bound. This avoids presenting a bounded partial scan as a complete folder inventory.
+
+
+## CI result — Recovery Center scan coverage UI — 2026-12-29
+
+The Recovery Center now reports `filesVisited` and explicitly labels the inventory as truncated when the 200-snapshot display cap or 5,000-file traversal cap is reached. The UI contract and full repository test suite passed.
+
+- RPC Security Contract run [52418523403](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52418523403): **success**.
+- Deploy Google Apps Script run [52418523438](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52418523438): validation and `npm test` **success**; production deployment job **skipped** for pull-request event.
+
+No production deployment or canonical data mutation occurred.
