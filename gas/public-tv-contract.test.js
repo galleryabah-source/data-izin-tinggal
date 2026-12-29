@@ -134,7 +134,7 @@ for(const office of publicQuota.offices){
 }
 for(const marker of publicQuota.markers){
   assert.deepEqual(Object.keys(marker).sort(),
-    ['office_key','kantor_imigrasi','address','latitude','longitude','source_url','quotaIndex','total','metricValue','rows'].sort(),
+    ['kantor_imigrasi','address','latitude','longitude','quotaIndex','total','metricValue','rows'].sort(),
     'Public M-Paspor marker projection has a stable, explicit field set');
   assert.equal(typeof marker.latitude,'number');
   assert.equal(typeof marker.longitude,'number');
