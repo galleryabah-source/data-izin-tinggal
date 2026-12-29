@@ -38,6 +38,8 @@ accepted('saveDailyDraft', [goodPayload, 'source text', { totalIssuance: 15 }, {
 rejected('saveDailyDraft', [goodPayload, 'x'.repeat(20001)]);
 rejected('saveDailyDraft', [goodPayload, '', { untrustedFact: 1 }]);
 rejected('saveDailyDraft', [goodPayload, '', {}, { productQuantities: { unknown: 1 } }]);
+rejected('saveDailyDraft', [goodPayload, '', { totalIssuance: '15' }, {}]);
+rejected('saveDailyDraft', [goodPayload, '', {}, { productQuantities: { issuanceBiasa48: -1 } }]);
 accepted('reviewDailySubmission', ['record-1', 'APPROVE', 'checked']);
 rejected('reviewDailySubmission', ['record-1', 'DELETE', 'checked']);
 rejected('reviewDailySubmission', ['record-1', 'APPROVE']);
