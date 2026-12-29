@@ -402,6 +402,7 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
 }
 
 function identityGatewayLogoutV1() {
+  getCurrentUser_();
   throw new Error('RPC_REQUIRES_GATEWAY_DISPATCH');
 }
 
