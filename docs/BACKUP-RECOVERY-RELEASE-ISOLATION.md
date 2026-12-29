@@ -490,3 +490,8 @@ No production deployment or canonical data mutation occurred.
 ## Audit correlation identity correction — 2026-12-29
 
 Source audit found that snapshot CREATE and FINALIZE events stored the logical UUID in `AUDIT_LOG.batch_id`, while verification events and Drive reconciliation keyed the same lifecycle by the backup spreadsheet's Drive file ID. This prevented a reliable join across lifecycle events. CREATE, FINALIZE, and invalidation/failure events now use the Drive spreadsheet ID as the canonical `batch_id`; the logical UUID remains explicit in event details as `snapshotId`, alongside `backupSpreadsheetId`. Contract coverage asserts both identities and the join key. Existing historical rows are not rewritten; older events may remain uncorrelated until manually reconciled.
+
+
+## Legacy audit correlation compatibility — 2026-12-29
+
+The audit correlation index now resolves the canonical Drive snapshot ID from `details.backupSpreadsheetId` or `details.snapshotSpreadsheetId` when present, falling back to the historical `batch_id`. This allows historical CREATE/FINALIZE rows whose batch ID was the logical UUID to correlate with verification rows keyed by Drive ID, without rewriting AUDIT_LOG. Contract coverage combines two legacy lifecycle rows with a current Drive-ID verification row.

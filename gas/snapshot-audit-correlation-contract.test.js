@@ -29,6 +29,16 @@ assert.equal(result.bySnapshot['snapshot-1|PASSPORT_SERVICE_MONTHLY'].eventCount
 assert.equal(result.bySnapshot['snapshot-1|PASSPORT_SERVICE_MONTHLY'].verifyStatus,'FAILED','latest physical audit row is authoritative even if its timestamp is earlier');
 assert.equal(result.bySnapshot['snapshot-1|PASSPORT_SERVICE_MONTHLY'].latestEventRow,5);
 assert.equal(result.bySnapshot['snapshot-1|PASSPORT_SERVICE_MONTHLY'].latestEventAt,'2026-12-28T09:00:00.000Z');
+const detailedHeader=['event_id','timestamp','action','dataset_key','batch_id','status','details'];
+const detailedRow=(id,action,status,batchId,details)=>[id,'2026-12-28T10:00:00.000Z',action,'PASSPORT_SERVICE_MONTHLY',batchId,status,JSON.stringify(details)];
+result=run([detailedHeader,
+ detailedRow('legacy-create','BACKUP_SNAPSHOT_CREATE','PENDING_FINALIZATION','550e8400-e29b-41d4-a716-446655440000',{backupSpreadsheetId:'drive-file-legacy',snapshotId:'550e8400-e29b-41d4-a716-446655440000'}),
+ detailedRow('legacy-finalize','BACKUP_SNAPSHOT_FINALIZE','SUCCESS','550e8400-e29b-41d4-a716-446655440000',{backupSpreadsheetId:'drive-file-legacy',snapshotId:'550e8400-e29b-41d4-a716-446655440000'}),
+ detailedRow('new-verify','BACKUP_SNAPSHOT_VERIFY','SUCCESS','drive-file-legacy',{snapshotSpreadsheetId:'drive-file-legacy'})
+]);
+assert.equal(result.bySnapshot['drive-file-legacy|PASSPORT_SERVICE_MONTHLY'].eventCount,3,'legacy logical UUID batch IDs join with modern Drive-ID verification events using audit details');
+assert.equal(result.bySnapshot['drive-file-legacy|PASSPORT_SERVICE_MONTHLY'].createStatus,'PENDING_FINALIZATION');
+assert.equal(result.bySnapshot['drive-file-legacy|PASSPORT_SERVICE_MONTHLY'].finalizeStatus,'SUCCESS');
 result=run([header,row('duplicate','BACKUP_SNAPSHOT_VERIFY','SUCCESS'),row('duplicate','BACKUP_SNAPSHOT_VERIFY','FAILED')]);
 assert.equal(result.duplicateEventCount,2);
 assert.equal(Object.keys(result.bySnapshot).length,0,'duplicate event IDs are excluded from correlation');

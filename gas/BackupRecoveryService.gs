@@ -130,9 +130,16 @@ function buildBackupSnapshotAuditCorrelationIndexV1_(){
     values.slice(1).forEach(row=>{const id=String(row[index.event_id]||'').trim();if(id)eventCounts[id]=(eventCounts[id]||0)+1;});
     result.available=true;
     for(let n=1;n<values.length;n++){
-      const row=values[n],action=String(row[index.action]||''),datasetKey=String(row[index.dataset_key]||'').trim(),snapshotId=String(row[index.batch_id]||'').trim();
+      const row=values[n],action=String(row[index.action]||''),datasetKey=String(row[index.dataset_key]||'').trim(),rawBatchId=String(row[index.batch_id]||'').trim();
       if(['BACKUP_SNAPSHOT_CREATE','BACKUP_SNAPSHOT_FINALIZE','BACKUP_SNAPSHOT_VERIFY'].indexOf(action)<0)continue;
-      if(!datasetKey||!snapshotId)continue;
+      if(!datasetKey)continue;
+      // Historical CREATE/FINALIZE rows used the logical UUID as batch_id.
+      // Prefer the persisted Drive identity in details when present, while
+      // retaining raw batch_id fallback for legacy events without that field.
+      let eventDetails={};
+      if(index.details!==undefined){try{const parsed=JSON.parse(String(row[index.details]||''));if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))eventDetails=parsed;}catch(error){}}
+      const snapshotId=String(eventDetails.backupSpreadsheetId||eventDetails.snapshotSpreadsheetId||rawBatchId).trim();
+      if(!snapshotId)continue;
       const eventId=String(row[index.event_id]||'').trim();
       if(!eventId){result.invalidEventCount++;continue;}
       if(eventCounts[eventId]!==1){result.duplicateEventCount++;continue;}
