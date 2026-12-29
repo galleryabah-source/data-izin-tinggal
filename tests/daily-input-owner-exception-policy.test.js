@@ -69,5 +69,5 @@ const aliased=context({
  DAILY_INPUT_OWNER_OVERRIDE:'APPROVED_WITH_EXCEPTIONS'
 },{dailyId:'canonical-id'});
 assert.equal(aliased.getDailyInputPolicyV1().enabled,false,'Owner exception cannot bypass canonical/staging separation');
-assert.ok(aliased.getDailyInputPolicyV1().blockers.includes('DAILY_AND_CANONICAL_IDS_MATCH'));
+assert.ok(aliased.getDailyInputPolicyV1().blockers.includes('DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL'));
 console.log('Daily Input owner-approved exception policy contract passed.');
