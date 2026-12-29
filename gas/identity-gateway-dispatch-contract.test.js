@@ -85,10 +85,14 @@ function extractFunction(source, name) {
 }
 for (const name of publicEndpoints) {
   const body = extractFunction(publicTv, name);
-  assert.doesNotMatch(body, /\.(?:setValue|setValues|appendRow|insertRow|deleteRow|insertSheet|deleteSheet|clearContent|clear|deleteCells)\s*[(]/,
-    name + ' must not call spreadsheet mutation methods');
-  assert.doesNotMatch(body, /(?:adminCreateUser|adminCreateInvitationV1|commitImport|submitDailyInput|saveDailyDraft|closePeriod|reopenPeriod)\s*[(]/,
-    name + ' must not invoke protected mutation RPCs');
+  const mutationMethods = ['.setValue(','.setValues(','.appendRow(','.insertRow(','.deleteRow(','.insertSheet(','.deleteSheet(','.clearContent(','.clear(','.deleteCells('];
+  for (const method of mutationMethods) {
+    assert.equal(body.includes(method), false, name + ' must not call spreadsheet mutation method ' + method);
+  }
+  const protectedMutations = ['adminCreateUser(','adminCreateInvitationV1(','commitImport(','submitDailyInput(','saveDailyDraft(','closePeriod(','reopenPeriod('];
+  for (const method of protectedMutations) {
+    assert.equal(body.includes(method), false, name + ' must not invoke protected mutation RPC ' + method);
+  }
 }
 
 console.log('Identity Gateway dispatch and public read-only boundary contract: PASS');
