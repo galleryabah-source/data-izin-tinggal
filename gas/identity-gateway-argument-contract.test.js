@@ -175,7 +175,9 @@ accepted('getPublicTvMpasporQuota', []);
 
 
 accepted('getGoogleIdentityClientConfigV1', []);
-accepted('beginGoogleIdentitySignInV1', []);
+accepted('beginGoogleIdentitySignInV1', ['i'.repeat(64)]);
+rejected('beginGoogleIdentitySignInV1', []);
+rejected('beginGoogleIdentitySignInV1', ['short']);
 accepted('identityGatewayLogoutV1', []);
 accepted('redeemGoogleInvitationV1', ['i'.repeat(40), 't'.repeat(200), 'n'.repeat(32)]);
 rejected('redeemGoogleInvitationV1', ['short', 't'.repeat(200), 'n'.repeat(32)]);
