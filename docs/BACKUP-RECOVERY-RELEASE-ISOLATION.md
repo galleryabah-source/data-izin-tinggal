@@ -543,3 +543,8 @@ No production deployment, historical audit rewrite, or canonical dataset mutatio
 ## Unknown-handle artifact compensation — 2026-12-29
 
 Snapshot filenames now include the logical snapshot UUID, making the Drive title unique per creation attempt. `SpreadsheetApp.create(filename)` is inside the guarded try block. If a creation call returns no usable Drive ID, cleanup performs an exact Drive title search and trashes an artifact only when exactly one non-trashed match exists. Zero matches or multiple matches fail closed and surface reconciliation-required status; ambiguous files are never deleted. Known Drive IDs continue to use direct ID cleanup first. This is source/contract hardening only; actual Apps Script Drive search and permission behavior remains a required runtime UAT case.
+
+
+## Runtime UAT extension — unknown-handle cleanup — 2026-12-29
+
+Added BR-UAT-17 to inject the failure mode where spreadsheet creation may leave a Drive file but no usable handle/ID is returned. The test verifies exact unique-name lookup, single-match cleanup, zero-match handling, duplicate-match fail-closed behavior, and non-deletion of ambiguous files. This case remains NOT RUN until isolated UAT resources are supplied and approved.

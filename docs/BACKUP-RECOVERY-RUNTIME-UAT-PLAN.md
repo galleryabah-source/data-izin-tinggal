@@ -53,6 +53,7 @@ Use a separate disposable snapshot copy for tampering tests. Never mutate the so
 | BR-UAT-14 | Concurrent snapshot creation | Trigger two UAT snapshot requests concurrently against same fixture. | Shared Script Lock serializes creation; each artifact has unique identity and consistent manifest/audit trail. |
 | BR-UAT-15 | Recovery Center with no snapshot | Use fresh UAT dataset/folder with no matching snapshot. | Health reports no snapshot/stale state; no auto-creation or mutation occurs. |
 | BR-UAT-16 | Logical snapshot ID validation | In disposable copies, replace manifest `snapshot_id` with blank, malformed, wrong UUID version, wrong variant, and a valid RFC UUID v4. | Only a valid canonical UUID with supported version/variant is accepted; invalid values produce `MANIFEST_SNAPSHOT_ID_INVALID` in reconciliation and verification fails closed. |
+| BR-UAT-17 | Spreadsheet create returns no handle | In isolated UAT only, inject a failure after a Drive file is created but before a usable spreadsheet ID/handle is returned. Confirm exact unique filename lookup finds the artifact. Repeat with zero matches and duplicate exact-name matches. | Exactly one match may be trashed; zero matches or multiple matches fail closed, preserve ambiguous files, and return the unique filename for manual reconciliation. No unrelated file is trashed. |
 
 ## 5. Evidence to capture
 
@@ -65,7 +66,7 @@ Do not attach OAuth tokens, Script Properties dumps, credentials, personal data,
 1. All applicable cases pass, including negative and tampering cases.
 2. Verification detects data, row, checksum, manifest, logical snapshot ID, and folder mismatches.
 3. Recovery Center never conflates metadata freshness with checksum verification.
-4. Failure compensation is deterministic; unremoved artifacts are surfaced for manual reconciliation.
+4. Failure compensation is deterministic; unremoved artifacts are surfaced for manual reconciliation, including unknown-handle create failures and ambiguous filename matches.
 5. Permission-denied cases cause no source-data or Drive-artifact mutation.
 6. Concurrent creation is serialized and artifacts have consistent audit evidence.
 7. Evidence is complete and reviewed by the application owner.
