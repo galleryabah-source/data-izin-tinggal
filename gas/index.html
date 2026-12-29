@@ -582,7 +582,7 @@ async async function submitIdentityInvitationV1(){
   }catch(error){if(status)status.textContent='Gagal mengirim undangan: '+(error&&error.message?error.message:String(error));}
   finally{if(button)button.disabled=false;}
 }
-function logoutGatewayV1(){
+async function logoutGatewayV1(){
   const button=document.querySelector('.gateway-logout');
   if(button)button.disabled=true;
   try{
