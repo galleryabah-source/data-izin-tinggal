@@ -84,7 +84,7 @@ function getBackupSnapshotReconciliationPreviewV1(){
     items.push(item);
   }
   const lifecycleSummary={};items.forEach(item=>{const status=String(item.lifecycleAssessment&&item.lifecycleAssessment.status||'UNAVAILABLE');lifecycleSummary[status]=(lifecycleSummary[status]||0)+1;});
-  return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,filesVisited,returned:items.length,truncated,auditCorrelationSummary:{available:auditIndex.available,invalidEventCount:auditIndex.invalidEventCount||0,duplicateEventCount:auditIndex.duplicateEventCount||0},lifecycleSummary,items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
+  return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,filesVisited,returned:items.length,truncated,auditCorrelationSummary:{available:auditIndex.available,invalidEventCount:auditIndex.invalidEventCount||0,duplicateEventCount:auditIndex.duplicateEventCount||0,identityMismatchCount:auditIndex.identityMismatchCount||0},lifecycleSummary,items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
 }
 
 
@@ -119,7 +119,7 @@ function evaluateBackupSnapshotAuditLifecycleV1_(audit,manifestStatus){
 }
 
 function buildBackupSnapshotAuditCorrelationIndexV1_(){
-  const result={available:false,bySnapshot:{},invalidEventCount:0,duplicateEventCount:0};
+  const result={available:false,bySnapshot:{},invalidEventCount:0,duplicateEventCount:0,identityMismatchCount:0};
   try{
     const sheet=getDb_().getSheetByName(SHEETS.AUDIT_LOG);
     if(!sheet||sheet.getLastRow()<2)return result;
@@ -138,7 +138,14 @@ function buildBackupSnapshotAuditCorrelationIndexV1_(){
       // retaining raw batch_id fallback for legacy events without that field.
       let eventDetails={};
       if(index.details!==undefined){try{const parsed=JSON.parse(String(row[index.details]||''));if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))eventDetails=parsed;}catch(error){}}
-      const snapshotId=String(eventDetails.backupSpreadsheetId||eventDetails.snapshotSpreadsheetId||rawBatchId).trim();
+      const detailDriveId=String(eventDetails.backupSpreadsheetId||eventDetails.snapshotSpreadsheetId||'').trim();
+      // A legacy logical UUID may differ from the Drive ID in details. Any
+      // other disagreement is an identity conflict and must not be correlated.
+      if(detailDriveId&&rawBatchId&&rawBatchId!==detailDriveId&&!isValidSnapshotLogicalIdV1_(rawBatchId)){
+        result.identityMismatchCount++;
+        continue;
+      }
+      const snapshotId=detailDriveId||rawBatchId;
       if(!snapshotId)continue;
       const eventId=String(row[index.event_id]||'').trim();
       if(!eventId){result.invalidEventCount++;continue;}

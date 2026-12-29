@@ -506,3 +506,8 @@ Code/test head `43d6763b57220963a2b0190117e490aed77f8c76`:
 - Deploy Google Apps Script run [52419913160](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52419913160): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
 
 The first test attempt exposed a newline escaping defect in the new harness; the harness was corrected and the subsequent full CI passed. No historical AUDIT_LOG rows were rewritten and no production data was changed.
+
+
+## Audit identity conflict rejection — 2026-12-29
+
+Legacy audit compatibility now distinguishes a legitimate logical UUID `batch_id` from an identity conflict. If a non-UUID batch ID disagrees with `details.backupSpreadsheetId` / `snapshotSpreadsheetId`, the row is excluded from correlation and counted in `identityMismatchCount`. This prevents malformed or contradictory audit details from silently attaching an event to another Drive artifact. The reconciliation response surfaces the mismatch count. No historical audit rows are modified.

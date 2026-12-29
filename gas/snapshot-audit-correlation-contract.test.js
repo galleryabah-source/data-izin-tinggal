@@ -39,6 +39,11 @@ result=run([detailedHeader,
 assert.equal(result.bySnapshot['drive-file-legacy|PASSPORT_SERVICE_MONTHLY'].eventCount,3,'legacy logical UUID batch IDs join with modern Drive-ID verification events using audit details');
 assert.equal(result.bySnapshot['drive-file-legacy|PASSPORT_SERVICE_MONTHLY'].createStatus,'PENDING_FINALIZATION');
 assert.equal(result.bySnapshot['drive-file-legacy|PASSPORT_SERVICE_MONTHLY'].finalizeStatus,'SUCCESS');
+result=run([detailedHeader,
+ detailedRow('conflict-event','BACKUP_SNAPSHOT_CREATE','SUCCESS','not-a-uuid-batch',{backupSpreadsheetId:'drive-file-other'})
+]);
+assert.equal(result.identityMismatchCount,1,'conflicting non-UUID batch and detail identities must be rejected');
+assert.equal(Object.keys(result.bySnapshot).length,0,'conflicting audit identity must not be correlated');
 result=run([header,row('duplicate','BACKUP_SNAPSHOT_VERIFY','SUCCESS'),row('duplicate','BACKUP_SNAPSHOT_VERIFY','FAILED')]);
 assert.equal(result.duplicateEventCount,2);
 assert.equal(Object.keys(result.bySnapshot).length,0,'duplicate event IDs are excluded from correlation');
