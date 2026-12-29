@@ -1,8 +1,9 @@
 /**
- * Personal Gmail Identity Gateway — server-side Google ID token verification.
+ * Personal Gmail Identity Gateway — server-side Google ID token verification,
+ * invitation redemption, session lifecycle, and per-RPC authorization.
  *
- * Foundation only: public challenge/exchange RPCs and per-RPC session transport
- * are deliberately not enabled until the complete cutover is ready.
+ * Production cutover remains governed by the documented audit gates; code
+ * presence or passing source contracts do not establish runtime readiness.
  * Never log ID tokens, nonces, or session credentials.
  */
 const IDENTITY_GATEWAY_V1_ = Object.freeze({
