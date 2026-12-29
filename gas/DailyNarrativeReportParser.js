@@ -85,7 +85,7 @@ function parseDailyNarrativeReportCoreV1_(rawText){
   ok,code:ok?'DAILY_REPORT_PARSED_REVIEW_REQUIRED':'DAILY_REPORT_PARSE_INCOMPLETE',
   serviceFamily:'PASSPORT',officeName,operationalDate,sourceFacts:facts,
   reconciliation:{channelSum,reportedApplications:facts.totalApplications,arithmeticMatch},
-  mapping:{status:'UNMAPPED_TO_PASSPORT_PRODUCT_MEASURES',reason:'Sumber memakai kanal permohonan dan total penerbitan, sedangkan kontrak input Paspor saat ini memakai kategori produk paspor. Tidak ada pemetaan otomatis tanpa persetujuan definisi indikator.'},
+  mapping:{status:'SERVICE_AND_ISSUANCE_SEPARATED',serviceActivityKeys:['mPaspor','walkIn','priorityHumanRights','acceleration','bapService','totalApplications'],issuance:{sourceKey:'totalIssuance',targetFamily:'PASSPORT',targetMeasures:['biasa_24','biasa_48','elektronik_48','e_polikarbonat'],requiresOperatorProductConfirmation:true},reason:'Kanal permohonan/pelayanan disimpan sebagai aktivitas layanan. Total penerbitan dipetakan terpisah ke satu kategori produk Paspor setelah petugas memilih dan mengonfirmasi jenis produk.'},
   missingFields:missing,errors,warnings,reviewRequired:true,autoCommit:false,
   parserVersion:'daily-narrative-v1',sourceLength:source.length
  };

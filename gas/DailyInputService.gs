@@ -315,7 +315,7 @@ function parseDailyNarrativeReportV1(rawText){
  requirePermission_('daily.read');
  return parseDailyNarrativeReportCoreV1_(rawText);
 }
-function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts){
+function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts,sourceMapping){
  const source=String(rawText==null?'':rawText);
  if(!source.trim())return null;
  const parsed=parseDailyNarrativeReportCoreV1_(source);
@@ -328,6 +328,18 @@ function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts){
   const value=reviewed[key];
   if(value!==null&&(!Number.isSafeInteger(value)||value<0))
    throw new Error('DAILY_SOURCE_REVIEW_VALUE_INVALID: '+key);
+ }
+ const issuanceQuantity=reviewed.totalIssuance;
+ const productKey=sourceMapping&&typeof sourceMapping==='object'?String(sourceMapping.productKey||'').trim():'';
+ const allowedProducts=DAILY_SERVICE_CONTRACTS_V1.PASSPORT.measures;
+ if(issuanceQuantity!==null&&issuanceQuantity>0){
+  if(!allowedProducts.includes(productKey))throw new Error('DAILY_SOURCE_ISSUANCE_PRODUCT_REQUIRED');
+  if(!Number.isSafeInteger(Number(sourceMapping.quantity))||Number(sourceMapping.quantity)!==issuanceQuantity)throw new Error('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH');
+  if(p.serviceFamily!=='PASSPORT')throw new Error('DAILY_SOURCE_ISSUANCE_FAMILY_INVALID');
+  if(!Object.prototype.hasOwnProperty.call(p.measures,productKey)||Number(p.measures[productKey])!==issuanceQuantity)
+   throw new Error('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH');
+ }else if(productKey&&!allowedProducts.includes(productKey)){
+  throw new Error('DAILY_SOURCE_ISSUANCE_PRODUCT_INVALID');
  }
  if(!parsed.ok)throw new Error('DAILY_SOURCE_PARSE_FAILED: '+(parsed.errors||[]).join('; '));
  if(parsed.serviceFamily!==p.serviceFamily||parsed.serviceFamily!=='PASSPORT')
@@ -348,7 +360,7 @@ function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts){
  const sourceId=Utilities.getUuid(),now=nowIso_();
  const corrections={};
  sourceKeys.forEach(k=>{if(reviewed[k]!==parsed.sourceFacts[k])corrections[k]={extracted:parsed.sourceFacts[k],reviewed:reviewed[k]};});
- const evidence={extraction:parsed,reviewedFacts:reviewed,corrections};
+ const evidence={extraction:parsed,reviewedFacts:reviewed,corrections,serviceActivity:{mPaspor:reviewed.mPaspor,walkIn:reviewed.walkIn,priorityHumanRights:reviewed.priorityHumanRights,acceleration:reviewed.acceleration,bapService:reviewed.bapService,totalApplications:reviewed.totalApplications,quotaMPaspor:reviewed.quotaMPaspor},passportIssuance:{total:issuanceQuantity,productKey:productKey||null,mapped:!!productKey&&issuanceQuantity!==null}};
  const evidenceRow=sh.getLastRow()+1;
  sh.getRange(evidenceRow,1,1,headers.length).setNumberFormat('@');
  sh.getRange(evidenceRow,1,1,headers.length).setValues([[sourceId,recordId,p.submissionId,'NARRATIVE_TEXT',parsed.parserVersion,source,JSON.stringify(evidence),digest,user.email,now]]);
@@ -360,7 +372,7 @@ function dailyDeleteSourceEvidenceRow_(row){
  if(sh&&row<=sh.getLastRow())sh.deleteRow(row);
 }
 
-function saveDailyDraft(payload,sourceText,sourceReviewFacts){
+function saveDailyDraft(payload,sourceText,sourceReviewFacts,sourceMapping){
   let user=requirePermission_('daily.draft');assertDailyInputEnabled_();
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
@@ -382,8 +394,8 @@ function saveDailyDraft(payload,sourceText,sourceReviewFacts){
         throw new Error('DAILY_LOGICAL_DUPLICATE: tujuan draft sudah memiliki laporan untuk tanggal, kantor, dan keluarga layanan ini.');
       const oldHash=existing.payloadHash,newHash=dailyPayloadHash_(p);
       if(oldHash===newHash){
-        const evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts);
-        if(evidence){try{dailyAppendAudit_(user,'DAILY_SOURCE_EVIDENCE_ATTACHED',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({recordId:existing.recordId,sourceId:evidence.sourceId,parserVersion:evidence.parsed.parserVersion,corrections:evidence.corrections}));}catch(e){dailyDeleteSourceEvidenceRow_(evidence.row);throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}}
+        const evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts,sourceMapping);
+        if(evidence){try{dailyAppendAudit_(user,'DAILY_SOURCE_EVIDENCE_ATTACHED',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({recordId:existing.recordId,sourceId:evidence.sourceId,parserVersion:evidence.parsed.parserVersion,corrections:evidence.corrections,passportIssuance:evidence.parsed.sourceFacts.totalIssuance!==null?{total:evidence.parsed.sourceFacts.totalIssuance,productKey:String(sourceMapping&&sourceMapping.productKey||'')||null}:null}));}catch(e){dailyDeleteSourceEvidenceRow_(evidence.row);throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}}
         return {ok:true,recordId:existing.recordId,status:existing.status,idempotent:true,sourceEvidenceId:evidence?evidence.sourceId:null};
       }
       const i=dailyHeaderIndex_(sh),oldRow=sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).getValues()[0];
@@ -395,8 +407,8 @@ function saveDailyDraft(payload,sourceText,sourceReviewFacts){
       sh.getRange(existing.row,i.payload_hash+1).setValue(newHash);
       let evidence=null;
       try{
-        evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts);
-        dailyAppendAudit_(user,'DAILY_DRAFT_UPDATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,Object.keys(p.measures).length,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null,sourceCorrections:evidence?evidence.corrections:{}}));
+        evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts,sourceMapping);
+        dailyAppendAudit_(user,'DAILY_DRAFT_UPDATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,Object.keys(p.measures).length,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null,sourceCorrections:evidence?evidence.corrections:{},passportIssuance:sourceMapping||null}));
       }catch(e){
         sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).setValues([oldRow]);
         if(evidence)dailyDeleteSourceEvidenceRow_(evidence.row);
@@ -408,8 +420,8 @@ function saveDailyDraft(payload,sourceText,sourceReviewFacts){
     let evidence=null;
     sh.appendRow(rec);
     try{
-      evidence=dailyAppendSourceEvidence_(user,rec[0],p,sourceText,sourceReviewFacts);
-      dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null,sourceCorrections:evidence?evidence.corrections:{}}));
+      evidence=dailyAppendSourceEvidence_(user,rec[0],p,sourceText,sourceReviewFacts,sourceMapping);
+      dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null,sourceCorrections:evidence?evidence.corrections:{},passportIssuance:sourceMapping||null}));
     }catch(e){
       sh.deleteRow(rec.length?sh.getLastRow():sh.getLastRow());
       if(evidence)dailyDeleteSourceEvidenceRow_(evidence.row);
