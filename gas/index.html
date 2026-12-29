@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin=""></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--navy:#071b35;--navy2:#0d294d;--blue:#1769e0;--bg:#f4f7fb;--surface:#fff;--line:#e5eaf1;--text:#142033;--muted:#667085;--green:#087443;--amber:#a15c00;--red:#b42318;--radius:12px}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--text);background:var(--bg)}
@@ -60,6 +61,8 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
 .quota-section{scroll-margin-top:80px}.quota-kpis{grid-template-columns:repeat(4,1fr);margin:0 0 14px}.quota-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}.quota-table{border-collapse:collapse;width:100%;min-width:980px}.quota-table th{background:#f8fafc;font-size:11px;color:#475467;position:sticky;top:0;z-index:1}.quota-table td,.quota-table th{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.quota-table td:nth-child(3),.quota-table td:nth-child(4){font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}.quota-ratio{min-width:120px}.quota-ratio>span{font-size:11px;font-weight:800}.quota-ratio i{display:block;height:6px;background:#edf2f7;border-radius:99px;overflow:hidden;margin-top:5px}.quota-ratio em{display:block;height:100%;background:#1769e0;border-radius:99px}.quota-location{display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:2px 10px;padding:6px 0;border-bottom:1px dashed #e5eaf1;font-size:11px}.quota-location:last-child{border-bottom:0}.quota-location span{color:#667085;white-space:nowrap}.quota-location small{grid-column:1/-1;color:#98a2b3;line-height:1.35}.top-service #svcQuota{color:#ffd84d}.top-service #svcQuota:hover{background:#16385f;color:#fff}
 @media(max-width:900px){.quota-kpis{grid-template-columns:1fr 1fr}.quota-section .card-head{align-items:flex-start}}
 @media(max-width:650px){html.mobile-runtime .quota-kpis{grid-template-columns:1fr 1fr;gap:8px}.quota-section{margin-left:0;margin-right:0}.quota-table-wrap{margin:0 -1px}.quota-table{min-width:900px}.quota-location{grid-template-columns:1fr;gap:2px}.quota-location span{white-space:normal}}
+
+.gateway-login{position:fixed;inset:0;z-index:5000;background:rgba(7,27,53,.94);display:none;align-items:center;justify-content:center;padding:24px}.gateway-login.active{display:flex}.gateway-card{width:min(460px,100%);background:#fff;border-radius:18px;padding:30px;box-shadow:0 24px 80px rgba(0,0,0,.3)}.gateway-card h2{margin:0 0 8px;color:#102a4c;font-size:23px}.gateway-card p{color:#667085;font-size:14px;line-height:1.55}.gateway-card label{display:block;font-size:12px;font-weight:700;color:#344054;margin:20px 0 7px}.gateway-card input{width:100%;padding:12px;border:1px solid #cfd8e3;border-radius:9px}.gateway-actions{margin-top:18px;display:flex;justify-content:center;min-height:44px}.gateway-status{font-size:13px;margin-top:14px;color:#475467;min-height:20px}.gateway-status.error{color:#b42318}.gateway-logout{border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;border-radius:7px;padding:6px 10px;font-size:11px;margin-left:8px}
 </style>
 <style>
 /* Smartphone Back Office UI v2 — visual system aligned to the approved mobile mockup. */
@@ -111,6 +114,17 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
 }
 </style></head>
 <body>
+<div id="gatewayLogin" class="gateway-login" role="dialog" aria-modal="true" aria-labelledby="gatewayTitle">
+  <div class="gateway-card">
+    <div class="brand-mark" style="background:#071b35;color:#fff;margin-bottom:18px">I</div>
+    <h2 id="gatewayTitle">Masuk ke INTAL</h2>
+    <p>Akses menggunakan Gmail pribadi yang telah diundang oleh ADMIN INTAL. Masukkan token undangan yang diterima melalui email.</p>
+    <label for="gatewayInvitationToken">Token undangan</label>
+    <input id="gatewayInvitationToken" type="password" autocomplete="one-time-code" placeholder="Tempel token undangan">
+    <div class="gateway-actions"><div id="googleSignInButton"></div></div>
+    <div id="gatewayLoginStatus" class="gateway-status" role="status">Menyiapkan Google Sign-In...</div>
+  </div>
+</div>
 <div id="tvView" class="tv-view hidden" aria-label="INTAL TV Command Display">
   <header class="tv-header">
     <div><div class="tv-brand">INTAL · COMMAND DISPLAY</div><div class="tv-sub">GIS First · Canonical Monthly Intelligence</div><div id="tvService" class="tv-service">IZIN TINGGAL</div></div>
@@ -151,7 +165,7 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
   <div class="brand"><div class="brand-mark">I</div><div><div class="brand-title">Imigrasi24Jam</div><div class="brand-sub">Data Izin Tinggal · Intelligence Workspace</div></div></div>
   <div class="top-service"><button id="svcResidence" class="active" onclick="setService('RESIDENCE_PERMIT_SERVICE_MONTHLY')">Izin Tinggal</button><button id="svcPassport" onclick="setService('PASSPORT_SERVICE_MONTHLY')">Paspor</button><button id="svcQuota" onclick="navigateTo(event,'mpasporQuotaSection')">Kuota M-Paspor</button></div>
   <div class="top-search"><input id="globalSearch" placeholder="Cari kantor imigrasi..." oninput="applySearch()"></div>
-  <div class="userbox"><div id="user">-</div><div class="avatar">A</div></div>
+  <div class="userbox"><div id="user">-</div><div class="avatar">A</div><button class="gateway-logout" onclick="logoutGatewayV1()" title="Keluar dari INTAL">KELUAR</button></div>
 </header>
 <div class="layout">
 <aside class="sidebar">
@@ -466,6 +480,57 @@ function setGatewaySessionV1(sessionToken){try{const token=String(sessionToken||
 function clearGatewaySessionV1(){try{window.sessionStorage.removeItem(INTAL_GATEWAY_SESSION_KEY_V1);}catch(e){}}
 function callGatewayV1(fn,...args){const token=getGatewaySessionV1();if(!token)return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'));return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(e)).identityGatewayDispatchRpcV1(token,fn,args));}
 function call(fn,...args){const token=getGatewaySessionV1();if(token)return callGatewayV1(fn,...args);return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(e))[fn](...args));}
+let INTAL_GATEWAY_NONCE_V1='';
+let INTAL_GATEWAY_LOGIN_BUSY_V1=false;
+function gatewayLoginStatusV1(message,isError){const el=document.getElementById('gatewayLoginStatus');if(!el)return;el.textContent=String(message||'');el.classList.toggle('error',!!isError);}
+function showGatewayLoginV1(message,isError){const el=document.getElementById('gatewayLogin');if(el)el.classList.add('active');gatewayLoginStatusV1(message||'Masuk menggunakan Gmail yang telah diundang.',!!isError);}
+function hideGatewayLoginV1(){const el=document.getElementById('gatewayLogin');if(el)el.classList.remove('active');}
+async function initGatewayLoginV1(){
+  showGatewayLoginV1('Menghubungkan layanan identitas Google...',false);
+  try{
+    const config=await call('getGoogleIdentityClientConfigV1');
+    if(!config||!config.configured||!config.clientId)throw new Error('GOOGLE_OAUTH_CLIENT_ID_NOT_CONFIGURED');
+    const nonceResult=await call('beginGoogleIdentitySignInV1');
+    if(!nonceResult||!nonceResult.nonce)throw new Error('GOOGLE_IDENTITY_NONCE_UNAVAILABLE');
+    INTAL_GATEWAY_NONCE_V1=nonceResult.nonce;
+    const waitForGoogle=()=>new Promise((resolve,reject)=>{
+      const started=Date.now();
+      const poll=()=>{if(window.google&&google.accounts&&google.accounts.id)return resolve();if(Date.now()-started>12000)return reject(new Error('GOOGLE_SIGN_IN_LIBRARY_UNAVAILABLE'));window.setTimeout(poll,100);};
+      poll();
+    });
+    await waitForGoogle();
+    google.accounts.id.initialize({client_id:config.clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1});
+    const host=document.getElementById('googleSignInButton');
+    if(host){host.innerHTML='';google.accounts.id.renderButton(host,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'rectangular',width:320});}
+    gatewayLoginStatusV1('Gunakan Gmail yang sama dengan alamat pada undangan ADMIN.',false);
+  }catch(error){gatewayLoginStatusV1('Login belum dapat disiapkan: '+(error&&error.message?error.message:String(error)),true);}
+}
+async function handleGatewayGoogleCredentialV1(response){
+  if(INTAL_GATEWAY_LOGIN_BUSY_V1)return;
+  INTAL_GATEWAY_LOGIN_BUSY_V1=true;
+  try{
+    const invitation=document.getElementById('gatewayInvitationToken');
+    const invitationToken=String(invitation&&invitation.value||'').trim();
+    if(!invitationToken)throw new Error('MASUKKAN_TOKEN_UNDANGAN_TERLEBIH_DAHULU');
+    if(!response||!response.credential||!INTAL_GATEWAY_NONCE_V1)throw new Error('GOOGLE_CREDENTIAL_OR_NONCE_MISSING');
+    gatewayLoginStatusV1('Memverifikasi Gmail dan menukarkan undangan...',false);
+    const result=await call('redeemGoogleInvitationV1',invitationToken,response.credential,INTAL_GATEWAY_NONCE_V1);
+    if(!result||!result.ok||!result.session)throw new Error('INVITATION_REDEMPTION_FAILED');
+    setGatewaySessionV1(result.session);
+    INTAL_GATEWAY_NONCE_V1='';
+    hideGatewayLoginV1();
+    gatewayLoginStatusV1('Berhasil masuk.',false);
+    await boot();
+  }catch(error){
+    const message=error&&error.message?error.message:String(error);
+    gatewayLoginStatusV1('Login gagal: '+message,true);
+    try{const next=await call('beginGoogleIdentitySignInV1');INTAL_GATEWAY_NONCE_V1=next.nonce;if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.initialize({client_id:(await call('getGoogleIdentityClientConfigV1')).clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1});}catch(refreshError){}
+  }finally{INTAL_GATEWAY_LOGIN_BUSY_V1=false;}
+}
+function logoutGatewayV1(){
+  clearGatewaySessionV1();
+  window.location.reload();
+}
 function callWithTimeout(fn,timeoutMs,...args){return Promise.race([call(fn,...args),new Promise((_,reject)=>setTimeout(()=>reject(new Error('TIMEOUT: '+fn+' > '+Math.round(timeoutMs/1000)+' detik')),timeoutMs))]);}
 function setLoading(active,message){document.querySelectorAll('.filterbar button,.filterbar select,.top-service button').forEach(el=>el.disabled=active);document.getElementById('mapStatus').textContent=message||'Memuat data...';}function setBackOfficePage(targetId){
   const main=document.querySelector('main.content');
@@ -1298,7 +1363,7 @@ async function boot(){
   var narrow=window.innerWidth<=1100;
   if(touch&&coarse&&narrow){document.documentElement.classList.add('mobile-runtime');}
 })();
-if(TV_MODE){tvStart();}else{initSidebarNavigation();boot();}
+if(TV_MODE){tvStart();}else{initSidebarNavigation();if(getGatewaySessionV1()){boot();}else{initGatewayLoginV1();}}
 </script>
 
 <script>
