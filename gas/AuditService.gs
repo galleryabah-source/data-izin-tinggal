@@ -1,4 +1,4 @@
-function appendAudit_(action,datasetKey,batchId,affectedRows,status,details,eventIdOverride){const eventId=String(eventIdOverride||Utilities.getUuid()),u=getCurrentUser_();getDb_().getSheetByName(SHEETS.AUDIT_LOG).appendRow([eventId,nowIso_(),u.email||'system',action,datasetKey||'',batchId||'',affectedRows||0,status||'SUCCESS',details||'']);return eventId;}
+function appendAudit_(action,datasetKey,batchId,affectedRows,status,details,eventIdOverride){const eventId=String(eventIdOverride||Utilities.getUuid()),u=getCurrentUser_();(typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_()).getSheetByName(SHEETS.AUDIT_LOG).appendRow([eventId,nowIso_(),u.email||'system',action,datasetKey||'',batchId||'',affectedRows||0,status||'SUCCESS',details||'']);return eventId;}
 
 function listAuditEventsAdmin(filters){
   requirePermission_('audit.read');
@@ -8,7 +8,7 @@ function listAuditEventsAdmin(filters){
   const datasetKey=String(p.datasetKey||'').trim().toUpperCase();
   const status=String(p.status||'').trim().toUpperCase();
   const from=String(p.from||'').trim(),to=String(p.to||'').trim();
-  const sh=getDb_().getSheetByName(SHEETS.AUDIT_LOG);
+  const sh=(typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_()).getSheetByName(SHEETS.AUDIT_LOG);
   if(!sh||sh.getLastRow()<2)return {ok:true,rows:[],total:0,limit,filters:{actor,action,datasetKey,status,from,to}};
   const values=sh.getDataRange().getValues(),h=values[0]||[],i=Object.fromEntries(h.map((x,n)=>[String(x),n]));
   const toIso=v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):String(v||'');
