@@ -160,3 +160,18 @@ The 87 protected functions below are the mandatory cutover inventory. The migrat
 - Keep public TV endpoints read-only and independent of back-office session, but continue enforcing output minimization.
 - Keep UAT-protected identity and storage isolated from production.
 - Do not alter monthly canonical datasets or existing role assignments during identity migration.
+
+### Authorization preflight and legacy RPC boundary — 2026-12-29
+
+The manifest-backed authorization preflight `identityGatewayAuthorizeRpcV1_` is now covered for protected permissions, public read-only endpoints, stateless validation, self-scope, web entrypoints, UAT-only functions, and unknown RPC names.
+
+This is **not yet an executable RPC dispatcher and does not secure legacy direct Apps Script function calls**. Existing UI clients still call `google.script.run[fn](...args)`. A dispatcher that merely authorizes and then invokes legacy functions is not sufficient: legacy handlers still call the old identity resolver, and an unrestricted dynamic function lookup would create an invocation surface not constrained by per-method argument schemas.
+
+Therefore:
+- Do not route production UI calls through a dispatcher yet.
+- Do not claim the 87 protected handlers are session-enforced.
+- Before cutover, refactor each protected handler to accept an explicit trusted authorization context from a single dispatcher, or use a safe per-handler session wrapper; never accept a browser-supplied user/role/permission object.
+- Build a static server-side handler registry and per-RPC argument schemas. Do not use `eval`, arbitrary property lookup, or arbitrary argument forwarding.
+- Only after all protected endpoints are covered, remove direct legacy access and migrate UI clients. Preserve public TV methods as an explicit read-only allowlist.
+
+Additional token hardening: Google ID token verification now requires `iat` and non-empty `sub`, bounds token lifetime, checks issuer/audience/expiry/email verification, and validates nonce before session issuance. Session revocation revalidates the actor after acquiring the script lock. User lookup now fails closed if required USERS columns are absent.
