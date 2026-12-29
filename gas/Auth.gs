@@ -36,11 +36,29 @@ function ensureDailyPermissionMigration_(){
     props.setProperty(flag,'true');
   }finally{lock.releaseLock();}
 }
+function ensureBackOfficePermissionMigration_(){
+  if(typeof PropertiesService==='undefined'||typeof LockService==='undefined')return;
+  const props=PropertiesService.getScriptProperties(),flag='INTAL_BACKOFFICE_ACCESS_PERMISSION_MIGRATED_V1';
+  if(props.getProperty(flag)==='true')return;
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    if(props.getProperty(flag)==='true')return;
+    const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS);
+    if(!sh)throw new Error('PERMISSIONS_STORAGE_NOT_INITIALIZED');
+    const values=sh.getDataRange().getValues();
+    if(!values.length||String(values[0][0]||'').trim().toLowerCase()!=='role'||String(values[0][1]||'').trim().toLowerCase()!=='permission')throw new Error('PERMISSIONS_SCHEMA_INVALID');
+    const existing=new Set(values.slice(1).map(r=>String(r[0]||'').trim().toUpperCase()+'|'+String(r[1]||'').trim()));
+    const missing=['ADMIN','SUPERVISOR'].filter(role=>!existing.has(role+'|backoffice.access'));
+    if(missing.length)sh.getRange(sh.getLastRow()+1,1,missing.length,2).setValues(missing.map(role=>[role,'backoffice.access']));
+    props.setProperty(flag,'true');
+  }finally{lock.releaseLock();}
+}
 function getRolePermissions_(role){
   const normalized=String(role||'').trim().toUpperCase();
   // Migrate legacy installations once. After the migration flag is set, PERMISSIONS
   // is authoritative, so subsequent revocations are not silently undone.
   ensureDailyPermissionMigration_();
+  ensureBackOfficePermissionMigration_();
   const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS),v=sh.getDataRange().getValues();
   const assigned=v.slice(1).filter(r=>String(r[0]).trim().toUpperCase()===normalized).map(r=>String(r[1]).trim());
   return Array.from(new Set(assigned));
