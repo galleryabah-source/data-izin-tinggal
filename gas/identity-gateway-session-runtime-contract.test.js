@@ -36,6 +36,8 @@ const context={
  ScriptApp:{getService:()=>({getUrl:()=>'https://script.google.com/macros/s/PROD_DEPLOYMENT/exec'})},
  SHEETS:{USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
  getDb_:()=>({getSheetByName:sheet}),
+ ensureDailyPermissionMigration_:()=>{},
+ ensureBackOfficePermissionMigration_:()=>{},
  getRolePermissions_:()=>{throw new Error('LEGACY_PERMISSION_MIGRATION_MUST_NOT_RUN');},
  Utilities:{
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},
