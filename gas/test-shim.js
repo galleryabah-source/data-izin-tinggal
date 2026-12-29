@@ -1889,7 +1889,7 @@ function rpcDeclarationSegment_(source,name){
   return source.slice(start,next<0?source.length:start+1+next);
 }
 const rpcSources=new Map();
-for(const sourceFile of fs.readdirSync(__dirname).filter(name=>name.endsWith('.gs'))){
+for(const sourceFile of fs.readdirSync(__dirname).filter(name=>name.endsWith('.gs')||name==='DailyNarrativeReportParser.js')){
   rpcSources.set(sourceFile,read(sourceFile));
 }
 for(const [name,entry] of Object.entries(rpcManifest.RPC_MANIFEST_V1)){
