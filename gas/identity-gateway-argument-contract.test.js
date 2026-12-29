@@ -106,6 +106,7 @@ accepted('verifyResidencePermitSnapshot', ['1'.repeat(30)]);
 rejected('verifyResidencePermitSnapshot', ['bad-id']);
 accepted('listRunningTextsAdmin', []);
 accepted('saveRunningText', [{ contentId: 'text-1', content: 'Informasi layanan', status: 'ACTIVE', priority: 2, startAt: '', endAt: '' }]);
+accepted('saveRunningText', [{ contentId: '', content: 'Informasi baru' }]);
 accepted('saveRunningText', [{ content: 'Informasi baru' }]);
 rejected('saveRunningText', [{ content: 'x'.repeat(1001) }]);
 rejected('saveRunningText', [{ content: 'Informasi', status: 'DELETED' }]);
