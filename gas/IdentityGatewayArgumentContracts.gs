@@ -94,7 +94,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
   const runningTextPayload = (v) => {
     obj(v,['contentId','content','status','priority','startAt','endAt'],4096,false);
     str(v.content,1,1000,false);
-    if (v.contentId !== undefined && v.contentId !== null) str(v.contentId,1,80,false);
+    if (v.contentId !== undefined && v.contentId !== null) str(v.contentId,0,80,false);
     if (v.status !== undefined && !['ACTIVE','INACTIVE'].includes(String(v.status).toUpperCase())) fail();
     if (v.priority !== undefined && (!Number.isSafeInteger(v.priority) || v.priority < 0)) fail();
     ['startAt','endAt'].forEach(k => {
