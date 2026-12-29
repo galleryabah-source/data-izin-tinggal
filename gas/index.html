@@ -1429,11 +1429,11 @@ async function boot(){
       refreshRunningTexts().catch(e=>{const x=document.getElementById('runningTextStatus');if(x)x.textContent='Gagal memuat konten TV: '+(e.message||e);});
     }
     if(dailyPermissions.includes('audit.read')){
-      document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='');
+      document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"],[data-target="governanceSection"],[data-target="backupRecoverySection"]').forEach(el=>el.style.display='');
       refreshAudit().catch(e=>{const x=document.getElementById('auditStatus');if(x)x.textContent='Gagal memuat audit: '+(e.message||e);});
       refreshDatasetHealth().catch(e=>{const x=document.getElementById('healthStatus');if(x)x.textContent='Gagal memuat dataset health: '+(e.message||e);});
     }else{
-      document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='none');
+      document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"],[data-target="governanceSection"],[data-target="backupRecoverySection"]').forEach(el=>el.style.display='none');
     }
     refreshDashboard().catch(e=>showBootStatus('Dashboard gagal dimuat: '+(e.message||e),true));
     refreshRegistry().catch(e=>{const x=document.getElementById('registry');if(x)x.textContent='Administrasi gagal dimuat: '+(e.message||e);});
