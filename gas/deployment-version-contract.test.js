@@ -50,11 +50,11 @@ assert.equal(parseShellVersion('- DeploymentABC @12'),'12','shell parser must ex
 assert.equal(parseShellVersion('- DeploymentABC @123'),'123','shell parser must extract version 123 exactly');
 assert.equal(parseShellVersion('- DeploymentABC @1 extra'),'1','shell parser must accept trailing deployment metadata');
 assert.equal(parseShellVersion('- DeploymentABC @abc'),'','shell parser must reject nonnumeric versions');
-assert(deployWorkflow.includes(String.raw`printf '%s\\n'`)===false,'deploy workflow must not contain double-escaped printf format');
+assert(workflow.includes(String.raw`printf '%s\\n'`)===false,'deploy workflow must not contain double-escaped printf format');
 assert(rollbackWorkflow.includes(String.raw`printf '%s\\n'`)===false,'rollback workflow must not contain double-escaped printf format');
-assert(deployWorkflow.includes(String.raw`printf '%s\n'`),'deploy workflow uses a real newline format');
+assert(workflow.includes(String.raw`printf '%s\n'`),'deploy workflow uses a real newline format');
 assert(rollbackWorkflow.includes(String.raw`printf '%s\n'`),'rollback workflow uses a real newline format');
-assert(deployWorkflow.includes(String.raw`/\1/p`)===false,'deploy workflow must not contain double-escaped sed backreference');
+assert(workflow.includes(String.raw`/\1/p`)===false,'deploy workflow must not contain double-escaped sed backreference');
 assert(rollbackWorkflow.includes(String.raw`/\1/p`)===false,'rollback workflow must not contain double-escaped sed backreference');
 
 assert(rollbackWorkflow.includes('[ "$deployed_version" != "$TARGET_VERSION" ]'),'post-rollback check compares the exact numeric version');
