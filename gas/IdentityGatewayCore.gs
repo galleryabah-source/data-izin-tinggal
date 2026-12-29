@@ -174,6 +174,23 @@ function identityGatewayIssueSessionV1_(identity) {
   return { token: rawToken, expiresAt: expires.toISOString(), user: {userId:user.userId,email:user.email,displayName:user.displayName,role:user.role} };
 }
 
+function identityGatewayReadRolePermissionsV1_(role) {
+  const normalized = String(role || '').trim().toUpperCase();
+  if (!normalized) throw new Error('SESSION_ROLE_INVALID');
+  const sh = getDb_().getSheetByName(SHEETS.PERMISSIONS);
+  if (!sh) throw new Error('PERMISSIONS_STORAGE_NOT_INITIALIZED');
+  const values = sh.getDataRange().getValues();
+  if (!values.length) throw new Error('PERMISSIONS_SCHEMA_INVALID');
+  const headers = values[0].map(String);
+  const roleIndex = headers.indexOf('role');
+  const permissionIndex = headers.indexOf('permission');
+  if (roleIndex < 0 || permissionIndex < 0) throw new Error('PERMISSIONS_SCHEMA_INVALID');
+  return Array.from(new Set(values.slice(1)
+    .filter(row => String(row[roleIndex] || '').trim().toUpperCase() === normalized)
+    .map(row => String(row[permissionIndex] || '').trim())
+    .filter(Boolean)));
+}
+
 function identityGatewayResolveSessionV1_(rawToken) {
   const token = String(rawToken || '');
   if (!token || token.length > 256) throw new Error('SESSION_INVALID');
@@ -190,7 +207,7 @@ function identityGatewayResolveSessionV1_(rawToken) {
   if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('SESSION_EXPIRED');
   const user = identityGatewayFindUserByEmailV1_(String(row[2] || '').toLowerCase());
   if (!user || user.status !== 'ACTIVE' || user.userId !== String(row[1])) throw new Error('SESSION_USER_INACTIVE');
-  return {userId:user.userId,email:user.email,role:user.role,permissions:getRolePermissions_(user.role),googleSubject:String(row[3] || '')};
+  return {userId:user.userId,email:user.email,role:user.role,permissions:identityGatewayReadRolePermissionsV1_(user.role),googleSubject:String(row[3] || '')};
 }
 
 function identityGatewayRequirePermissionV1_(sessionToken, permission) {
