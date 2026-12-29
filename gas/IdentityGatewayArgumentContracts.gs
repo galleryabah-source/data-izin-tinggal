@@ -108,7 +108,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
   };
   const period = (v) => {
     str(v,7,7,false);
-    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(v)) fail();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) fail();
   };
   const dashboardFilters = (v,allowYear) => {
     obj(v,allowYear?['tahun','periode','kantor_imigrasi','metric']:['periode','kantor_imigrasi','metric'],2048,true);
