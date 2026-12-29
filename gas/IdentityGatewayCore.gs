@@ -267,6 +267,37 @@ function identityGatewayRequireBackOfficeV1_(sessionToken) {
   return user;
 }
 
+/**
+ * Initial static RPC dispatcher slice. Only listed handlers are reachable here.
+ * This is not a full frontend cutover; all other RPCs remain on their existing
+ * guarded legacy path until added with an explicit argument contract.
+ */
+function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
+  const handlers = Object.freeze({
+    getGoogleIdentityClientConfigV1:getGoogleIdentityClientConfigV1,
+    beginGoogleIdentitySignInV1:beginGoogleIdentitySignInV1,
+    redeemGoogleInvitationV1:redeemGoogleInvitationV1,
+    getBootstrap:getBootstrap,
+    getDailyBootstrap:getDailyBootstrap
+  });
+  const name = String(rpcName || '').trim();
+  const handler = Object.prototype.hasOwnProperty.call(handlers,name) ? handlers[name] : null;
+  if (!handler) throw new Error('RPC_DISPATCH_NOT_IMPLEMENTED');
+  const argv = args === undefined || args === null ? [] : args;
+  if (!Array.isArray(argv) || argv.length > 12) throw new Error('RPC_ARGUMENTS_INVALID');
+  const authorization = identityGatewayAuthorizeRpcV1_(sessionToken,name);
+  const previousContext = typeof INTAL_RPC_IDENTITY_CONTEXT_V1_ === 'undefined'
+    ? null : INTAL_RPC_IDENTITY_CONTEXT_V1_;
+  try {
+    if (!authorization.publicAccess) {
+      INTAL_RPC_IDENTITY_CONTEXT_V1_ = {rpcName:name,user:authorization.user};
+    }
+    return handler.apply(null,argv);
+  } finally {
+    INTAL_RPC_IDENTITY_CONTEXT_V1_ = previousContext;
+  }
+}
+
 function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) {
   const actor = identityGatewayResolveSessionV1_(actorSessionToken);
   const token = String(targetSessionToken || '');
