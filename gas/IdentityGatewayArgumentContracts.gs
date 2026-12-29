@@ -61,6 +61,10 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
       if (typeof v[k] === 'string' && v[k].length > 500) fail();
     });
   };
+  const kanwilValuesPayload = (v) => {
+    obj(v,['values','tanggal_pembayaran','tanggal_mulai_verifikasi','tanggal_auto_terbit','layanan','kategori_produk','nomor_permohonan','tanggal_permohonan','penjamin','nama','jenis_kelamin','tanggal_lahir','kebangsaan','no_passport','jenis_produk','tujuan','posisi_permohonan','status_permohonan'],14000,false);
+    if (v.values !== undefined) obj(v.values,['tanggal_pembayaran','tanggal_mulai_verifikasi','tanggal_auto_terbit','layanan','kategori_produk','nomor_permohonan','tanggal_permohonan','penjamin','nama','jenis_kelamin','tanggal_lahir','kebangsaan','no_passport','jenis_produk','tujuan','posisi_permohonan','status_permohonan'],12000,false);
+  };
   const kanwilApplicationPayload = (v) => {
     obj(v,['submissionId','sourceReason','values','tanggal_pembayaran','tanggal_mulai_verifikasi','tanggal_auto_terbit','layanan','kategori_produk','nomor_permohonan','tanggal_permohonan','penjamin','nama','jenis_kelamin','tanggal_lahir','kebangsaan','no_passport','jenis_produk','tujuan','posisi_permohonan','status_permohonan'],16000,false);
     if (v.values !== undefined) obj(v.values,['tanggal_pembayaran','tanggal_mulai_verifikasi','tanggal_auto_terbit','layanan','kategori_produk','nomor_permohonan','tanggal_permohonan','penjamin','nama','jenis_kelamin','tanggal_lahir','kebangsaan','no_passport','jenis_produk','tujuan','posisi_permohonan','status_permohonan'],12000,false);
@@ -101,7 +105,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     case 'reviseKanwilApplication':
       exact(5); str(args[0],1,80,false);
       if (!Number.isSafeInteger(args[1]) || args[1] < 1) fail();
-      kanwilApplicationPayload(args[2]); kanwilReason(args[3]); str(args[4],0,80,true); return;
+      kanwilValuesPayload(args[2]); kanwilReason(args[3]); str(args[4],0,80,true); return;
     case 'reviewKanwilApplication':
       exact(3); str(args[0],1,80,false); if (!['APPROVE','REJECT'].includes(String(args[1]).toUpperCase())) fail(); kanwilReason(args[2]); return;
     case 'commitKanwilApplication':
