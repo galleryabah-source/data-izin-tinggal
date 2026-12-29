@@ -561,7 +561,7 @@ function identityGatewayLogoutV1_(sessionToken) {
 }
 
 function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) {
-  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
   const token = String(targetSessionToken || '');
   if (!token || token.length > 256) throw new Error('SESSION_INVALID');
   const digest = identityGatewayDigestV1_(token);
@@ -589,7 +589,7 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
 }
 
 function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayName, role) {
-  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
   if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
   const normalizedEmail = String(email || '').trim().toLowerCase();
   const normalizedRole = String(role || '').trim().toUpperCase();
@@ -605,7 +605,7 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
     if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
     identityGatewayEnsureStorageV1_();
     const existing = identityGatewayFindUserByEmailV1_(normalizedEmail);
@@ -768,7 +768,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
 }
 
 function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) {
-  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
   if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
   const token = String(invitationToken || '');
   if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
@@ -776,7 +776,7 @@ function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
     if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
     identityGatewayEnsureStorageV1_();
     const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
