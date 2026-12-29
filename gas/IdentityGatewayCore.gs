@@ -505,25 +505,36 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
         'Jangan teruskan token ini kepada orang lain.'
       ].join('\n')
     });
-  } catch (error) {
+  } catch (deliveryError) {
     const digestToRevoke = identityGatewayDigestV1_(rawToken);
-    const compensationLock = LockService.getScriptLock();
-    compensationLock.waitLock(30000);
+    let compensationLock = null;
+    let compensationSucceeded = false;
     try {
+      compensationLock = LockService.getScriptLock();
+      compensationLock.waitLock(30000);
       const inviteSheet = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+      if (!inviteSheet) throw new Error('INVITATION_STORAGE_NOT_INITIALIZED');
       const inviteRows = inviteSheet.getDataRange().getValues();
       const matches = [];
       inviteRows.slice(1).forEach((row,index) => {
         if (String(row[0]) === digestToRevoke) matches.push({row:row,index:index+2});
       });
-      if (matches.length === 1 && !matches[0].row[7] && !matches[0].row[8]) {
+      if (matches.length !== 1) throw new Error('INVITATION_COMPENSATION_TARGET_AMBIGUOUS');
+      if (matches[0].row[7]) throw new Error('INVITATION_ALREADY_REDEEMED');
+      if (!matches[0].row[8]) {
         inviteSheet.getRange(matches[0].index,9).setValue(new Date().toISOString());
       }
+      compensationSucceeded = true;
+    } catch (compensationError) {
+      throw new Error('INVITATION_EMAIL_DELIVERY_COMPENSATION_REQUIRED');
     } finally {
-      compensationLock.releaseLock();
+      if (compensationLock) {
+        try { compensationLock.releaseLock(); } catch (releaseError) {}
+      }
     }
+    if (!compensationSucceeded) throw new Error('INVITATION_EMAIL_DELIVERY_COMPENSATION_REQUIRED');
     throw new Error('INVITATION_EMAIL_DELIVERY_FAILED');
-  }
+
   return {ok:true, email:normalizedEmail, role:normalizedRole,
     expiresInSeconds:IDENTITY_SESSION_V1_.INVITE_TTL_SECONDS};
 }
