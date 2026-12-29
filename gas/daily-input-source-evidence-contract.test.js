@@ -18,16 +18,20 @@ const append=body('dailyAppendSourceEvidence_');
 for(const token of [
  'parseDailyNarrativeReportCoreV1_','parsed.operationalDate!==p.operationalDate',
  'parsed.serviceFamily!==p.serviceFamily','dailyNarrativeNormalizeV1_(office.name)',
- 'DAILY_INPUT_SOURCE','DAILY_INPUT_SOURCE_HEADERS_V1','SHA_256','JSON.stringify(parsed)'
+ 'DAILY_INPUT_SOURCE','DAILY_INPUT_SOURCE_HEADERS_V1','SHA_256','reviewedFacts','corrections','JSON.stringify(evidence)'
 ])assert(append.includes(token),'source evidence enforces '+token);
 const save=body('saveDailyDraft');
 assert(service.includes('function saveDailyDraft(payload,sourceText)'),'draft save accepts original pasted source separately from validated payload');
 assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText)'),'existing draft stores source evidence');
-assert(save.includes('dailyAppendSourceEvidence_(user,rec[0],p,sourceText)'),'new draft stores source evidence');
+assert(save.includes('dailyAppendSourceEvidence_(user,rec[0],p,sourceText,sourceReviewFacts)'),'new draft stores reviewed source facts');
+assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts)'),'updated draft stores reviewed source facts');
+assert(save.includes('sourceCorrections:evidence?evidence.corrections:{}'),'audit captures source correction deltas');
 assert(save.includes('dailyDeleteSourceEvidenceRow_(evidence.row)'),'source evidence is compensated when audit/write fails');
 assert(save.includes('waitLock(30000)'),'source evidence and draft writes are serialized');
 assert(ui.includes('id="dailySourcePaste"')&&ui.includes('onclick="parseDailySourceUi()"'),'UI provides direct clipboard paste and parse action');
 assert(ui.includes("callWithTimeout('parseDailyNarrativeReportV1',20000,raw)"),'UI calls protected server parser');
-assert(ui.includes("callWithTimeout('saveDailyDraft',30000,p,dailyParsedSourceText||'')"),'UI persists original source with draft');
+assert(ui.includes("callWithTimeout('saveDailyDraft',30000,p,dailyParsedSourceText||'',dailySourceReviewFacts)"),'UI persists original source and reviewed facts with draft');
+assert(ui.includes('data-source-fact')&&ui.includes('dailySourceFactChanged()'),'UI exposes editable source fact corrections');
+assert(ui.includes('updateDailySourceReconciliation()'),'UI recalculates source channel reconciliation after correction');
 assert(ui.includes('Simpan Draft terlebih dahulu agar teks sumber asli tercatat sebagai bukti.'),'submission requires source evidence to be saved first');
 console.log('Daily Input source evidence and clipboard workflow contract: PASS');
