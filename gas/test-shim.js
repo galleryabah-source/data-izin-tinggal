@@ -1196,7 +1196,7 @@ assert(partialDraft.normalized.total===null && Object.keys(partialDraft.normaliz
 assert(dailyPolicyPermissions[0]==='daily.read','Daily input policy read endpoint requires daily.read');
 const passportPolicy=dailyPolicyContext.getDailyServiceContractV1('PASSPORT');
 assert(passportPolicy.enabled===false&&passportPolicy.measures.length===4,'Passport contract read endpoint stays disabled and returns its four candidate fields');
-assert(dailyPolicyPermissions[1]==='daily.read','Daily contract read endpoint requires daily.read');
+assert(dailyPolicyPermissions.filter(permission=>permission==='daily.read').length>=2,'Daily contract read endpoint and its policy projection require daily.read');
 let invalidDailyFamilyRejected=false;
 try{dailyPolicyContext.getDailyServiceContractV1('UNKNOWN');}catch(e){invalidDailyFamilyRejected=String(e&&e.message||e)==='DAILY_SERVICE_FAMILY_INVALID';}
 assert(invalidDailyFamilyRejected,'Daily contract endpoint rejects unknown service families');
