@@ -345,6 +345,23 @@ function identityGatewayRequireBackOfficeV1_(sessionToken) {
  * This is not a full frontend cutover; all other RPCs remain on their existing
  * guarded legacy path until added with an explicit argument contract.
  */
+const IDENTITY_UAT_RPC_ALLOWLIST_V1_ = Object.freeze([
+  'adminCreateInvitationV1',
+  'identityGatewayLogoutV1',
+  'getGoogleIdentityClientConfigV1',
+  'beginGoogleIdentitySignInV1',
+  'redeemGoogleInvitationV1',
+  'listAuditEventsAdmin'
+]);
+
+function identityGatewayAssertRpcEnvironmentV1_(rpcName) {
+  const context = identityGatewayStorageContextV1_();
+  if (context.environment === 'UAT' &&
+      IDENTITY_UAT_RPC_ALLOWLIST_V1_.indexOf(String(rpcName || '').trim()) < 0) {
+    throw new Error('IDENTITY_UAT_BUSINESS_RPC_BLOCKED');
+  }
+}
+
 function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   // Static registry generated from the reviewed RPC manifest. Every handler
   // is still authorized against its own manifest policy before invocation.
@@ -461,6 +478,7 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   if (!handler) throw new Error('RPC_DISPATCH_NOT_IMPLEMENTED');
   const argv = args === undefined || args === null ? [] : args;
   if (!Array.isArray(argv) || argv.length > 12) throw new Error('RPC_ARGUMENTS_INVALID');
+  identityGatewayAssertRpcEnvironmentV1_(name);
   const authorization = identityGatewayAuthorizeRpcV1_(sessionToken,name);
   const previousContext = typeof INTAL_RPC_IDENTITY_CONTEXT_V1_ === 'undefined'
     ? null : INTAL_RPC_IDENTITY_CONTEXT_V1_;
