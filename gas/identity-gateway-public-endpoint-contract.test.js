@@ -1,3 +1,4 @@
+(function identityGatewayPublicEndpointContract(){
 'use strict';
 const fs=require('node:fs');
 const path=require('node:path');
@@ -51,3 +52,5 @@ assert(!rolePermissions.AUDITOR.includes('backoffice.access'),'AUDITOR remains o
 function expectedPermissionsFromManifest(source){
   return [...new Set([...source.matchAll(/access:'protected',permission:'([^']+)'/g)].map(x=>x[1]))];
 }
+
+})();
