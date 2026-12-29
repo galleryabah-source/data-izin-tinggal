@@ -41,8 +41,8 @@ const invitationBody = source.slice(source.indexOf('function identityGatewayCrea
 assert.ok(invitationBody.includes('identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation authority is revalidated after acquiring lock');
 assert.ok(source.includes(".join('\\n')"), 'Invitation email body uses real line breaks');
 const redeemBody = source.slice(source.indexOf('function identityGatewayRedeemInvitationV1_'), source.indexOf('function identityGatewayRevokeInvitationV1_'));
-assert.ok(redeemBody.includes('sessions.appendRow([sessionDigest,userId,identity.email,identity.subject'), 'Invitation redemption persists session within the redemption lock');
-assert.ok(redeemBody.indexOf('sessions.appendRow(') < redeemBody.indexOf('invites.getRange(match.index,8).setValue'), 'Invitation is marked redeemed only after session persistence');
+assert.ok(redeemBody.includes('sessionSheet.appendRow([sessionDigest,userId,identity.email,identity.subject'), 'Invitation redemption persists session within the redemption lock');
+assert.ok(redeemBody.indexOf('sessionSheet.appendRow(') < redeemBody.indexOf('inviteSheet.getRange(invitationRow,8).setValue'), 'Invitation is marked redeemed only after session persistence');
 assert.ok(!redeemBody.includes('identityGatewayIssueSessionV1_('), 'Invitation redemption does not acquire a nested session lock');
 assert.ok(redeemBody.includes('let createdUserRow = 0, sessionRow = 0, priorUserValues = null'), 'Redemption tracks writes for compensation');
 assert.ok(redeemBody.includes('sessionSheet.deleteRow(sessionRow)'), 'Failed redemption removes an inserted session row');
