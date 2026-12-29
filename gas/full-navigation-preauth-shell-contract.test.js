@@ -42,6 +42,9 @@ assert(html.includes('google.accounts.id.initialize({client_id:config.clientId,n
 assert(html.includes("call('redeemGoogleInvitationV1',invitationToken,response.credential,INTAL_GATEWAY_NONCE_V1)"),'Google credential and invitation token are redeemed together');
 assert(html.includes("setGatewaySessionV1(result.session)"),'successful invitation redemption stores the opaque session');
 assert(html.includes("clearGatewaySessionV1();\n  window.location.reload();"),'logout clears the tab-scoped Gateway session');
+assert(html.includes("await callGatewayV1('identityGatewayLogoutV1')"),'logout revokes the session server-side before clearing browser state');
+assert(html.includes("if(!/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/.test(message))"),'logout does not silently discard the browser token when server revocation fails');
+
 assert(html.includes('/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/'),'expired and revoked sessions return to the login gate');
 assert(html.includes("if(TV_MODE){tvStart();}else{initSidebarNavigation();if(getGatewaySessionV1()){boot();}else{initGatewayLoginV1();}}"),'back-office app requires a Gateway session before boot while TV remains a separate route');
 
