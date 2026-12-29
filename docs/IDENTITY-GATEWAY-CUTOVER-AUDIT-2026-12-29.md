@@ -290,3 +290,20 @@ No OAuth settings, Script Properties, deployment settings, or production data we
 - CI #1406 passed for exact head `7b4218e2c0786fe8887d05236a5048fdaea40b3a`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52522064680
 
 This remains a source-level browser contract. It does not replace browser runtime testing against the deployed Apps Script UAT project.
+### Anonymous nonce endpoint hardened with invitation-bound issuance
+
+- `beginGoogleIdentitySignInV1` now requires the invitation token as its only argument; an empty or malformed token is rejected by the RPC argument contract.
+- Before issuing a nonce, the server hashes the supplied token and performs a read-only lookup against the configured identity invitation ledger. It requires exactly one matching invitation that is neither redeemed nor revoked and has not expired.
+- The lookup calls `identityGatewayEnsureStorageV1_(false)`: public sign-in cannot create or migrate identity sheets as a side effect.
+- The nonce cache value is now the invitation digest, rather than a generic marker. During Google ID-token verification, the server recomputes the invitation digest and consumes the nonce only when the cache binding matches. A mismatched invitation does not consume the valid nonce; replay and expiry remain rejected.
+- The browser no longer requests a nonce at page load when no invitation token is present. It requests one only after a token is entered, and it passes the same token again during redemption.
+- Added behavioral coverage for valid invitation binding, invalid/expired/redeemed/revoked/duplicate invitations, mismatch non-consumption, and one-time consumption; added browser and RPC argument contracts for the new flow.
+- CI #1420 passed for exact code/test head `0d938e35350802cfcdc22ef96b780f50dd27d367`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52523391976
+
+### Anti-abuse boundary after this change
+
+- The nonce endpoint is no longer an unrestricted anonymous nonce mint: possession of a high-entropy, still-pending invitation token is required before nonce creation. This materially narrows unauthenticated cache-pollution exposure to holders of a valid invitation.
+- Apps Script still does not expose a trustworthy caller IP to this RPC handler. No per-IP limit is claimed. If the threat model requires protection against distributed abuse or a leaked invitation token, use a verified upstream gateway / challenge layer; do not trust a browser-supplied IP header.
+- The public OAuth client-config endpoint remains read-only and returns only the public Web Client ID/configuration state.
+
+No production deployment, OAuth Script Properties, deployment access settings, or canonical business datasets were changed. Live UAT remains required to prove the end-to-end Google sign-in and invitation flow.
