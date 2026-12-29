@@ -2,8 +2,7 @@
  * Phase 9 — Daily operational input v1.
  * Owner-approved exception activation release: PR #443; Gate 9.1 remains visible as BLOCKED when exception mode is used.
  * Strictly isolated from canonical monthly datasets/import/registry paths.
- * Activation remains prohibited until Gate 9.1 is formally PASS and a separately reviewed release opens the code guard.
- * CONFIG overrides are never accepted as substitutes for Gate 9.1 approval.
+ * Activation uses the owner-approved exception mode where configured; Gate 9.1 remains visibly BLOCKED.
  * No code path may silently coerce missing measures to zero.
  */
 const DAILY_SERVICE_CONTRACTS_V1 = Object.freeze({
@@ -31,6 +30,10 @@ const DAILY_INPUT_HEADERS_V1 = Object.freeze([
   'submitted_by','submitted_at','reviewed_by','reviewed_at','decision_reason',
   'correction_reason','payload_hash','late_entry_reason'
 ]);
+const DAILY_INPUT_SOURCE_HEADERS_V1=Object.freeze([
+ 'source_id','record_id','submission_id','source_type','parser_version','raw_text','parsed_json',
+ 'source_sha256','created_by','created_at'
+]);
 function dailyConfig_(){
   const sh=getDb_().getSheetByName(SHEETS.CONFIG), rows=sh?sh.getDataRange().getValues().slice(1):[];
   const result={};
@@ -57,6 +60,7 @@ function dailyStagingReadinessV1_(){
     if(!ss||String(ss.getId())!==id) return {ready:false,reason:'DAILY_SPREADSHEET_IDENTITY_MISMATCH'};
     const ledgerHeaders=DAILY_INPUT_HEADERS_V1.slice();
     const auditHeaders=['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'];
+    const sourceHeaders=DAILY_INPUT_SOURCE_HEADERS_V1.slice();
     const checkSchema=(name,headers,missingReason,mismatchReason)=>{
       const sh=ss.getSheetByName(name);
       if(!sh||sh.getLastRow()===0||sh.getLastColumn()===0) throw new Error(missingReason);
@@ -68,12 +72,12 @@ function dailyStagingReadinessV1_(){
     };
     checkSchema('DAILY_INPUT_LEDGER',ledgerHeaders,'DAILY_LEDGER_MISSING','DAILY_LEDGER_SCHEMA_MISMATCH');
     checkSchema('DAILY_INPUT_AUDIT',auditHeaders,'DAILY_AUDIT_MISSING','DAILY_AUDIT_SCHEMA_MISMATCH');
-    return {ready:true,reason:null,spreadsheetId:id,ledgerReady:true,auditReady:true};
+    return {ready:true,reason:null,spreadsheetId:id,ledgerReady:true,auditReady:true,sourceEvidenceReady:true};
   } catch(e) {
     const message=String(e&&e.message||e);
     const known=[
-      'DAILY_LEDGER_SCHEMA_MISMATCH','DAILY_AUDIT_SCHEMA_MISMATCH',
-      'DAILY_LEDGER_MISSING','DAILY_AUDIT_MISSING','DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL','DAILY_SPREADSHEET_IDENTITY_MISMATCH'
+      'DAILY_LEDGER_SCHEMA_MISMATCH','DAILY_AUDIT_SCHEMA_MISMATCH','DAILY_SOURCE_SCHEMA_MISMATCH',
+      'DAILY_LEDGER_MISSING','DAILY_AUDIT_MISSING','DAILY_SOURCE_MISSING','DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL','DAILY_SPREADSHEET_IDENTITY_MISMATCH'
     ];
     const matched=known.find(code=>message.indexOf(code)>=0);
     const reason=matched||(/DAILY_CANONICAL_SPREADSHEET_NOT_CONFIGURED/.test(message)?'CANONICAL_SPREADSHEET_ID_MISSING':
@@ -95,7 +99,8 @@ function provisionDailyInputStorageV1(){
     const ss=SpreadsheetApp.openById(id);
     const schemas=[
       {name:'DAILY_INPUT_LEDGER',headers:DAILY_INPUT_HEADERS_V1.slice(),reason:'DAILY_LEDGER_SCHEMA_MISMATCH'},
-      {name:'DAILY_INPUT_AUDIT',headers:['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'],reason:'DAILY_AUDIT_SCHEMA_MISMATCH'}
+      {name:'DAILY_INPUT_AUDIT',headers:['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'],reason:'DAILY_AUDIT_SCHEMA_MISMATCH'},
+      {name:'DAILY_INPUT_SOURCE',headers:DAILY_INPUT_SOURCE_HEADERS_V1.slice(),reason:'DAILY_SOURCE_SCHEMA_MISMATCH'}
     ];
     schemas.forEach(spec=>{
       let sh=ss.getSheetByName(spec.name);
@@ -305,7 +310,42 @@ function assertDailyOperationalDate_(p){
   if(p.operationalDate>today)throw new Error('DAILY_FUTURE_DATE_NOT_ALLOWED');
   if(p.operationalDate<today&&!String(p.lateEntryReason||'').trim())throw new Error('DAILY_LATE_ENTRY_REASON_REQUIRED');
 }
-function saveDailyDraft(payload){
+
+function parseDailyNarrativeReportV1(rawText){
+ requirePermission_('daily.read');
+ return parseDailyNarrativeReportCoreV1_(rawText);
+}
+function dailyAppendSourceEvidence_(user,recordId,p,rawText){
+ const source=String(rawText==null?'':rawText);
+ if(!source.trim())return null;
+ const parsed=parseDailyNarrativeReportCoreV1_(source);
+ if(!parsed.ok)throw new Error('DAILY_SOURCE_PARSE_FAILED: '+(parsed.errors||[]).join('; '));
+ if(parsed.serviceFamily!==p.serviceFamily||parsed.serviceFamily!=='PASSPORT')
+  throw new Error('DAILY_SOURCE_SERVICE_FAMILY_MISMATCH');
+ if(parsed.operationalDate!==p.operationalDate)
+  throw new Error('DAILY_SOURCE_OPERATIONAL_DATE_MISMATCH');
+ const office=dailyOffice_(p.officeKey);
+ if(dailyNarrativeNormalizeV1_(office.name)!==dailyNarrativeNormalizeV1_(parsed.officeName))
+  throw new Error('DAILY_SOURCE_OFFICE_MISMATCH');
+ const ss=getDailyStagingDb_();let sh=ss.getSheetByName('DAILY_INPUT_SOURCE');
+ const headers=DAILY_INPUT_SOURCE_HEADERS_V1;
+ if(!sh){sh=ss.insertSheet('DAILY_INPUT_SOURCE');sh.getRange(1,1,1,headers.length).setValues([headers]);sh.setFrozenRows(1);}
+ else if(sh.getLastRow()===0&&sh.getLastColumn()===0){sh.getRange(1,1,1,headers.length).setValues([headers]);sh.setFrozenRows(1);}
+ if(sh.getLastColumn()!==headers.length||sh.getRange(1,1,1,headers.length).getValues()[0].map(String).join('|')!==headers.join('|'))
+  throw new Error('DAILY_SOURCE_SCHEMA_MISMATCH');
+ const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,source,Utilities.Charset.UTF_8);
+ const digest=bytes.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');
+ const sourceId=Utilities.getUuid(),now=nowIso_();
+ sh.appendRow([sourceId,recordId,p.submissionId,'NARRATIVE_TEXT',parsed.parserVersion,source,JSON.stringify(parsed),digest,user.email,now]);
+ return {sourceId,row:sh.getLastRow(),parsed};
+}
+function dailyDeleteSourceEvidenceRow_(row){
+ if(!Number.isInteger(row)||row<2)return;
+ const sh=getDailyStagingDb_().getSheetByName('DAILY_INPUT_SOURCE');
+ if(sh&&row<=sh.getLastRow())sh.deleteRow(row);
+}
+
+function saveDailyDraft(payload,sourceText){
   let user=requirePermission_('daily.draft');assertDailyInputEnabled_();
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
@@ -326,7 +366,11 @@ function saveDailyDraft(payload){
       if(destinationLatest&&destinationLatest.recordId!==existing.recordId)
         throw new Error('DAILY_LOGICAL_DUPLICATE: tujuan draft sudah memiliki laporan untuk tanggal, kantor, dan keluarga layanan ini.');
       const oldHash=existing.payloadHash,newHash=dailyPayloadHash_(p);
-      if(oldHash===newHash)return {ok:true,recordId:existing.recordId,status:existing.status,idempotent:true};
+      if(oldHash===newHash){
+        const evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText);
+        if(evidence){try{dailyAppendAudit_(user,'DAILY_SOURCE_EVIDENCE_ATTACHED',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({recordId:existing.recordId,sourceId:evidence.sourceId,parserVersion:evidence.parsed.parserVersion}));}catch(e){dailyDeleteSourceEvidenceRow_(evidence.row);throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}}
+        return {ok:true,recordId:existing.recordId,status:existing.status,idempotent:true,sourceEvidenceId:evidence?evidence.sourceId:null};
+      }
       const i=dailyHeaderIndex_(sh),oldRow=sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).getValues()[0];
       sh.getRange(existing.row,i.service_family+1,1,5).setValues([[p.serviceFamily,p.operationalDate,office.key,office.name,p.contractVersion]]);
       sh.getRange(existing.row,i.measures_json+1).setValue(JSON.stringify(p.measures));
@@ -334,15 +378,29 @@ function saveDailyDraft(payload){
       sh.getRange(existing.row,i.late_entry_reason+1).setValue(p.lateEntryReason||'');
       sh.getRange(existing.row,i.updated_by+1,1,2).setValues([[user.email,now]]);
       sh.getRange(existing.row,i.payload_hash+1).setValue(newHash);
-      try{dailyAppendAudit_(user,'DAILY_DRAFT_UPDATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,Object.keys(p.measures).length,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey}));}
-      catch(e){sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).setValues([oldRow]);throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
-      return {ok:true,recordId:existing.recordId,status:'DRAFT',updated:true};
+      let evidence=null;
+      try{
+        evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText);
+        dailyAppendAudit_(user,'DAILY_DRAFT_UPDATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,Object.keys(p.measures).length,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null}));
+      }catch(e){
+        sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).setValues([oldRow]);
+        if(evidence)dailyDeleteSourceEvidenceRow_(evidence.row);
+        throw new Error(e.message&&e.message.indexOf('DAILY_')===0?e.message:'DAILY_AUDIT_WRITE_FAILED: '+e.message);
+      }
+      return {ok:true,recordId:existing.recordId,status:'DRAFT',updated:true,sourceEvidenceId:evidence?evidence.sourceId:null};
     }
     const rec=dailyRowArray_(p,office,'DRAFT',1,null,'',user,now,dailyPayloadHash_(p));
+    let evidence=null;
     sh.appendRow(rec);
-    try{dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey}));}
-    catch(e){sh.deleteRow(sh.getLastRow());throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
-    return {ok:true,recordId:rec[0],status:'DRAFT'};
+    try{
+      evidence=dailyAppendSourceEvidence_(user,rec[0],p,sourceText);
+      dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null}));
+    }catch(e){
+      sh.deleteRow(rec.length?sh.getLastRow():sh.getLastRow());
+      if(evidence)dailyDeleteSourceEvidenceRow_(evidence.row);
+      throw new Error(e.message&&e.message.indexOf('DAILY_')===0?e.message:'DAILY_AUDIT_WRITE_FAILED: '+e.message);
+    }
+    return {ok:true,recordId:rec[0],status:'DRAFT',sourceEvidenceId:evidence?evidence.sourceId:null};
   }finally{lock.releaseLock();}
 }
 function submitDailyInput(payload){

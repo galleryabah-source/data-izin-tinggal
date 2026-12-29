@@ -37,6 +37,7 @@ const RPC_MANIFEST_V1=Object.freeze({
   getActiveRunningTexts:{access:'protected',permission:'dashboard.read'},
   provisionDailyInputStorageV1:{access:'protected',permission:'admin.config'},
   getDailyInputPolicyV1:{access:'protected',permission:'daily.read'},
+  parseDailyNarrativeReportV1:{access:'protected',permission:'daily.read'},
   getDailyServiceContractV1:{access:'protected',permission:'daily.read'},
   validateDailyInputPayloadV1:{access:'stateless_validation',permission:null},
   listDailyInputOffices:{access:'protected',permission:'daily.read'},
