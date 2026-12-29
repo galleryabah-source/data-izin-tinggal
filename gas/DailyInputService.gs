@@ -49,6 +49,8 @@ function dailyStagingId_(){
 }
 function dailyStagingReadinessV1_(){
   try {
+    // Re-authorize after acquiring the lock; readiness checks remain read-only.
+    requirePermission_('admin.config');
     const id=dailyStagingId_();
     const canonicalId=String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')||'').trim();
     if(!id||id===canonicalId) return {ready:false,reason:'DAILY_AND_CANONICAL_IDS_MATCH'};
@@ -303,9 +305,10 @@ function assertDailyOperationalDate_(p){
   if(p.operationalDate<today&&!String(p.lateEntryReason||'').trim())throw new Error('DAILY_LATE_ENTRY_REASON_REQUIRED');
 }
 function saveDailyDraft(payload){
-  const user=requirePermission_('daily.draft');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.draft');assertDailyInputEnabled_();
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.draft');assertDailyInputEnabled_();
     const sh=ensureDailyInputSheet_(),{normalized:p}=dailyValidateDraft_(payload),office=dailyOffice_(p.officeKey),rows=dailyRows_(sh),now=nowIso_();
     const existing=rows.find(r=>r.submissionId===p.submissionId);
     if(!existing){
@@ -342,10 +345,11 @@ function saveDailyDraft(payload){
   }finally{lock.releaseLock();}
 }
 function submitDailyInput(payload){
-  const user=requirePermission_('daily.submit');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.submit');assertDailyInputEnabled_();
   const result=validateDailyInputPayloadV1(payload);if(!result.ok)throw new Error('DAILY_INPUT_INVALID: '+JSON.stringify(result.errors));
   const p=result.normalized;assertDailyOperationalDate_(p);const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.submit');assertDailyInputEnabled_();
     const sh=ensureDailyInputSheet_(),office=dailyOffice_(p.officeKey),rows=dailyRows_(sh),hash=dailyPayloadHash_(p),existing=rows.find(r=>r.submissionId===p.submissionId),key=dailyLogicalKey_({serviceFamily:p.serviceFamily,operationalDate:p.operationalDate,officeKey:p.officeKey}),latest=dailyLatestLogical_(rows,key),now=nowIso_();
     if(existing&&existing.status!=='DRAFT'){if(existing.payloadHash===hash)return {ok:true,recordId:existing.recordId,status:existing.status,idempotent:true};throw new Error('DAILY_IDEMPOTENCY_CONFLICT');}
     if(latest&&(!existing||latest.recordId!==existing.recordId)){
@@ -374,13 +378,14 @@ function submitDailyInput(payload){
   }finally{lock.releaseLock();}
 }
 function reviewDailySubmission(recordId,decision,reason){
-  const user=requirePermission_('daily.review');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.review');assertDailyInputEnabled_();
   const action=String(decision||'').trim().toUpperCase(),why=String(reason||'').trim();
   if(!['APPROVE','REJECT'].includes(action))throw new Error('DAILY_REVIEW_DECISION_INVALID');
   if(!why&&action==='REJECT')throw new Error('DAILY_REJECTION_REASON_REQUIRED');
   if(action==='APPROVE'&&!user.permissions.includes('daily.approve'))throw new Error('FORBIDDEN: daily.approve');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.review');assertDailyInputEnabled_();if(action==='APPROVE'&&!user.permissions.includes('daily.approve'))throw new Error('FORBIDDEN: daily.approve');
     const sh=ensureDailyInputSheet_(),rows=dailyRows_(sh),r=dailyFindByRecord_(rows,recordId),next=action==='APPROVE'?'APPROVED':'REJECTED';
     if(r&&r.status===next&&r.reviewedBy===user.email&&r.decisionReason===why)return {ok:true,recordId:r.recordId,status:next,idempotent:true};
     if(!r||r.status!=='SUBMITTED')throw new Error('DAILY_SUBMISSION_NOT_REVIEWABLE');
@@ -393,11 +398,12 @@ function reviewDailySubmission(recordId,decision,reason){
   }finally{lock.releaseLock();}
 }
 function correctDailySubmission(recordId,payload,reason){
-  const user=requirePermission_('daily.correct');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.correct');assertDailyInputEnabled_();
   const why=String(reason||'').trim();if(!why)throw new Error('DAILY_CORRECTION_REASON_REQUIRED');
   const result=validateDailyInputPayloadV1(payload);if(!result.ok)throw new Error('DAILY_INPUT_INVALID: '+JSON.stringify(result.errors));
   const p=result.normalized;assertDailyOperationalDate_(p);const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.correct');assertDailyInputEnabled_();
     const sh=ensureDailyInputSheet_(),rows=dailyRows_(sh),hash=dailyPayloadHash_(p),prior=rows.find(r=>r.submissionId===p.submissionId);
     if(prior){
       if(prior.sourceRecordId===String(recordId)&&prior.payloadHash===hash&&prior.correctionReason===why&&['SUBMITTED','APPROVED','REJECTED'].includes(prior.status))
@@ -419,10 +425,11 @@ function correctDailySubmission(recordId,payload,reason){
   }finally{lock.releaseLock();}
 }
 function voidDailySubmission(recordId,reason){
-  const user=requirePermission_('daily.void');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.void');assertDailyInputEnabled_();
   const why=String(reason||'').trim();if(!why)throw new Error('DAILY_VOID_REASON_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.void');assertDailyInputEnabled_();
     const sh=ensureDailyInputSheet_(),rows=dailyRows_(sh),source=dailyFindByRecord_(rows,recordId);
     if(!source)throw new Error('DAILY_VOID_SOURCE_INVALID');
     const latest=dailyLatestLogical_(rows,dailyLogicalKey_(source));
@@ -446,6 +453,7 @@ function reopenDailySubmission(recordId,reason){
   const why=String(reason||'').trim();if(!why)throw new Error('DAILY_REOPEN_REASON_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.void');assertDailyInputEnabled_();if(!['ADMIN','SUPERVISOR'].includes(user.role))throw new Error('FORBIDDEN: daily.void');
     const sh=ensureDailyInputSheet_(),rows=dailyRows_(sh),source=dailyFindByRecord_(rows,recordId);
     if(!source||source.status!=='VOID')throw new Error('DAILY_REOPEN_SOURCE_INVALID');
     const latest=dailyLatestLogical_(rows,dailyLogicalKey_(source));
