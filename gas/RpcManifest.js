@@ -4,6 +4,7 @@
  * Any new top-level callable function must be classified here before CI passes.
  */
 const RPC_MANIFEST_V1=Object.freeze({
+  identityGatewayDispatchRpcV1:{access:'gateway_dispatch',permission:null},
   getGoogleIdentityClientConfigV1:{access:'public_onboarding',permission:null},
   beginGoogleIdentitySignInV1:{access:'public_onboarding',permission:null},
   redeemGoogleInvitationV1:{access:'public_onboarding',permission:null},
