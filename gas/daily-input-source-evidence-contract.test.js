@@ -24,7 +24,7 @@ const save=body('saveDailyDraft');
 assert(service.includes('function saveDailyDraft(payload,sourceText,sourceReviewFacts,sourceMapping)'),'draft save accepts original pasted source separately from validated payload');
 assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts,sourceMapping)'),'existing draft stores source evidence');
 assert(save.includes('dailyAppendSourceEvidence_(user,rec[0],p,sourceText,sourceReviewFacts,sourceMapping)'),'new draft stores reviewed source facts');
-assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts)'),'updated draft stores reviewed source facts');
+assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts,sourceMapping)'),'updated draft stores reviewed source facts');
 assert(save.includes('sourceCorrections:evidence?evidence.corrections:{}'),'audit captures source correction deltas');
 assert(save.includes('dailyDeleteSourceEvidenceRow_(evidence.row)'),'source evidence is compensated when audit/write fails');
 assert(save.includes('waitLock(30000)'),'source evidence and draft writes are serialized');
