@@ -33,4 +33,11 @@ assert.match(source,/function identityGatewayRevokeSessionV1_\(actorSessionToken
 assert.match(source,/SESSION_REVOKE_FORBIDDEN/);
 assert.match(source,/const isSelf = String\(target\.row\[1\]\) === actor\.userId/);
 assert.match(source,/const isAdmin = actor\.role === 'ADMIN' && actor\.permissions\.includes\('admin\.users'\)/);
+const resolveBody = source.slice(source.indexOf('function identityGatewayResolveSessionV1_'), source.indexOf('function identityGatewayRequirePermissionV1_'));
+assert.ok(resolveBody.includes('identityGatewayEnsureStorageV1_(false)'), 'Session resolution must not create or mutate storage');
+const issueBody = source.slice(source.indexOf('function identityGatewayIssueSessionV1_'), source.indexOf('function identityGatewayResolveSessionV1_'));
+assert.ok(issueBody.includes('const currentUser = identityGatewayFindUserByEmailV1_(identity.email)'), 'Session issuance rechecks account status under lock');
+const invitationBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayRedeemInvitationV1_'));
+assert.ok(invitationBody.includes('identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation authority is revalidated after acquiring lock');
+assert.ok(source.includes(".join('\\n')"), 'Invitation email body uses real line breaks');
 console.log('Identity Gateway session and invitation contract passed.');
