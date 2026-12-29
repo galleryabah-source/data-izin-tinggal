@@ -63,4 +63,35 @@ assert.equal(assess({...base,createStatus:'SUCCESS'},'COMPLETE').integrityVerifi
 
 assert(source.includes('evaluateBackupSnapshotAuditLifecycleV1_(item.auditCorrelation,item.manifestStatus)'),'preview attaches lifecycle assessment');
 assert(fs.readFileSync('gas/index.html','utf8').includes('x.lifecycleAssessment'),'UI displays lifecycle assessment');
+
+const backupSource=fs.readFileSync('gas/BackupService.gs','utf8');
+function bodyOf(name){
+  const start=backupSource.indexOf('function '+name+'(');
+  assert(start>=0,'missing '+name);
+  const end=backupSource.indexOf('\\nfunction ',start+10);
+  return backupSource.slice(start,end<0?backupSource.length:end);
+}
+const finalizeSource=bodyOf('finalizeSnapshotCreationV1_');
+const finalizeCalls=[];
+const finalizeApi=new Function('appendAudit_','setSnapshotManifestStatusV1_','invalidateSnapshotArtifactV1_',finalizeSource+'\\nreturn finalizeSnapshotCreationV1_;')(
+  (...args)=>finalizeCalls.push(args),
+  ()=>{},
+  ()=>true
+);
+finalizeApi({backupId:'drive-file-1',snapshotId:'550e8400-e29b-41d4-a716-446655440000',datasetKey:'PASSPORT_SERVICE_MONTHLY',rowCount:80,manifest:{},details:{folderId:'uat-folder'}});
+assert.equal(finalizeCalls[0][2],'drive-file-1','CREATE audit batch_id must use the Drive spreadsheet ID');
+assert.equal(finalizeCalls[1][2],'drive-file-1','FINALIZE audit batch_id must use the Drive spreadsheet ID');
+assert.equal(JSON.parse(finalizeCalls[0][5]).snapshotId,'550e8400-e29b-41d4-a716-446655440000','logical UUID remains available in audit details');
+assert.equal(JSON.parse(finalizeCalls[0][5]).backupSpreadsheetId,'drive-file-1','Drive identity remains explicit in audit details');
+const invalidationSource=bodyOf('invalidateSnapshotArtifactV1_');
+let invalidationAuditArgs=null;
+const invalidationApi=new Function('setSnapshotManifestStatusV1_','appendAudit_','trashSnapshotArtifactV1_',invalidationSource+'\\nreturn invalidateSnapshotArtifactV1_;')(
+  ()=>{},
+  (...args)=>{invalidationAuditArgs=args;},
+  ()=>true
+);
+invalidationApi({backupId:'drive-file-2',snapshotId:'550e8400-e29b-41d4-a716-446655440001',datasetKey:'PASSPORT_SERVICE_MONTHLY',rowCount:80},'FAILED','BACKUP_SNAPSHOT_FINALIZE',{reason:'TEST'});
+assert.equal(invalidationAuditArgs[2],'drive-file-2','failure audit batch_id must use the Drive spreadsheet ID');
+assert.equal(JSON.parse(invalidationAuditArgs[5]).snapshotId,'550e8400-e29b-41d4-a716-446655440001','failure audit retains logical UUID');
+
 console.log('Snapshot audit correlation behavioral contract: PASS');

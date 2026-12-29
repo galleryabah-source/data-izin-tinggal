@@ -150,14 +150,14 @@ function trashSnapshotArtifactV1_(backupId){
 function invalidateSnapshotArtifactV1_(p,status,action,details){
   const x=p||{},backupId=String(x.backupId||'').trim();
   try{setSnapshotManifestStatusV1_(x.manifest,status);}catch(markerError){}
-  try{appendAudit_(action,x.datasetKey,x.snapshotId,x.rowCount,'FAILED',JSON.stringify(details||{}));}catch(auditError){}
+  try{appendAudit_(action,x.datasetKey,backupId,x.rowCount,'FAILED',JSON.stringify(Object.assign({},details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId})));}catch(auditError){}
   return trashSnapshotArtifactV1_(backupId);
 }
 function finalizeSnapshotCreationV1_(p){
   const x=p||{},backupId=String(x.backupId||'').trim();
   if(!backupId||!x.manifest)throw new Error('SNAPSHOT_FINALIZATION_INPUT_INVALID');
   try{
-    appendAudit_('BACKUP_SNAPSHOT_CREATE',x.datasetKey,x.snapshotId,x.rowCount,'PENDING_FINALIZATION',JSON.stringify(x.details||{}));
+    appendAudit_('BACKUP_SNAPSHOT_CREATE',x.datasetKey,backupId,x.rowCount,'PENDING_FINALIZATION',JSON.stringify(Object.assign({},x.details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId})));
   }catch(auditError){
     const rolledBack=invalidateSnapshotArtifactV1_(x,'AUDIT_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_FINALIZE',{reason:'CREATE_AUDIT_FAILED'});
     if(rolledBack)throw new Error('SNAPSHOT_AUDIT_FAILED_ROLLED_BACK');
@@ -171,7 +171,7 @@ function finalizeSnapshotCreationV1_(p){
     throw new Error('SNAPSHOT_FINALIZE_FAILED_RECONCILIATION_REQUIRED:'+backupId);
   }
   try{
-    appendAudit_('BACKUP_SNAPSHOT_FINALIZE',x.datasetKey,x.snapshotId,x.rowCount,'SUCCESS',JSON.stringify(x.details||{}));
+    appendAudit_('BACKUP_SNAPSHOT_FINALIZE',x.datasetKey,backupId,x.rowCount,'SUCCESS',JSON.stringify(Object.assign({},x.details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId})));
   }catch(finalAuditError){
     const rolledBack=invalidateSnapshotArtifactV1_(x,'FINAL_AUDIT_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_FINALIZE',{reason:'FINAL_AUDIT_FAILED'});
     if(rolledBack)throw new Error('SNAPSHOT_FINAL_AUDIT_FAILED_ROLLED_BACK');

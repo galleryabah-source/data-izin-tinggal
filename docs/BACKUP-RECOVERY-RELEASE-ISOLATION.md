@@ -485,3 +485,8 @@ The Recovery Center now reports `filesVisited` and explicitly labels the invento
 - Deploy Google Apps Script run [52418523438](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52418523438): validation and `npm test` **success**; production deployment job **skipped** for pull-request event.
 
 No production deployment or canonical data mutation occurred.
+
+
+## Audit correlation identity correction — 2026-12-29
+
+Source audit found that snapshot CREATE and FINALIZE events stored the logical UUID in `AUDIT_LOG.batch_id`, while verification events and Drive reconciliation keyed the same lifecycle by the backup spreadsheet's Drive file ID. This prevented a reliable join across lifecycle events. CREATE, FINALIZE, and invalidation/failure events now use the Drive spreadsheet ID as the canonical `batch_id`; the logical UUID remains explicit in event details as `snapshotId`, alongside `backupSpreadsheetId`. Contract coverage asserts both identities and the join key. Existing historical rows are not rewritten; older events may remain uncorrelated until manually reconciled.
