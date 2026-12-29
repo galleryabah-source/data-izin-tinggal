@@ -64,17 +64,11 @@ function getCurrentUser_(){
       permissions:user.permissions.slice()
     };
   }
-  const email=getCurrentIdentity_();
-  if(!email)throw new Error('UNAUTHENTICATED');
-  const v=getDb_().getSheetByName(SHEETS.USERS).getDataRange().getValues();
-  if(v.length<2)return {authenticated:false,email,role:null,permissions:[]};
-  const h=v[0],i=Object.fromEntries(h.map((x,n)=>[x,n]));
-  const matching=v.slice(1).filter(x=>String(x[i.email]||'').trim().toLowerCase()===email);
-  if(matching.length>1)throw new Error('UNAUTHENTICATED');
-  const r=matching.find(x=>String(x[i.status]).toUpperCase()==='ACTIVE');
-  if(!r)return {authenticated:false,email,role:null,permissions:[]};
-  const role=String(r[i.role]).toUpperCase();
-  return {authenticated:true,email,userId:String(r[i.user_id]),displayName:String(r[i.display_name]),role,permissions:getRolePermissions_(role)};
+  // No direct Session.getActiveUser() fallback is permitted for protected
+  // RPCs. Apps Script exposes top-level functions to google.script.run;
+  // therefore every protected handler must execute inside the trusted
+  // Identity Gateway dispatcher context.
+  throw new Error('GATEWAY_SESSION_REQUIRED');
 }
 const BACKOFFICE_ROLES_ = Object.freeze(['ADMIN','SUPERVISOR']);
 function requirePermission_(permission){const u=getCurrentUser_();if(!u.authenticated)throw new Error('UNAUTHENTICATED');if(!u.permissions.includes(permission))throw new Error('FORBIDDEN: '+permission);return u;}
