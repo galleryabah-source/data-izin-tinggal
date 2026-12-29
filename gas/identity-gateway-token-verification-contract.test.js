@@ -161,7 +161,7 @@ assert.throws(
   error => error.message === 'GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE' && !error.message.includes('private')
 );
 assert.equal(cache.get('INTAL_GID_NONCE_V1_'+vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(transportFailureNonce)+')',context)),'1',
-  'A transient tokeninfo transport failure does not consume the one-time nonce');
+assert.equal(cache.get('INTAL_GID_NONCE_V1_'+vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(transportFailureNonce)+')',context)),TEST_INVITATION_DIGEST,
 fetchThrows = false;
 
 responseThrows = true;
