@@ -349,8 +349,10 @@ function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts){
  const corrections={};
  sourceKeys.forEach(k=>{if(reviewed[k]!==parsed.sourceFacts[k])corrections[k]={extracted:parsed.sourceFacts[k],reviewed:reviewed[k]};});
  const evidence={extraction:parsed,reviewedFacts:reviewed,corrections};
- sh.appendRow([sourceId,recordId,p.submissionId,'NARRATIVE_TEXT',parsed.parserVersion,source,JSON.stringify(evidence),digest,user.email,now]);
- return {sourceId,row:sh.getLastRow(),parsed,corrections};
+ const evidenceRow=sh.getLastRow()+1;
+ sh.getRange(evidenceRow,1,1,headers.length).setNumberFormat('@');
+ sh.getRange(evidenceRow,1,1,headers.length).setValues([[sourceId,recordId,p.submissionId,'NARRATIVE_TEXT',parsed.parserVersion,source,JSON.stringify(evidence),digest,user.email,now]]);
+ return {sourceId,row:evidenceRow,parsed,corrections};
 }
 function dailyDeleteSourceEvidenceRow_(row){
  if(!Number.isInteger(row)||row<2)return;
