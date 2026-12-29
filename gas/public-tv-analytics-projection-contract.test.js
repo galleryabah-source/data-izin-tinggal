@@ -85,6 +85,21 @@ assert.deepEqual(Object.keys(points).sort(),['contract','readOnly','points'].sor
 assert(points.points.length>0);
 const pointAllowed=new Set(['pointId','parentOffice','pointType','pointTypeLabel','name','location','latitude','longitude','dailyCapacity','boothCount','mapsUrl','hours','status','statusLabel','coordinateStatus','coordinateStatusLabel']);
 for(const point of points.points)for(const key of Object.keys(point))assert(pointAllowed.has(key),'service point field allowlisted: '+key);
+const pointIds=points.points.map(point=>point.pointId);
+assert.equal(new Set(pointIds).size,pointIds.length,'service point identifiers are unique');
+for(const point of points.points){
+  const hasLat=point.latitude!==null&&point.latitude!==undefined;
+  const hasLng=point.longitude!==null&&point.longitude!==undefined;
+  assert.equal(hasLat,hasLng,'GIS coordinates are supplied as a complete pair: '+point.pointId);
+  if(hasLat){
+    assert(Number.isFinite(point.latitude)&&point.latitude>=-90&&point.latitude<=90,'latitude is within geographic range: '+point.pointId);
+    assert(Number.isFinite(point.longitude)&&point.longitude>=-180&&point.longitude<=180,'longitude is within geographic range: '+point.pointId);
+  }
+  if(point.coordinateStatus==='PENDING_COORDINATE')assert.equal(hasLat,false,'pending GIS reference must not invent coordinates: '+point.pointId);
+  if(point.mapsUrl)assert.match(point.mapsUrl,/^https:\/\//,'service point map links must use HTTPS: '+point.pointId);
+  if(point.dailyCapacity!==null)assert(Number.isFinite(point.dailyCapacity)&&point.dailyCapacity>=0,'capacity is a nonnegative numeric reference: '+point.pointId);
+  if(point.boothCount!==null)assert(Number.isInteger(point.boothCount)&&point.boothCount>=0,'booth count is a nonnegative integer reference: '+point.pointId);
+}
 assert(!JSON.stringify([yoy,service,office,points]).includes('private@example.invalid'));
 assert(!JSON.stringify([yoy,service,office,points]).includes('must-not-leak'));
 console.log('Public TV analytics and GIS response projection contract: PASS');
