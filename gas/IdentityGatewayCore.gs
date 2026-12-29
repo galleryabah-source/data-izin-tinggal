@@ -208,3 +208,109 @@ function identityGatewayRevokeSessionV1_(rawToken, actorUserId) {
     lock.releaseLock();
   }
 }
+
+function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayName, role) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  const name = String(displayName || normalizedEmail).trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || !name || name.length > 120) {
+    throw new Error('INVITATION_INPUT_INVALID');
+  }
+  // ADMIN bootstrap remains editor-only; routine invitations cannot grant ADMIN.
+  const inviteableRoles = ['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'];
+  if (!inviteableRoles.includes(normalizedRole)) throw new Error('INVITATION_ROLE_NOT_ALLOWED');
+  const rawToken = identityGatewayRandomTokenV1_();
+  const digest = identityGatewayDigestV1_(rawToken);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    identityGatewayEnsureStorageV1_();
+    const existing = identityGatewayFindUserByEmailV1_(normalizedEmail);
+    if (existing && existing.status === 'ACTIVE') throw new Error('USER_EMAIL_ALREADY_ACTIVE');
+    const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const values = sh.getDataRange().getValues();
+    const now = new Date();
+    const activeDuplicate = values.slice(1).some(row =>
+      String(row[1] || '').toLowerCase() === normalizedEmail &&
+      !row[7] && !row[8] && Date.parse(String(row[6] || '')) > now.getTime()
+    );
+    if (activeDuplicate) throw new Error('INVITATION_ALREADY_PENDING');
+    const expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.INVITE_TTL_SECONDS * 1000);
+    sh.appendRow([digest,normalizedEmail,normalizedRole,name,actor.userId,now.toISOString(),expires.toISOString(),'','']);
+  } finally {
+    lock.releaseLock();
+  }
+  return {ok:true, invitationToken:rawToken, email:normalizedEmail, role:normalizedRole,
+    expiresInSeconds:IDENTITY_SESSION_V1_.INVITE_TTL_SECONDS};
+}
+
+function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
+  const token = String(invitationToken || '');
+  if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
+  // Verify the Google identity before consuming the invitation.
+  const identity = verifyGoogleIdTokenV1_(idToken, nonce);
+  const digest = identityGatewayDigestV1_(token);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let userId = '';
+  try {
+    identityGatewayEnsureStorageV1_();
+    const invites = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const values = invites.getDataRange().getValues();
+    const matches = [];
+    values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
+    if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
+    const match = matches[0], row = match.row, now = Date.now();
+    if (row[7] || row[8]) throw new Error('INVITATION_ALREADY_USED_OR_REVOKED');
+    const expiresAt = Date.parse(String(row[6] || ''));
+    if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('INVITATION_EXPIRED');
+    if (String(row[1] || '').toLowerCase() !== identity.email) throw new Error('INVITATION_EMAIL_MISMATCH');
+    const role = String(row[2] || '').toUpperCase();
+    if (!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(role)) throw new Error('INVITATION_ROLE_NOT_ALLOWED');
+    const existing = identityGatewayFindUserByEmailV1_(identity.email);
+    if (existing && existing.status === 'ACTIVE') throw new Error('USER_EMAIL_ALREADY_ACTIVE');
+    const users = getDb_().getSheetByName(SHEETS.USERS);
+    userId = existing ? existing.userId : Utilities.getUuid();
+    if (existing) {
+      const rows = users.getDataRange().getValues(), headers = rows[0].map(String);
+      const rowIndex = rows.findIndex((r,i) => i > 0 && String(r[headers.indexOf('user_id')]) === userId) + 1;
+      if (rowIndex < 2) throw new Error('USER_RECORD_NOT_FOUND');
+      users.getRange(rowIndex,headers.indexOf('display_name')+1).setValue(String(row[3] || identity.email));
+      users.getRange(rowIndex,headers.indexOf('role')+1).setValue(role);
+      users.getRange(rowIndex,headers.indexOf('status')+1).setValue('ACTIVE');
+      if (headers.includes('updated_at')) users.getRange(rowIndex,headers.indexOf('updated_at')+1).setValue(new Date().toISOString());
+    } else {
+      users.appendRow([userId,identity.email,String(row[3] || identity.email),role,'ACTIVE','','',new Date().toISOString(),new Date().toISOString()]);
+    }
+    invites.getRange(match.index,8).setValue(new Date().toISOString());
+  } finally {
+    lock.releaseLock();
+  }
+  const session = identityGatewayIssueSessionV1_({email:identity.email,subject:identity.subject});
+  return {ok:true,session:session.token,expiresAt:session.expiresAt,user:session.user};
+}
+
+function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
+  const token = String(invitationToken || '');
+  if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
+  const digest = identityGatewayDigestV1_(token);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    identityGatewayEnsureStorageV1_();
+    const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const values = sh.getDataRange().getValues();
+    const matches = [];
+    values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push(index+2); });
+    if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
+    if (values[matches[0]-1][7]) throw new Error('INVITATION_ALREADY_REDEEMED');
+    sh.getRange(matches[0],9).setValue(new Date().toISOString());
+    return {ok:true};
+  } finally {
+    lock.releaseLock();
+  }
+}
