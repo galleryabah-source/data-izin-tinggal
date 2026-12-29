@@ -8,7 +8,7 @@ const DAILY_NARRATIVE_MONTHS_V1=Object.freeze({
 });
 function dailyNarrativeCleanV1_(text){
  return String(text==null?'':text)
-  .replace(/\\\\\\r?\\n/g,'\n').replace(/\\\\/g,'\n')
+  .replace(/\\\\?\r?\n/g,'\n').replace(/\\\\/g,'\n')
   .replace(/&#x20;/gi,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&')
   .replace(/\u00a0/g,' ').replace(/[\t ]+/g,' ')
   .replace(/\r/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
