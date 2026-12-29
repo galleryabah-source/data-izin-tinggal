@@ -53,9 +53,8 @@ assert.equal(parseShellVersion('- DeploymentABC @abc'),'','shell parser must rej
 assert(workflow.includes(String.raw`printf '%s\\n'`)===false,'deploy workflow must not contain double-escaped printf format');
 assert(rollbackWorkflow.includes(String.raw`printf '%s\\n'`)===false,'rollback workflow must not contain double-escaped printf format');
 assert(workflow.includes(String.raw`printf '%s\n'`),'deploy workflow uses a real newline format');
+assert.equal(match[1],String.raw`s/.*@([0-9]+)([[:space:]]|$).*/\1/p`,'deploy and rollback use the exact single-backslash sed capture group');
 assert(rollbackWorkflow.includes(String.raw`printf '%s\n'`),'rollback workflow uses a real newline format');
-assert(workflow.includes(String.raw`/\1/p`)===false,'deploy workflow must not contain double-escaped sed backreference');
-assert(rollbackWorkflow.includes(String.raw`/\1/p`)===false,'rollback workflow must not contain double-escaped sed backreference');
 
 assert(rollbackWorkflow.includes('[ "$deployed_version" != "$TARGET_VERSION" ]'),'post-rollback check compares the exact numeric version');
 console.log('Apps Script deployment version parsing contract: PASS');
