@@ -224,3 +224,13 @@ CI on commit `805ac3179f5c558f3253514faeda7cf21a1729bc`:
 - RPC Security Contract: PASS
 - Google Apps Script validation: PASS
 - Production deploy job: SKIPPED (pull request)
+
+### Multi-stage expansion — 2026-12-29
+
+**Static RPC surface:** expanded the dispatcher registry from the initial five handlers to 104 manifest-approved callable endpoints. Every invocation still passes through `identityGatewayAuthorizeRpcV1_`; protected handlers require a valid session and the permission assigned in `RpcManifest.js`. UAT-only and web-entrypoint functions are excluded. A manifest entry is not treated as authorization by itself.
+
+**Browser session bridge:** `index.html` now provides `setGatewaySessionV1`, `getGatewaySessionV1`, `clearGatewaySessionV1`, and `callGatewayV1`. The shared `call()` wrapper prefers the Gateway dispatcher whenever a Gateway session token exists, so existing module loaders can migrate without individually rewriting every call site.
+
+**Rollout boundary:** when no Gateway session exists, the browser still uses the legacy direct RPC path. This preserves current transitional behavior but means the application is not yet fully cut over to invite-only Gmail authentication. Google Sign-In UI, invitation redemption UI, logout control, and removal of the legacy fallback remain follow-up stages. Session token is held in tab-scoped `sessionStorage`; it is not persisted across browser sessions.
+
+**Validation:** CI is running for the latest code commit. No production deployment, merge, or canonical data mutation was performed.
