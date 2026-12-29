@@ -15,7 +15,8 @@ assert(nav[0].includes("navigateTo(event,'dailyInputSection');refreshDailyInput(
 const route=body('setBackOfficePage');
 assert(route.includes('const children=Array.from(main.children)'),'page router enumerates actual main children');
 assert(route.includes("children.forEach(el=>el.style.setProperty('display','none','important'))"),'page router force-hides every inactive page container');
-assert(route.includes("target.parentElement===main"),'only direct page sections can be activated as standalone routes');
+assert(route.includes('while(node&&node!==main)')&&route.includes("node.classList.remove('page-view-hidden')"),'router reveals nested target and every ancestor up to the workspace');
+assert(route.includes("if(node!==main)throw new Error('NAVIGATION_TARGET_OUTSIDE_WORKSPACE:'+targetId)"),'router rejects targets outside the workspace instead of silently leaving a blank page');
 assert(route.includes("targetId==='dashboard'"),'dashboard has an explicit composite route');
 assert(route.includes("targetId==='mapSection'||targetId==='analytics'"),'nested analysis routes are handled explicitly');
 const boot=body('boot');
