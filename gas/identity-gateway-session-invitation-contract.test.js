@@ -40,4 +40,11 @@ assert.ok(issueBody.includes('const currentUser = identityGatewayFindUserByEmail
 const invitationBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayRedeemInvitationV1_'));
 assert.ok(invitationBody.includes('identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation authority is revalidated after acquiring lock');
 assert.ok(source.includes(".join('\\n')"), 'Invitation email body uses real line breaks');
+const redeemBody = source.slice(source.indexOf('function identityGatewayRedeemInvitationV1_'), source.indexOf('function identityGatewayRevokeInvitationV1_'));
+assert.ok(redeemBody.includes('sessions.appendRow([sessionDigest,userId,identity.email,identity.subject'), 'Invitation redemption persists session within the redemption lock');
+assert.ok(redeemBody.indexOf('sessions.appendRow(') < redeemBody.indexOf('invites.getRange(match.index,8).setValue'), 'Invitation is marked redeemed only after session persistence');
+assert.ok(!redeemBody.includes('identityGatewayIssueSessionV1_('), 'Invitation redemption does not acquire a nested session lock');
+const revokeInviteBody = source.slice(source.indexOf('function identityGatewayRevokeInvitationV1_'));
+assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation revocation revalidates actor after lock acquisition');
+assert.ok(revokeInviteBody.includes("currentActor.permissions.includes('admin.users')"), 'Invitation revocation rechecks admin permission');
 console.log('Identity Gateway session and invitation contract passed.');
