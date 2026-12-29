@@ -18,7 +18,7 @@ const append=body('dailyAppendSourceEvidence_');
 for(const token of [
  'parseDailyNarrativeReportCoreV1_','parsed.operationalDate!==p.operationalDate',
  'parsed.serviceFamily!==p.serviceFamily','dailyNarrativeNormalizeV1_(office.name)',
- 'DAILY_INPUT_SOURCE','DAILY_INPUT_SOURCE_HEADERS_V1','SHA_256','reviewedFacts','corrections','JSON.stringify(evidence)'
+ 'DAILY_INPUT_SOURCE','DAILY_INPUT_SOURCE_HEADERS_V1','SHA_256','reviewedFacts','corrections','JSON.stringify(evidence)','setNumberFormat(\'@\')'
 ])assert(append.includes(token),'source evidence enforces '+token);
 const save=body('saveDailyDraft');
 assert(service.includes('function saveDailyDraft(payload,sourceText)'),'draft save accepts original pasted source separately from validated payload');
