@@ -69,8 +69,10 @@ function issueGoogleIdentityNonceV1_(invitationDigest) {
   const boundDigest = String(invitationDigest || '');
   if (!/^[A-Za-z0-9_-]{43}$/.test(boundDigest)) throw new Error('IDENTITY_NONCE_INVITATION_REQUIRED');
   const nonce = Utilities.getUuid() + '.' + Utilities.getUuid();
-  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + identityGatewayDigestV1_(nonce);
-  CacheService.getScriptCache().put(key, boundDigest, IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS);
+  // One outstanding nonce slot per invitation prevents repeated calls with a
+  // leaked invitation from filling ScriptCache with unbounded nonce entries.
+  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + boundDigest;
+  CacheService.getScriptCache().put(key, identityGatewayDigestV1_(nonce), IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS);
   return { nonce, expiresIn: IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS };
 }
 
@@ -80,13 +82,13 @@ function consumeGoogleIdentityNonceV1_(nonce, expectedInvitationDigest) {
   if (!value || value.length > 256) throw new Error('IDENTITY_NONCE_INVALID');
   if (!/^[A-Za-z0-9_-]{43}$/.test(boundDigest)) throw new Error('IDENTITY_NONCE_INVITATION_REQUIRED');
   const cache = CacheService.getScriptCache();
-  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + identityGatewayDigestV1_(value);
+  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + boundDigest;
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const cachedInvitationDigest = cache.get(key);
-    if (!cachedInvitationDigest) throw new Error('IDENTITY_NONCE_EXPIRED_OR_REPLAYED');
-    if (cachedInvitationDigest !== boundDigest) throw new Error('IDENTITY_NONCE_INVITATION_MISMATCH');
+    const cachedNonceDigest = cache.get(key);
+    if (!cachedNonceDigest) throw new Error('IDENTITY_NONCE_EXPIRED_OR_REPLAYED');
+    if (cachedNonceDigest !== identityGatewayDigestV1_(value)) throw new Error('IDENTITY_NONCE_REPLACED_OR_MISMATCHED');
     cache.remove(key);
   } finally {
     lock.releaseLock();
