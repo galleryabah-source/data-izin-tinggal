@@ -298,3 +298,20 @@ CI on code commit `0c281bdc66bc2ce58c336a380a511cbf8695b596`:
 - Production deployment: SKIPPED (pull request)
 
 This closes the browser-side legacy fallback but does not yet prove the Google OAuth client configuration or Apps Script runtime. End-to-end login and all module routes still require isolated runtime verification.
+
+### INTAL TV public-route compatibility and dispatcher audit — 2026-12-29
+
+A follow-up audit found that the TV runtime still selected protected back-office RPCs (`getPassportDashboard`, `getResidencePermitDashboard`, `getPassportMap`, and `getResidencePermitMap`) even though the browser no-session policy had been tightened. This would make the public TV display fail closed with `GATEWAY_SESSION_REQUIRED`.
+
+Corrected the TV runtime to use the corresponding read-only public endpoints:
+- `getPublicTvPassportDashboard` / `getPublicTvResidenceDashboard`
+- `getPublicTvPassportMap` / `getPublicTvResidenceMap`
+
+The separate TV display remains public read-only; protected back-office Dashboard and GIS continue to require Gateway sessions. Removed a duplicate `identityGatewayLogoutV1` static registry property and added contract assertions that the logout handler is registered exactly once and unknown RPCs remain rejected.
+
+CI on code commit `e791f55f4627f1b34b795892a79d33a5d3f5ee87`:
+- RPC Security Contract: PASS
+- Google Apps Script validation: PASS
+- Production deployment: SKIPPED (pull request)
+
+No production deployment or canonical dataset mutation was performed. Actual browser/runtime verification of the TV route and Google OAuth remains outstanding.
