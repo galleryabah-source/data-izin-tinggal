@@ -1,0 +1,26 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8');
+
+assert.match(source,/SESSION_SHEET:\s*'IDENTITY_SESSIONS'/);
+assert.match(source,/INVITE_SHEET:\s*'IDENTITY_INVITATIONS'/);
+assert.match(source,/SESSION_TTL_SECONDS:\s*8\s*\*\s*60\s*\*\s*60/);
+assert.match(source,/INVITE_TTL_SECONDS:\s*48\s*\*\s*60\s*\*\s*60/);
+assert.match(source,/const digest = identityGatewayDigestV1_\(rawToken\)/);
+assert.match(source,/sh\.appendRow\(\[digest,user\.userId,user\.email/);
+assert.doesNotMatch(source,/appendRow\(\[rawToken/);
+assert.match(source,/actor\.role !== 'ADMIN' \|\| !actor\.permissions\.includes\('admin\.users'\)/);
+assert.match(source,/const inviteableRoles = \['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'\]/);
+assert.match(source,/identityGatewayResolveSessionV1_\(actorSessionToken\)/);
+assert.match(source,/verifyGoogleIdTokenV1_\(idToken, nonce\)/);
+assert.match(source,/String\(row\[1\] \|\| ''\)\.toLowerCase\(\) !== identity\.email/);
+assert.match(source,/SESSION_REVOKED/);
+assert.match(source,/SESSION_EXPIRED/);
+assert.match(source,/SESSION_USER_INACTIVE/);
+assert.match(source,/INVITATION_ALREADY_USED_OR_REVOKED/);
+assert.match(source,/INVITATION_EXPIRED/);
+assert.match(source,/INVITATION_EMAIL_MISMATCH/);
+assert.match(source,/function identityGatewayRevokeInvitationV1_/);
+console.log('Identity Gateway session and invitation contract passed.');
