@@ -89,6 +89,6 @@ assert(html.includes("[data-target=\"governanceSection\"],[data-target=\"backupR
 
 assert(html.includes("if(getGatewaySessionV1()&&requiredPermission&&!dailyPermissions.includes(requiredPermission))"),'authenticated navigation rejects routes before revealing unauthorized page content');
 assert(html.includes("if(activeRoutePermission&&!dailyPermissions.includes(activeRoutePermission))"),'direct hash/deep-link routes are re-authorized during bootstrap');
-assert(html.includes("if(activeRoute!=='dashboard')loadBackOfficeRouteDataV1_(activeRoute);"),'authenticated deep links invoke their page-specific loader after permissions are hydrated');
+assert(html.includes("if(!['dashboard','dailyInputSection','registrySection','tvContentSection','healthSection','auditSection'].includes(activeRoute))loadBackOfficeRouteDataV1_(activeRoute);"),'authenticated deep links invoke their page-specific loader after permissions are hydrated');
 assert(html.includes("adminSection:'dataset.import'"),'Import Data route requires dataset.import');
 assert(html.includes("dailyPermissions.includes('dataset.import')?'':'none'"),'Import Data navigation is hidden without import permission');
