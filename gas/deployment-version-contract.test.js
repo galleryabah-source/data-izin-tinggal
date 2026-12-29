@@ -21,8 +21,8 @@ assert.equal(parse('AKfycbProductionDeployment @abc'), '','non-numeric version i
 assert.equal(parse('AKfycbProductionDeployment'), '','mapping without a version is rejected');
 assert.equal(parse('other-deployment @123'), '123','version parser extracts a numeric version from a prefiltered exact-ID line');
 const exactIdMatcher = "$2 == id { print }";
-assert(workflow.includes("awk -v id=\\"$APPS_SCRIPT_DEPLOYMENT_ID\\" '$2 == id { print }'"),'deployment must match the complete deployment ID field');
-assert(rollbackWorkflow.includes("awk -v id=\\"$APPS_SCRIPT_DEPLOYMENT_ID\\" '$2 == id { print }'"),'rollback must match the complete deployment ID field');
+assert(workflow.includes(`awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }'`),'deployment must match the complete deployment ID field');
+assert(rollbackWorkflow.includes(`awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }'`),'rollback must match the complete deployment ID field');
 function matchingRows(input,id){
   const result=spawnSync('awk',['-v',`id=${id}`,exactIdMatcher],{input,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);
