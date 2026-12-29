@@ -16,7 +16,7 @@ function kanwilRequireReady_(){
   if(!kanwilEntryEnabled_())throw new Error('KANWIL_ENTRY_DISABLED');
   const readiness=kanwilStagingReadinessV1_();
   if(!readiness.ready)throw new Error('KANWIL_STAGING_NOT_READY: '+readiness.reason);
-  return SpreadsheetApp.openById(kanwilStagingSpreadsheetId_());
+  return identityGatewayOpenBusinessSpreadsheetByIdV1_(kanwilStagingSpreadsheetId_());
 }
 /**
  * Read-only access to finalized Kanwil records. This path deliberately does not
@@ -27,7 +27,7 @@ function kanwilRequireFinalRecordsReadReadyV1_(){
   const id=kanwilStagingSpreadsheetId_();
   const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
   if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
-  const ss=SpreadsheetApp.openById(id);
+  const ss=identityGatewayOpenBusinessSpreadsheetByIdV1_(id);
   if(!ss||String(ss.getId())!==id)throw new Error('KANWIL_RECORDS_STORAGE_IDENTITY_MISMATCH');
   const sheet=ss.getSheetByName('KANWIL_RECORDS');
   if(!sheet||sheet.getLastRow()<1)throw new Error('KANWIL_RECORDS_SHEET_NOT_READY');
