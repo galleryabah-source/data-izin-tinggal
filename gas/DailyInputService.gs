@@ -311,7 +311,37 @@ function assertDailyOperationalDate_(p){
   if(p.operationalDate>today)throw new Error('DAILY_FUTURE_DATE_NOT_ALLOWED');
   if(p.operationalDate<today&&!String(p.lateEntryReason||'').trim())throw new Error('DAILY_LATE_ENTRY_REASON_REQUIRED');
 }
-function saveDailyDraft(payload){
+
+function dailyAppendSourceEvidence_(user,recordId,p,rawText){
+ const source=String(rawText==null?'':rawText);
+ if(!source.trim())return null;
+ const parsed=parseDailyNarrativeReportV1(source);
+ if(!parsed.ok)throw new Error('DAILY_SOURCE_PARSE_FAILED: '+(parsed.errors||[]).join('; '));
+ if(parsed.serviceFamily!==p.serviceFamily||parsed.serviceFamily!=='PASSPORT')
+  throw new Error('DAILY_SOURCE_SERVICE_FAMILY_MISMATCH');
+ if(parsed.operationalDate!==p.operationalDate)
+  throw new Error('DAILY_SOURCE_OPERATIONAL_DATE_MISMATCH');
+ const office=dailyOffice_(p.officeKey);
+ if(dailyNarrativeNormalizeV1_(office.name)!==dailyNarrativeNormalizeV1_(parsed.officeName))
+  throw new Error('DAILY_SOURCE_OFFICE_MISMATCH');
+ const ss=getDailyStagingDb_(),sh=ss.getSheetByName('DAILY_INPUT_SOURCE');
+ if(!sh)throw new Error('DAILY_SOURCE_MISSING');
+ const headers=DAILY_INPUT_SOURCE_HEADERS_V1;
+ if(sh.getLastColumn()!==headers.length||sh.getRange(1,1,1,headers.length).getValues()[0].map(String).join('|')!==headers.join('|'))
+  throw new Error('DAILY_SOURCE_SCHEMA_MISMATCH');
+ const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,source,Utilities.Charset.UTF_8);
+ const digest=bytes.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');
+ const sourceId=Utilities.getUuid(),now=nowIso_();
+ sh.appendRow([sourceId,recordId,p.submissionId,'NARRATIVE_TEXT',parsed.parserVersion,source,JSON.stringify(parsed),digest,user.email,now]);
+ return {sourceId,row:sh.getLastRow(),parsed};
+}
+function dailyDeleteSourceEvidenceRow_(row){
+ if(!Number.isInteger(row)||row<2)return;
+ const sh=getDailyStagingDb_().getSheetByName('DAILY_INPUT_SOURCE');
+ if(sh&&row<=sh.getLastRow())sh.deleteRow(row);
+}
+
+function saveDailyDraft(payload,sourceText){
   let user=requirePermission_('daily.draft');assertDailyInputEnabled_();
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
@@ -332,7 +362,11 @@ function saveDailyDraft(payload){
       if(destinationLatest&&destinationLatest.recordId!==existing.recordId)
         throw new Error('DAILY_LOGICAL_DUPLICATE: tujuan draft sudah memiliki laporan untuk tanggal, kantor, dan keluarga layanan ini.');
       const oldHash=existing.payloadHash,newHash=dailyPayloadHash_(p);
-      if(oldHash===newHash)return {ok:true,recordId:existing.recordId,status:existing.status,idempotent:true};
+      if(oldHash===newHash){
+        const evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText);
+        if(evidence){try{dailyAppendAudit_(user,'DAILY_SOURCE_EVIDENCE_ATTACHED',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({recordId:existing.recordId,sourceId:evidence.sourceId,parserVersion:evidence.parsed.parserVersion}));}catch(e){dailyDeleteSourceEvidenceRow_(evidence.row);throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}}
+        return {ok:true,recordId:existing.recordId,status:existing.status,idempotent:true,sourceEvidenceId:evidence?evidence.sourceId:null};
+      }
       const i=dailyHeaderIndex_(sh),oldRow=sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).getValues()[0];
       sh.getRange(existing.row,i.service_family+1,1,5).setValues([[p.serviceFamily,p.operationalDate,office.key,office.name,p.contractVersion]]);
       sh.getRange(existing.row,i.measures_json+1).setValue(JSON.stringify(p.measures));
@@ -340,15 +374,29 @@ function saveDailyDraft(payload){
       sh.getRange(existing.row,i.late_entry_reason+1).setValue(p.lateEntryReason||'');
       sh.getRange(existing.row,i.updated_by+1,1,2).setValues([[user.email,now]]);
       sh.getRange(existing.row,i.payload_hash+1).setValue(newHash);
-      try{dailyAppendAudit_(user,'DAILY_DRAFT_UPDATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,Object.keys(p.measures).length,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey}));}
-      catch(e){sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).setValues([oldRow]);throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
-      return {ok:true,recordId:existing.recordId,status:'DRAFT',updated:true};
+      let evidence=null;
+      try{
+        evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText);
+        dailyAppendAudit_(user,'DAILY_DRAFT_UPDATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,Object.keys(p.measures).length,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null}));
+      }catch(e){
+        sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).setValues([oldRow]);
+        if(evidence)dailyDeleteSourceEvidenceRow_(evidence.row);
+        throw new Error(e.message&&e.message.indexOf('DAILY_')===0?e.message:'DAILY_AUDIT_WRITE_FAILED: '+e.message);
+      }
+      return {ok:true,recordId:existing.recordId,status:'DRAFT',updated:true,sourceEvidenceId:evidence?evidence.sourceId:null};
     }
     const rec=dailyRowArray_(p,office,'DRAFT',1,null,'',user,now,dailyPayloadHash_(p));
+    let evidence=null;
     sh.appendRow(rec);
-    try{dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey}));}
-    catch(e){sh.deleteRow(sh.getLastRow());throw new Error('DAILY_AUDIT_WRITE_FAILED: '+e.message);}
-    return {ok:true,recordId:rec[0],status:'DRAFT'};
+    try{
+      evidence=dailyAppendSourceEvidence_(user,rec[0],p,sourceText);
+      dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null}));
+    }catch(e){
+      sh.deleteRow(rec.length?sh.getLastRow():sh.getLastRow());
+      if(evidence)dailyDeleteSourceEvidenceRow_(evidence.row);
+      throw new Error(e.message&&e.message.indexOf('DAILY_')===0?e.message:'DAILY_AUDIT_WRITE_FAILED: '+e.message);
+    }
+    return {ok:true,recordId:rec[0],status:'DRAFT',sourceEvidenceId:evidence?evidence.sourceId:null};
   }finally{lock.releaseLock();}
 }
 function submitDailyInput(payload){
