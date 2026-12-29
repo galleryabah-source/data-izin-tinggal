@@ -92,3 +92,30 @@ Never use real employee accounts, production user records, production invitation
 Do not deploy PR #455 to production yet. The current code passes source-level CI, but the selected personal-Gmail runtime UAT cannot safely run on a second deployment while identity functions still resolve storage through canonical getDb_().
 
 The next engineering task is to implement and test the trusted storage-provider boundary. Until that boundary exists and its deployment-context selection is proven, keep PR #455 Draft, do not merge, do not run invitation redemption against production, and do not change canonical production data or Script Properties.
+## 2A. Implemented deployment-bound storage provider (source-level)
+
+The Identity Gateway now selects storage through `identityGatewayStorageContextV1_()`, using the executing Apps Script deployment URL from `ScriptApp.getService().getUrl()`. The browser cannot pass an environment, spreadsheet ID, or storage selector.
+
+Required Script Properties (shared by deployments in this Apps Script project):
+- `INTAL_PRODUCTION_WEBAPP_URL`: exact production web-app deployment URL.
+- `INTAL_UAT_WEBAPP_URL`: exact isolated UAT web-app deployment URL.
+- `INTAL_UAT_SPREADSHEET_ID`: dedicated synthetic UAT spreadsheet ID.
+- Existing `SPREADSHEET_ID`: canonical production spreadsheet ID.
+
+Selection policy:
+- Exact production URL match -> existing canonical `getDb_()`.
+- Exact UAT URL match -> `SpreadsheetApp.openById(INTAL_UAT_SPREADSHEET_ID)`.
+- UAT spreadsheet ID must be syntactically valid and differ from canonical `SPREADSHEET_ID`.
+- Missing URLs, equal URLs, unavailable runtime URL, unknown URL, or invalid UAT storage identity -> fail closed. There is no implicit production fallback.
+- UAT requires pre-existing synthetic `USERS` and `PERMISSIONS` fixture tabs with required columns. UAT does not run permission migrations.
+- All Identity Gateway storage reads/writes (users, permissions, invitations, sessions, revocation) now go through the provider. Production remains routed to `getDb_()`.
+
+**Important runtime dependency:** Before any UAT deployment is used, verify that `ScriptApp.getService().getUrl()` returns the exact deployment URL for the currently executing web app in both production and UAT. This behavior has not yet been proven in a live Apps Script runtime. If it returns a common or blank URL, the provider intentionally fails closed; do not weaken the check or substitute a browser parameter.
+
+### UAT configuration sequence
+1. Create a new synthetic spreadsheet outside the canonical production spreadsheet.
+2. Seed only synthetic `USERS` and `PERMISSIONS` fixtures; never copy production user records or permissions blindly.
+3. Configure all three deployment properties above through the Apps Script editor's Script Properties. Do not send IDs or secrets in chat.
+4. Deploy the same code as a separate UAT deployment and record its exact `/exec` URL.
+5. Verify runtime URL resolution with a read-only diagnostic before enabling any invitation or session mutation.
+6. Run PG-UAT cases only after the diagnostic proves UAT selection; compare canonical production checksums/row counts before and after.
