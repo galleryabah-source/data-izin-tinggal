@@ -22,7 +22,10 @@ const sheets = {
 };
 function sheet(name){const x=sheets[name];if(!x)return null;return {
  getLastRow:()=>x.values.length,
- getRange:(r,c,nr,nc)=>({getValues:()=>x.values.slice(r-1,r-1+nr).map(row=>row.slice(c-1,c-1+nc))}),
+ getRange:(r,c,nr,nc)=>({
+  getValues:()=>x.values.slice(r-1,r-1+nr).map(row=>row.slice(c-1,c-1+nc)),
+  setValue:value=>{if(!x.values[r-1])throw new Error('RANGE_NOT_FOUND');x.values[r-1][c-1]=value;}
+ }),
  getDataRange:()=>({getValues:()=>x.values})
 };}
 const context={
@@ -76,7 +79,21 @@ assert(gatewayCoreSource.includes("if (!handler) throw new Error('RPC_DISPATCH_N
 
 const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
 assert.equal(resolved.userId,'user-1');
+
 assert.equal(resolved.email,'operator@gmail.com');
+assert.equal(context.IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS,30*60);
+assert.equal(context.IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS,5*60);
+
+// Activity older than the touch interval is refreshed on successful resolution.
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
+vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
+assert(Date.parse(sheets.IDENTITY_SESSIONS.values[1][7])>=now-1000,'successful resolution refreshes last_seen_at after the touch interval');
+
+// Idle expiry is independent from the absolute eight-hour expiry.
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-31*60*1000).toISOString();
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_IDLE_EXPIRED/);
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-1*60*1000).toISOString();
+
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getDailyBootstrap').permission",context),'daily.read');
 assert.throws(()=>vm.runInContext('getCurrentUser_()',context),/GATEWAY_SESSION_REQUIRED/,'direct protected identity resolution is denied without trusted dispatcher context');
 assert.throws(()=>context.getDailyBootstrap(),/GATEWAY_SESSION_REQUIRED/,'direct protected RPC invocation is denied even when an active user record exists');
