@@ -419,6 +419,8 @@ function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
     identityGatewayEnsureStorageV1_();
     const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
     const values = sh.getDataRange().getValues();
