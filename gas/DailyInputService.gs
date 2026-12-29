@@ -406,7 +406,7 @@ function saveDailyDraft(payload,sourceText,sourceReviewFacts,sourceMapping){
       sh.getRange(existing.row,i.payload_hash+1).setValue(newHash);
       let evidence=null;
       try{
-        evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts);
+        evidence=dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts,sourceMapping);
         dailyAppendAudit_(user,'DAILY_DRAFT_UPDATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,Object.keys(p.measures).length,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null,sourceCorrections:evidence?evidence.corrections:{},passportIssuance:sourceMapping||null}));
       }catch(e){
         sh.getRange(existing.row,1,1,DAILY_INPUT_HEADERS_V1.length).setValues([oldRow]);
@@ -420,7 +420,7 @@ function saveDailyDraft(payload,sourceText,sourceReviewFacts,sourceMapping){
     sh.appendRow(rec);
     try{
       evidence=dailyAppendSourceEvidence_(user,rec[0],p,sourceText,sourceReviewFacts,sourceMapping);
-      dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null,sourceCorrections:evidence?evidence.corrections:{}}));
+      dailyAppendAudit_(user,'DAILY_DRAFT_CREATE',DAILY_SERVICE_CONTRACTS_V1[p.serviceFamily].datasetKey,p.submissionId,1,'SUCCESS',JSON.stringify({operationalDate:p.operationalDate,officeKey:p.officeKey,sourceEvidenceId:evidence?evidence.sourceId:null,sourceCorrections:evidence?evidence.corrections:{},passportIssuance:sourceMapping||null}));
     }catch(e){
       sh.deleteRow(rec.length?sh.getLastRow():sh.getLastRow());
       if(evidence)dailyDeleteSourceEvidenceRow_(evidence.row);
