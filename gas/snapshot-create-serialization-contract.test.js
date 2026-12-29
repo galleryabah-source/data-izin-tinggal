@@ -30,13 +30,13 @@ for (const [source, name] of cases) {
   if (secondCheck < 0) throw new Error(name + ': missing post-lock permission check');
   const helper = body(source, name + 'Locked_');
   if (!helper.includes('finalizeSnapshotCreationV1_(')) throw new Error(name + ': finalization path missing');
-  const creationAt = helper.indexOf('const backup=SpreadsheetApp.create(filename);');
-  const guardAt = helper.indexOf('try{', creationAt);
+  const creationAt = helper.indexOf('backup=SpreadsheetApp.create(filename);');
+  const guardAt = helper.indexOf('try{', helper.indexOf('let backup=null'));
   const idAt = helper.indexOf('backupId=backup.getId();', guardAt);
   const sheetsAt = helper.indexOf('dataSheet=backup.getSheets()[0];', guardAt);
-  if (creationAt < 0 || guardAt < creationAt || idAt < guardAt || sheetsAt < idAt) throw new Error(name + ': snapshot handle setup must be inside cleanup guard');
+  if (creationAt < 0 || guardAt < 0 || creationAt < guardAt || idAt < creationAt || sheetsAt < idAt) throw new Error(name + ': snapshot handle setup must be inside cleanup guard');
   if (!/let backupId='',dataSheet=null,manifest=null,finalizationStarted=false;/.test(helper) || !helper.includes('try{') || !helper.includes('catch(error)')) throw new Error(name + ': pre-finalization artifact cleanup guard missing');
-  if (!helper.includes('invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount}')) throw new Error(name + ': pre-finalization failure must attempt artifact invalidation');
+  if (!helper.includes('invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount}')) throw new Error(name + ': pre-finalization failure must attempt artifact invalidation');
   if (!helper.includes("SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename)")) throw new Error(name + ': cleanup failure must expose snapshot ID for reconciliation');
   if (!helper.includes('finalizationStarted=false;') || !helper.includes('finalizationStarted=true;') || !helper.includes('if(finalizationStarted)throw error;')) throw new Error(name + ': finalizer ownership must be tracked explicitly');
   if (helper.includes('_ROLLED_BACK|_RECONCILIATION_REQUIRED')) throw new Error(name + ': message-based finalizer ownership detection must not be used');
