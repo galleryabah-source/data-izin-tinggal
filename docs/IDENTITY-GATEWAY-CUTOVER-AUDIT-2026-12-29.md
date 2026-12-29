@@ -208,3 +208,25 @@ The coverage test proves presence of a contract case, not that every contract ex
 - Runtime contract test simulates a concurrent refresh between the initial read and lock acquisition; it asserts that the newer timestamp is preserved, normal touch still works, and locked internal revalidation does not acquire a nested lock.
 - This is a code-level concurrency regression test, not a substitute for Apps Script live concurrency/load verification.
 - No session schema change, token format change, production configuration change, or canonical dataset mutation.
+
+## 2026-12-29 follow-up — public analytics/GIS projections and session touch concurrency
+
+### Session lifecycle G3
+- Kept the existing 30-minute idle TTL, 8-hour absolute TTL, and 5-minute activity-touch interval unchanged.
+- Serialized activity writes with ScriptLock and re-read the session row under lock before updating `last_seen_at`.
+- Rechecked revocation, absolute expiry, activity timestamp validity, and idle expiry using the latest persisted row.
+- Administrative revalidation already inside ScriptLock uses an explicit no-touch option to avoid nested lock acquisition.
+- Runtime tests simulate a newer concurrent activity timestamp, a revocation during lock wait, and idle expiry during lock wait. They also verify normal touch and no nested lock acquisition.
+- CI #1383 passed for `d5ca2f582b9938accfa3c98363f292816206acc7`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52519892505
+
+### Public response projection G4
+- Added executable projection tests for `getPublicTvAnalyticalRunningTexts`, `getPublicTvPassportYoYContext`, `getPublicTvPassportServiceYoYContext`, `getPublicTvPassportOfficeYoYContext`, and `getPublicTvServicePoints`.
+- Tests inject synthetic private fields (email, user ID, role, session token, raw row, permissions, password hash) into upstream fixtures and assert that each public endpoint emits only its explicit presentation fields.
+- GIS service point response is constrained to the documented public reference fields; coordinates pending verification remain represented as null and are not fabricated.
+- The new test is part of the repository `npm test` chain.
+- CI #1385 passed for `1ebcf5f5ff173624fe4e5d91fdd6e7b25f913941`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52519982676
+
+### Remaining evidence
+- These are executable source/runtime-in-VM contracts, not live Apps Script production or browser automation evidence.
+- Real Apps Script concurrent execution behavior, Gmail/OAuth configuration, UAT/production separation, and end-to-end public endpoint responses still require authorized runtime verification.
+- No production deployment, Script Properties change, or canonical monthly dataset mutation.
