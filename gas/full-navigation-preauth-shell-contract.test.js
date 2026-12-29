@@ -69,7 +69,7 @@ assert(html.includes('Token berlaku')&&html.includes('tidak ditampilkan di layar
 
 assert(html.includes("if(!isTerminalGatewaySessionErrorV1(message))"),'logout does not silently discard the browser token when server revocation fails');
 
-assert(html.includes('/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/'),'expired and revoked sessions return to the login gate');
+assert(html.includes("SESSION_(INVALID|REVOKED|EXPIRED|IDLE_EXPIRED|USER_INACTIVE|ACTIVITY_INVALID)"),'expired, idle-expired, revoked and invalid-activity sessions return to the login gate');
 assert(html.includes("if(TV_MODE){tvStart();}else{initSidebarNavigation();if(getGatewaySessionV1()){boot();}else{initGatewayLoginV1();}}"),'back-office app requires a Gateway session before boot while TV remains a separate route');
 
 
