@@ -160,8 +160,8 @@ assert.throws(
   () => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(transportFailureNonce)+')',context),
   error => error.message === 'GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE' && !error.message.includes('private')
 );
-assert.equal(cache.get('INTAL_GID_NONCE_V1_'+vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(transportFailureNonce)+')',context)),'1',
 assert.equal(cache.get('INTAL_GID_NONCE_V1_'+vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(transportFailureNonce)+')',context)),TEST_INVITATION_DIGEST,
+  'A transient tokeninfo transport failure does not consume the one-time nonce');
 fetchThrows = false;
 
 responseThrows = true;
