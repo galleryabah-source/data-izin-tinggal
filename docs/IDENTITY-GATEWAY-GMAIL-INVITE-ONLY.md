@@ -125,3 +125,36 @@ In either pattern:
 Google OAuth Web Client ID must be configured as a Script Property or deployment-managed configuration and its exact audience must be checked server-side. No client ID is currently verified in this repository. Do not enable personal-Gmail login until this value and the production OAuth consent configuration are supplied and reviewed. Do not use a client secret in browser code.
 
 This is an architecture gate, not a completed implementation. The current PR remains a source-level navigation and shell correction; it does not yet implement the personal-Gmail Identity Gateway.
+
+### Protected RPC cutover inventory — generated from RPC_MANIFEST_V1
+
+The 87 protected functions below are the mandatory cutover inventory. The migration is incomplete until each endpoint either receives a validated session credential and checks current permission within the same execution, or is explicitly removed from the callable surface. Existing permission names remain authoritative; this inventory does not grant or broaden roles.
+
+| Permission | Protected RPCs |
+|---|---|
+| `audit.read` | `listAuditEventsAdmin`, `getBackupRecoveryCenterV1`, `getBackupSnapshotReconciliationPreviewV1`, `verifyBackupRecoverySnapshotV1`, `verifyResidencePermitSnapshot`, `getDatasetHealthCenterV1`, `verifyDatasetRegistryIntegrityV1`, `verifyPassportServiceMonthly`, `verifyPassportServiceMonthly2026Ytd`, `verifyPassportServiceExportV1`, `verifyPassportServiceSnapshot`, `verifyPassportServiceMonthly2025`, `verifyPassportServiceMonthly2025Snapshot`, `verifyPassportYearOverYearForensic`, `getProductionEvidenceCenterV1`, `verifyDatasetIntegrityV1`, `verifyResidencePermitMonthlyIntegrity`, `verifyResidencePermitExportV1` |
+| `admin.users` | `adminCreateUser` |
+| `admin.config` | `setBackupFolder`, `getBackupConfig`, `provisionKanwilStagingFromConfiguredId`, `verifyKanwilStorageTargetsV1`, `listRunningTextsAdmin`, `saveRunningText`, `deleteRunningText`, `provisionDailyInputStorageV1`, `ensureOfficeReferenceSheet`, `seedOfficeReferenceDraft`, `prepareOfficeReferenceDraftMetadata`, `previewOfficeReferenceGeocoding`, `verifyOfficeReferenceCoordinatesV1`, `repairPassportServiceMonthly2025DerivedTotal` |
+| `backoffice.access` | `getKanwilEntryStatus`, `getKanwilWorkspaceDataV1`, `listKanwilApplications`, `saveKanwilApplication`, `saveKanwilImportBatch`, `reviewKanwilApplication`, `resolveKanwilDuplicateV1`, `cancelKanwilIncompleteEntriesV1`, `permanentlyDeleteKanwilUatSampleV1`, `reviseKanwilApplication`, `reconcileKanwilBatch`, `inspectKanwilRecovery`, `commitKanwilApplication`, `getMpasporQuotaDashboard` |
+| `daily.read` | `getDailyBootstrap`, `getDailyInputPolicyV1`, `parseDailyNarrativeReportV1`, `getDailyServiceContractV1`, `listDailyInputOffices`, `listDailySubmissions` |
+| `daily.draft` | `saveDailyDraft` |
+| `daily.submit` | `submitDailyInput` |
+| `daily.review` | `reviewDailySubmission` |
+| `daily.correct` | `correctDailySubmission` |
+| `daily.void` | `voidDailySubmission`, `reopenDailySubmission` |
+| `dashboard.read` | `getBootstrap`, `getActiveRunningTexts`, `getDashboardSummary`, `getResidencePermitDashboard`, `getPassportDashboard`, `getCrossServiceReporting` |
+| `map.read` | `getPassportMap`, `getResidencePermitMap`, `getOfficeReferenceStatus` |
+| `dataset.export` | `exportResidencePermitMonthly`, `exportPassportServiceMonthly` |
+| `dataset.read` | `getResidencePermitDrilldown`, `getPassportDrilldown`, `listDatasets` |
+| `dataset.import` | `previewImport`, `commitImport` |
+| `(see source manifest)` | `createResidencePermitSnapshot`, `createPassportServiceSnapshot`, `createPassportServiceMonthly2025Snapshot`, `getPassportYearOverYearAnalytics`, `listPeriodClosures`, `closePeriod`, `reopenPeriod`, `listGoogleSourceSheets`, `previewGoogleSourceImport`, `commitGoogleSourceImport`, `runDashboardRegressionSmokeV1`, `runProductionSmokeTestV1` |
+
+**Review note:** The last row is intentionally flagged for a source-manifest reconciliation before cutover. The RPC manifest is the source of truth for exact permission assignments; do not infer missing permissions from function names. CI must fail if any protected endpoint is omitted from the session migration inventory.
+
+### Cutover invariants
+
+- Do not switch the global identity resolver to session-only until the browser has been updated to attach the session credential to every protected call and all 87 server entrypoints validate it.
+- Do not leave any legacy protected endpoint callable without a session guard after cutover.
+- Keep public TV endpoints read-only and independent of back-office session, but continue enforcing output minimization.
+- Keep UAT-protected identity and storage isolated from production.
+- Do not alter monthly canonical datasets or existing role assignments during identity migration.
