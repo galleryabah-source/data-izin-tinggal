@@ -47,4 +47,8 @@ assert.ok(!redeemBody.includes('identityGatewayIssueSessionV1_('), 'Invitation r
 const revokeInviteBody = source.slice(source.indexOf('function identityGatewayRevokeInvitationV1_'));
 assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation revocation revalidates actor after lock acquisition');
 assert.ok(revokeInviteBody.includes("currentActor.permissions.includes('admin.users')"), 'Invitation revocation rechecks admin permission');
+const clientConfigBody = source.slice(source.indexOf('function getGoogleIdentityClientConfigV1'), source.indexOf('function beginGoogleIdentitySignInV1'));
+assert.ok(clientConfigBody.includes("getProperty(IDENTITY_GATEWAY_V1_.CLIENT_ID_PROPERTY)"), 'OAuth client configuration is read from Script Properties');
+assert.ok(clientConfigBody.includes('configured:!!clientId'), 'OAuth client configuration reports explicit readiness');
+assert.ok(!clientConfigBody.includes('CLIENT_SECRET'), 'OAuth client secret is never exposed');
 console.log('Identity Gateway session and invitation contract passed.');
