@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const now = Date.now();
 const token = 'session-token-for-runtime-contract';
 const digest = crypto.createHash('sha256').update(token,'utf8').digest('base64url');
+let onLockWait = null;
 const sheets = {
   IDENTITY_SESSIONS: { values: [
     ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
@@ -60,7 +61,7 @@ const context={
   'getMyPermissions':{access:'self_scope',permission:null},
   'getWorkspaceIdentityUatProbeV1':{access:'uat_protected',permission:'workspace.uat.probe'}
  })[name]||null,
- LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}
+ LockService:{getScriptLock:()=>({waitLock(){if(onLockWait)onLockWait();},releaseLock(){}})}
 };
 vm.createContext(context);
 context.getGoogleIdentityClientConfigV1=()=>({configured:true});
@@ -88,6 +89,21 @@ assert.equal(vm.runInContext('IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECOND
 sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
 vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
 assert(Date.parse(sheets.IDENTITY_SESSIONS.values[1][7])>=now-1000,'successful resolution refreshes last_seen_at after the touch interval');
+
+// A concurrent request may refresh activity after this request's initial read.
+// The locked re-read must preserve that newer timestamp instead of overwriting it.
+const concurrentLastSeen=new Date(now-60*1000).toISOString();
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
+onLockWait=()=>{sheets.IDENTITY_SESSIONS.values[1][7]=concurrentLastSeen;};
+vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
+onLockWait=null;
+assert.equal(sheets.IDENTITY_SESSIONS.values[1][7],concurrentLastSeen,'concurrent activity refresh is never overwritten by a stale timestamp');
+
+// The touch lock revalidates revocation, absolute expiry, and idle expiry against
+// the latest persisted row before writing activity.
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
+vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
+assert(Date.parse(sheets.IDENTITY_SESSIONS.values[1][7])>=now-1000,'normal touch still refreshes after the locked re-read');
 
 // Idle expiry is independent from the absolute eight-hour expiry.
 sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-31*60*1000).toISOString();
