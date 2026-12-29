@@ -1939,7 +1939,7 @@ for(const [name,entry] of Object.entries(rpcManifest.RPC_MANIFEST_V1)){
     const uatSource=read('WorkspaceIdentityUat.gs');
     const identitySource=read('IdentityGatewayCore.gs');
     assert(/identityGatewayStorageContextV1_\s*\(/.test(uatSource)&&
-      /IDENTITY_UAT_SPREADSHEET_PROPERTY:\s*'INTAL_UAT_SPREADSHEET_ID'/.test(identitySource)&&
+      /UAT_SPREADSHEET_PROPERTY:\s*'INTAL_UAT_SPREADSHEET_ID'/.test(identitySource)&&
       /INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(uatSource),
       'UAT RPC uses the trusted identity storage context and dedicated domain policy: '+name);
     assert(!/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(uatSource),
