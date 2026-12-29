@@ -989,9 +989,9 @@ const bootstrapCode=read('Bootstrap.gs');
 assert(bootstrapCode.includes('function bootstrapCurrentUser_()') && !bootstrapCode.includes('function bootstrapCurrentUser(){'), 'Current-user bootstrap helper is private to the Apps Script editor and not callable as a browser RPC');
 assert(bootstrapCode.includes("return bootstrapAdmin_(email,'Administrator')"), 'Editor-only bootstrap delegates to the guarded private admin bootstrap helper');
 const dailyService=read('DailyInputService.gs');
-assert(dailyService.includes('enabled:false') && dailyService.includes("gateKey:'DAILY_INPUT_GATE_9_1'") && dailyService.includes("featureFlagKey:'DAILY_INPUT_ENABLED'"), 'Daily input code-level kill switch remains closed until a separately reviewed release');
-assert(dailyService.includes("c[DAILY_INPUT_GUARD_V1.featureFlagKey]||'false'") && !dailyService.includes('DAILY_INPUT_OWNER_OVERRIDE'), 'Daily input uses its feature flag and contains no owner-override bypass');
-assert(dailyService.includes("const gateAllows=gateStatus==='PASS'") && dailyService.includes("blockers.push('GATE_9_1_NOT_PASSED')"), 'Only formal Gate 9.1 PASS can satisfy the gate condition');
+assert(dailyService.includes('enabled:true') && dailyService.includes("gateKey:'DAILY_INPUT_GATE_9_1'") && dailyService.includes("featureFlagKey:'DAILY_INPUT_ENABLED'"), 'Daily input code-level guard is opened only in this separately reviewed release');
+assert(dailyService.includes("c[DAILY_INPUT_GUARD_V1.featureFlagKey]||'false'") && dailyService.includes('DAILY_INPUT_OWNER_OVERRIDE'), 'Daily input uses its feature flag and exact owner-approved exception key');
+assert(dailyService.includes("const gateAllows=gateStatus==='PASS'") && dailyService.includes("overrideValue==='APPROVED_WITH_EXCEPTIONS'") && dailyService.includes("blockers.push('GATE_9_1_NOT_PASSED')"), 'Formal Gate 9.1 PASS or the exact owner-approved exception is required');
 assert(dailyService.includes("const dailyId=configuredDailyId") && !dailyService.includes('DAILY_INPUT_SPREADSHEET_ID_V1') && dailyService.includes('DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL'), 'Daily staging requires an explicit Script Property and rejects canonical database reuse');
 assert(dailyService.includes("name='DAILY_INPUT_AUDIT'") && dailyService.includes("insertSheet('DAILY_INPUT_LEDGER')"), 'Daily input creates only dedicated ledger and audit tabs');
 assert(dailyService.includes('function getDailyInputPolicyV1()'), 'Daily input exposes a policy read endpoint');
@@ -1174,7 +1174,7 @@ const stagingAliasContext={
 };
 vm.runInNewContext(dailyService,stagingAliasContext);
 assert(stagingAliasContext.getDailyInputPolicyV1().stagingReady===false,'Daily input refuses a dedicated spreadsheet ID that aliases the canonical spreadsheet');
-assert(stagingAliasContext.getDailyInputPolicyV1().enabled===false,'A CONFIG owner override cannot bypass the closed code guard or Gate 9.1');
+assert(stagingAliasContext.getDailyInputPolicyV1().enabled===false,'Owner-approved exception cannot bypass isolated staging identity checks');
 const blockedWriteContext={
   SHEETS:{CONFIG:'CONFIG'},
   requirePermission_:(permission)=>({role:'TEST',email:'test@example.com',permissions:['daily.draft','daily.read']}),
@@ -1196,7 +1196,7 @@ assert(partialDraft.normalized.total===null && Object.keys(partialDraft.normaliz
 assert(dailyPolicyPermissions[0]==='daily.read','Daily input policy read endpoint requires daily.read');
 const passportPolicy=dailyPolicyContext.getDailyServiceContractV1('PASSPORT');
 assert(passportPolicy.enabled===false&&passportPolicy.measures.length===4,'Passport contract read endpoint stays disabled and returns its four candidate fields');
-assert(dailyPolicyPermissions[1]==='daily.read','Daily contract read endpoint requires daily.read');
+assert(dailyPolicyPermissions.filter(permission=>permission==='daily.read').length>=2,'Daily contract read endpoint and its policy projection require daily.read');
 let invalidDailyFamilyRejected=false;
 try{dailyPolicyContext.getDailyServiceContractV1('UNKNOWN');}catch(e){invalidDailyFamilyRejected=String(e&&e.message||e)==='DAILY_SERVICE_FAMILY_INVALID';}
 assert(invalidDailyFamilyRejected,'Daily contract endpoint rejects unknown service families');
@@ -1416,12 +1416,12 @@ assert(
   'Daily persistence is confined to the named ledger and its creation is gate-protected'
 );
 assert(
-  dailyService.includes('enabled:false') &&
+  dailyService.includes('enabled:true') &&
   dailyService.includes("const gateAllows=gateStatus==='PASS'") &&
   dailyService.includes("DAILY_INPUT_GATE_9_1") &&
   dailyService.includes("DAILY_INPUT_ENABLED") &&
-  !dailyService.includes("DAILY_INPUT_OWNER_OVERRIDE"),
-  'Daily input remains code-disabled and has no CONFIG owner-override bypass'
+  dailyService.includes("DAILY_INPUT_OWNER_OVERRIDE") && dailyService.includes("APPROVED_WITH_EXCEPTIONS"),
+  'Daily input code release supports only the explicit owner-approved exception mode'
 );
 
 /* Lifecycle retry semantics: clients can safely retry after network timeouts. */
@@ -1696,8 +1696,8 @@ assert(dailyContractSource.includes('DAILY_INPUT_GATE_9_1') && dailyContractSour
 
 
 /* Phase 9 lifecycle behavior tests with an in-memory Apps Script spreadsheet shim.
- * The production kill switch is intentionally false; only this isolated test copy
- * simulates the post-Gate release configuration to exercise guarded transitions. */
+ * The separately reviewed release opens the code guard; runtime writes still require
+ * explicit Gate 9.1 PASS or the exact owner-approved exception plus isolated staging. */
 {
   const nodeCrypto=require('crypto');
   class DailyFakeRange{
@@ -1755,7 +1755,7 @@ assert(dailyContractSource.includes('DAILY_INPUT_GATE_9_1') && dailyContractSour
   };
   const lifecycleSource=dailyService.replace('enabled:false,timezone:','enabled:true,timezone:');
   vm.runInNewContext(lifecycleSource,lifecycleContext);
-  assert(lifecycleContext.getDailyInputPolicyV1().enabled===true && lifecycleContext.getDailyInputPolicyV1().stagingReady===true,'Lifecycle test enables writes only with a distinct configured staging spreadsheet');
+  assert(lifecycleContext.getDailyInputPolicyV1().enabled===true && lifecycleContext.getDailyInputPolicyV1().stagingReady===true,'Lifecycle test enables writes only with a distinct configured staging spreadsheet: '+JSON.stringify(lifecycleContext.getDailyInputPolicyV1()));
   const passportMeasures={biasa_24:2,biasa_48:1,elektronik_48:0,e_polikarbonat:0};
   const payload=(id,date='2026-10-16',measures=passportMeasures,lateEntryReason='')=>({
     submissionId:id,serviceFamily:'PASSPORT',operationalDate:date,officeKey:'K-1',

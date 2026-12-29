@@ -18,7 +18,7 @@ const DAILY_SERVICE_CONTRACTS_V1 = Object.freeze({
   })
 });
 const DAILY_INPUT_GUARD_V1 = Object.freeze({
-  enabled:false,timezone:'Asia/Jakarta',featureFlagKey:'DAILY_INPUT_ENABLED',
+  enabled:true,timezone:'Asia/Jakarta',featureFlagKey:'DAILY_INPUT_ENABLED',
   gateKey:'DAILY_INPUT_GATE_9_1',countingBasis:'SERVICE_COMPLETED_OR_DOCUMENT_ISSUED',
   lateEntryPolicy:'ALLOW_WITH_ORIGINAL_OPERATIONAL_DATE_REASON_AND_AUDIT'
 });
@@ -86,6 +86,8 @@ function provisionDailyInputStorageV1(){
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    // Re-authorize after acquiring the lock; readiness checks remain read-only.
+    requirePermission_('admin.config');
     const id=dailyStagingId_();
     const canonicalId=String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')||'').trim();
     if(!canonicalId||id===canonicalId)throw new Error('DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL');
@@ -136,27 +138,33 @@ function getDailyInputPolicyV1(){
     contractVersion:DAILY_SERVICE_CONTRACTS_V1[k].version,
     measureCount:DAILY_SERVICE_CONTRACTS_V1[k].measures.length
   }));
-  const gateStatus=String(c[DAILY_INPUT_GUARD_V1.gateKey]||'BLOCKED').toUpperCase();
-  // A CONFIG override is intentionally ignored: only the formal Gate 9.1 PASS is valid.
+  const gateStatus=String(c[DAILY_INPUT_GUARD_V1.gateKey]||'BLOCKED').trim().toUpperCase();
   const featureValue=String(c[DAILY_INPUT_GUARD_V1.featureFlagKey]||'false').trim().toLowerCase();
   const featureEnabled=featureValue==='true';
+  const overrideValue=String(c.DAILY_INPUT_OWNER_OVERRIDE||'').trim().toUpperCase();
+  const overrideRequested=overrideValue==='APPROVED_WITH_EXCEPTIONS';
+  const overrideInvalid=!!overrideValue&&!overrideRequested;
   const gateAllows=gateStatus==='PASS';
+  const ownerOverride=overrideRequested&&!gateAllows;
   const blockers=[];
   if(!DAILY_INPUT_GUARD_V1.enabled)blockers.push('CODE_GUARD_DISABLED');
   if(!featureEnabled)blockers.push('DAILY_INPUT_FEATURE_FLAG_DISABLED');
-  if(!gateAllows)blockers.push('GATE_9_1_NOT_PASSED');
+  if(overrideInvalid)blockers.push('DAILY_INPUT_OWNER_OVERRIDE_INVALID');
+  if(!gateAllows&&!overrideRequested)blockers.push('GATE_9_1_NOT_PASSED');
   if(!stagingReady)blockers.push(staging.reason||'DAILY_STAGING_NOT_READY');
   const enabled=blockers.length===0;
-  return {contract:'DAILY_INPUT_POLICY_V1',enabled,gateStatus,ownerOverride:false,
-    ownerOverrideSource:'NOT_SUPPORTED',
-    activationMode:'STANDARD_GATE',
+  const exceptions=ownerOverride?['GATE_9_1_REMAINING_DECISIONS']: [];
+  return {contract:'DAILY_INPUT_POLICY_V1',enabled,gateStatus,ownerOverride,
+    ownerOverrideSource:ownerOverride?'CONFIG':null,
+    activationMode:ownerOverride?'OWNER_APPROVED_WITH_EXCEPTIONS':'STANDARD_GATE',
+    exceptions,
     stagingReady,stagingReason:staging.reason,featureEnabled,blockers,
     timezone:DAILY_INPUT_GUARD_V1.timezone,countingBasis:DAILY_INPUT_GUARD_V1.countingBasis,
     lateEntryPolicy:DAILY_INPUT_GUARD_V1.lateEntryPolicy,serviceFamilies:families};
 }
 function assertDailyInputEnabled_(){
   const p=getDailyInputPolicyV1();
-  if(!p.enabled)throw new Error('DAILY_INPUT_GATE_BLOCKED: formal Gate 9.1 PASS, DAILY_INPUT_ENABLED=true, explicit isolated staging configuration, and a separately reviewed code release are required.');
+  if(!p.enabled)throw new Error('DAILY_INPUT_GATE_BLOCKED: Gate 9.1 PASS or DAILY_INPUT_OWNER_OVERRIDE=APPROVED_WITH_EXCEPTIONS, DAILY_INPUT_ENABLED=true, explicit isolated staging configuration, and a separately reviewed code release are required.');
   return p;
 }
 function getDailyServiceContractV1(serviceFamily){
@@ -297,9 +305,10 @@ function assertDailyOperationalDate_(p){
   if(p.operationalDate<today&&!String(p.lateEntryReason||'').trim())throw new Error('DAILY_LATE_ENTRY_REASON_REQUIRED');
 }
 function saveDailyDraft(payload){
-  const user=requirePermission_('daily.draft');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.draft');assertDailyInputEnabled_();
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.draft');assertDailyInputEnabled_();
     const sh=ensureDailyInputSheet_(),{normalized:p}=dailyValidateDraft_(payload),office=dailyOffice_(p.officeKey),rows=dailyRows_(sh),now=nowIso_();
     const existing=rows.find(r=>r.submissionId===p.submissionId);
     if(!existing){
@@ -336,10 +345,11 @@ function saveDailyDraft(payload){
   }finally{lock.releaseLock();}
 }
 function submitDailyInput(payload){
-  const user=requirePermission_('daily.submit');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.submit');assertDailyInputEnabled_();
   const result=validateDailyInputPayloadV1(payload);if(!result.ok)throw new Error('DAILY_INPUT_INVALID: '+JSON.stringify(result.errors));
   const p=result.normalized;assertDailyOperationalDate_(p);const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.submit');assertDailyInputEnabled_();
     const sh=ensureDailyInputSheet_(),office=dailyOffice_(p.officeKey),rows=dailyRows_(sh),hash=dailyPayloadHash_(p),existing=rows.find(r=>r.submissionId===p.submissionId),key=dailyLogicalKey_({serviceFamily:p.serviceFamily,operationalDate:p.operationalDate,officeKey:p.officeKey}),latest=dailyLatestLogical_(rows,key),now=nowIso_();
     if(existing&&existing.status!=='DRAFT'){if(existing.payloadHash===hash)return {ok:true,recordId:existing.recordId,status:existing.status,idempotent:true};throw new Error('DAILY_IDEMPOTENCY_CONFLICT');}
     if(latest&&(!existing||latest.recordId!==existing.recordId)){
@@ -368,13 +378,14 @@ function submitDailyInput(payload){
   }finally{lock.releaseLock();}
 }
 function reviewDailySubmission(recordId,decision,reason){
-  const user=requirePermission_('daily.review');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.review');assertDailyInputEnabled_();
   const action=String(decision||'').trim().toUpperCase(),why=String(reason||'').trim();
   if(!['APPROVE','REJECT'].includes(action))throw new Error('DAILY_REVIEW_DECISION_INVALID');
   if(!why&&action==='REJECT')throw new Error('DAILY_REJECTION_REASON_REQUIRED');
   if(action==='APPROVE'&&!user.permissions.includes('daily.approve'))throw new Error('FORBIDDEN: daily.approve');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.review');assertDailyInputEnabled_();if(action==='APPROVE'&&!user.permissions.includes('daily.approve'))throw new Error('FORBIDDEN: daily.approve');
     const sh=ensureDailyInputSheet_(),rows=dailyRows_(sh),r=dailyFindByRecord_(rows,recordId),next=action==='APPROVE'?'APPROVED':'REJECTED';
     if(r&&r.status===next&&r.reviewedBy===user.email&&r.decisionReason===why)return {ok:true,recordId:r.recordId,status:next,idempotent:true};
     if(!r||r.status!=='SUBMITTED')throw new Error('DAILY_SUBMISSION_NOT_REVIEWABLE');
@@ -387,11 +398,12 @@ function reviewDailySubmission(recordId,decision,reason){
   }finally{lock.releaseLock();}
 }
 function correctDailySubmission(recordId,payload,reason){
-  const user=requirePermission_('daily.correct');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.correct');assertDailyInputEnabled_();
   const why=String(reason||'').trim();if(!why)throw new Error('DAILY_CORRECTION_REASON_REQUIRED');
   const result=validateDailyInputPayloadV1(payload);if(!result.ok)throw new Error('DAILY_INPUT_INVALID: '+JSON.stringify(result.errors));
   const p=result.normalized;assertDailyOperationalDate_(p);const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.correct');assertDailyInputEnabled_();
     const sh=ensureDailyInputSheet_(),rows=dailyRows_(sh),hash=dailyPayloadHash_(p),prior=rows.find(r=>r.submissionId===p.submissionId);
     if(prior){
       if(prior.sourceRecordId===String(recordId)&&prior.payloadHash===hash&&prior.correctionReason===why&&['SUBMITTED','APPROVED','REJECTED'].includes(prior.status))
@@ -413,10 +425,11 @@ function correctDailySubmission(recordId,payload,reason){
   }finally{lock.releaseLock();}
 }
 function voidDailySubmission(recordId,reason){
-  const user=requirePermission_('daily.void');assertDailyInputEnabled_();
+  let user=requirePermission_('daily.void');assertDailyInputEnabled_();
   const why=String(reason||'').trim();if(!why)throw new Error('DAILY_VOID_REASON_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.void');assertDailyInputEnabled_();
     const sh=ensureDailyInputSheet_(),rows=dailyRows_(sh),source=dailyFindByRecord_(rows,recordId);
     if(!source)throw new Error('DAILY_VOID_SOURCE_INVALID');
     const latest=dailyLatestLogical_(rows,dailyLogicalKey_(source));
@@ -440,6 +453,7 @@ function reopenDailySubmission(recordId,reason){
   const why=String(reason||'').trim();if(!why)throw new Error('DAILY_REOPEN_REASON_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    user=requirePermission_('daily.void');assertDailyInputEnabled_();if(!['ADMIN','SUPERVISOR'].includes(user.role))throw new Error('FORBIDDEN: daily.void');
     const sh=ensureDailyInputSheet_(),rows=dailyRows_(sh),source=dailyFindByRecord_(rows,recordId);
     if(!source||source.status!=='VOID')throw new Error('DAILY_REOPEN_SOURCE_INVALID');
     const latest=dailyLatestLogical_(rows,dailyLogicalKey_(source));
