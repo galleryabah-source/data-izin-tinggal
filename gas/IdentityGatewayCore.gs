@@ -217,6 +217,28 @@ function identityGatewayRequirePermissionV1_(sessionToken, permission) {
   return user;
 }
 
+function identityGatewayAuthorizeRpcV1_(sessionToken, rpcName) {
+  const name = String(rpcName || '').trim();
+  if (!name || name.length > 128 || typeof getRpcManifestEntryV1 !== 'function') {
+    throw new Error('RPC_MANIFEST_UNAVAILABLE');
+  }
+  const entry = getRpcManifestEntryV1(name);
+  if (!entry) throw new Error('RPC_NOT_ALLOWLISTED');
+  if (entry.access === 'public_read_only' || entry.access === 'stateless_validation') {
+    return {publicAccess:true, rpc:name, permission:null, user:null};
+  }
+  if (entry.access === 'web_entrypoint') throw new Error('RPC_ENTRYPOINT_NOT_DISPATCHABLE');
+  if (entry.access === 'self_scope') {
+    const user = identityGatewayResolveSessionV1_(sessionToken);
+    return {publicAccess:false, rpc:name, permission:null, user};
+  }
+  if (entry.access === 'uat_protected') throw new Error('RPC_UAT_ONLY');
+  if (entry.access !== 'protected' || !entry.permission) throw new Error('RPC_POLICY_INVALID');
+  const user = identityGatewayResolveSessionV1_(sessionToken);
+  if (!user.permissions.includes(String(entry.permission))) throw new Error('FORBIDDEN');
+  return {publicAccess:false, rpc:name, permission:entry.permission, user};
+}
+
 function identityGatewayRequireBackOfficeV1_(sessionToken) {
   const user = identityGatewayResolveSessionV1_(sessionToken);
   if (!['ADMIN','SUPERVISOR'].includes(user.role)) throw new Error('BACKOFFICE_ACCESS_DENIED');
