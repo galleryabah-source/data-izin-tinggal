@@ -198,3 +198,11 @@ The invitation contract test covers the lock-protected compensation and the rede
 - Production deploy job: SKIPPED (pull request)
 
 This remains a source-level/contract verification. It does not prove live Gmail delivery semantics or end-to-end Google Sign-In in the Apps Script production runtime.
+
+### Trusted server-side RPC identity context — 2026-12-29
+
+Added a server-only identity context seam to `Auth.gs`. When a future static dispatcher sets `INTAL_RPC_IDENTITY_CONTEXT_V1_` after successful session and manifest authorization, existing `getCurrentUser_`, `requirePermission_`, and `requireBackOfficeAccess_` guards consume that trusted principal and preserve the existing permission checks. Browser arguments cannot directly set Apps Script server globals.
+
+Contract coverage verifies that a Gmail session principal can pass the legacy guard path, that missing permissions remain denied, and that an OPERATOR cannot gain back-office access.
+
+**Important boundary:** no production RPC dispatcher sets this context yet, and the browser still calls legacy `google.script.run` functions directly. This is a compatibility seam, not a completed security cutover. Do not enable it as a standalone authentication mechanism.
