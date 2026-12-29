@@ -35,6 +35,15 @@ const context={
   computeDigest:(_alg,value)=>[...crypto.createHash('sha256').update(String(value),'utf8').digest()],
   base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url')
  },
+ getRpcManifestEntryV1:name=>({
+  'getDailyBootstrap':{access:'protected',permission:'daily.read'},
+  'adminCreateUser':{access:'protected',permission:'admin.users'},
+  'getPublicTvPassportDashboard':{access:'public_read_only',permission:null},
+  'validateDailyInputPayloadV1':{access:'stateless_validation',permission:null},
+  'doGet':{access:'web_entrypoint',permission:null},
+  'getMyPermissions':{access:'self_scope',permission:null},
+  'getWorkspaceIdentityUatProbeV1':{access:'uat_protected',permission:'workspace.uat.probe'}
+ })[name]||null,
  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}
 };
 vm.createContext(context);
@@ -42,6 +51,13 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'u
 const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
 assert.equal(resolved.userId,'user-1');
 assert.equal(resolved.email,'operator@gmail.com');
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getDailyBootstrap').permission",context),'daily.read');
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'adminCreateUser')",context),/FORBIDDEN/);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getPublicTvPassportDashboard').publicAccess",context),true);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'validateDailyInputPayloadV1').publicAccess",context),true);
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'doGet')",context),/RPC_ENTRYPOINT_NOT_DISPATCHABLE/);
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getWorkspaceIdentityUatProbeV1')",context),/RPC_UAT_ONLY/);
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'unknownRpc')",context),/RPC_NOT_ALLOWLISTED/);
 assert.deepEqual(Array.from(resolved.permissions),['daily.read','daily.draft']);
 assert.equal(vm.runInContext("identityGatewayReadRolePermissionsV1_('OPERATOR').join(',')",context),'daily.read,daily.draft');
 assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_("wrong-token")',context),/SESSION_INVALID/);
