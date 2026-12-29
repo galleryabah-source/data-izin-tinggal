@@ -44,6 +44,13 @@ const redeemBody = source.slice(source.indexOf('function identityGatewayRedeemIn
 assert.ok(redeemBody.includes('sessions.appendRow([sessionDigest,userId,identity.email,identity.subject'), 'Invitation redemption persists session within the redemption lock');
 assert.ok(redeemBody.indexOf('sessions.appendRow(') < redeemBody.indexOf('invites.getRange(match.index,8).setValue'), 'Invitation is marked redeemed only after session persistence');
 assert.ok(!redeemBody.includes('identityGatewayIssueSessionV1_('), 'Invitation redemption does not acquire a nested session lock');
+assert.ok(redeemBody.includes('let createdUserRow = 0, sessionRow = 0, priorUserValues = null'), 'Redemption tracks writes for compensation');
+assert.ok(redeemBody.includes('sessionSheet.deleteRow(sessionRow)'), 'Failed redemption removes an inserted session row');
+assert.ok(redeemBody.includes('userSheet.deleteRow(createdUserRow)'), 'Failed redemption removes a newly-created user row');
+assert.ok(redeemBody.includes('userSheet.getRange(createdUserRow,1,1,priorUserValues.length).setValues([priorUserValues])'), 'Failed reactivation restores the previous user row');
+assert.ok(redeemBody.includes("inviteSheet.getRange(invitationRow,8).setValue('')"), 'Failed redemption restores invitation availability');
+assert.ok(redeemBody.includes('INVITATION_REDEMPTION_COMPENSATION_REQUIRED'), 'Failed compensation surfaces an explicit reconciliation state');
+
 const revokeInviteBody = source.slice(source.indexOf('function identityGatewayRevokeInvitationV1_'));
 assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation revocation revalidates actor after lock acquisition');
 assert.ok(revokeInviteBody.includes("currentActor.permissions.includes('admin.users')"), 'Invitation revocation rechecks admin permission');
