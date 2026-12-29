@@ -38,9 +38,13 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
   const sourcePayload = (v,requireSheet) => {
     obj(v,['datasetKey','spreadsheetId','sheetName','sourcePeriod','maxRows','maxColumns'],2048,false);
     if (!['RESIDENCE_PERMIT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY'].includes(v.datasetKey)) fail();
+    const configuredSourceIds = {
+      RESIDENCE_PERMIT_SERVICE_MONTHLY: '1JEGcYrfWRoCyWXXqN_TBGC4fLsF-Y10bOVZPUlkkB4',
+      PASSPORT_SERVICE_MONTHLY: '1-eEQBLa_FK4S9uD05SGHDUnjJuN7rEEhOCE1MC3S-84'
+    };
     if (v.spreadsheetId !== undefined && v.spreadsheetId !== null) {
       str(v.spreadsheetId,20,120,false);
-      if (!/^[A-Za-z0-9_-]{20,120}$/.test(v.spreadsheetId)) fail();
+      if (v.spreadsheetId !== configuredSourceIds[v.datasetKey]) fail();
     }
     if (requireSheet) str(v.sheetName,1,120,false);
     else str(v.sheetName,0,120,true);
