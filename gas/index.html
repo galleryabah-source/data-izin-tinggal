@@ -563,7 +563,7 @@ async function handleGatewayGoogleCredentialV1(response){
     try{const next=await call('beginGoogleIdentitySignInV1');INTAL_GATEWAY_NONCE_V1=next.nonce;if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.initialize({client_id:(await call('getGoogleIdentityClientConfigV1')).clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1});}catch(refreshError){}
   }finally{INTAL_GATEWAY_LOGIN_BUSY_V1=false;}
 }
-async async function submitIdentityInvitationV1(){
+async function submitIdentityInvitationV1(){
   const email=String(document.getElementById('identityInviteEmail')?.value||'').trim().toLowerCase();
   const displayName=String(document.getElementById('identityInviteName')?.value||'').trim();
   const role=String(document.getElementById('identityInviteRole')?.value||'OPERATOR').toUpperCase();
