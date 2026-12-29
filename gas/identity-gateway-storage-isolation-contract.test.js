@@ -72,6 +72,19 @@ assert.ok(source.includes("if (storageContext.environment === 'PRODUCTION')") &&
  'Permission migrations must be production-only');
 const configSource=fs.readFileSync(require('node:path').join(__dirname,'Config.gs'),'utf8');
 assert.ok(configSource.includes('IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED'), 'Central getDb_ must block business storage in identity-only UAT');
+const businessStorageFiles=[
+ 'DailyInputService.gs','KanwilPersistenceService.gs','KanwilStagingService.gs',
+ 'SourceConnectorService.gs','BackupService.gs','BackupRecoveryService.gs','Code.gs'
+];
+for(const file of businessStorageFiles){
+ const content=fs.readFileSync(require('node:path').join(__dirname,file),'utf8');
+ assert.doesNotMatch(content,/SpreadsheetApp\\.openById\\(/,
+  file+' must route direct spreadsheet opens through the guarded business storage helper');
+}
+assert.match(configSource,/function identityGatewayOpenBusinessSpreadsheetByIdV1_\\(spreadsheetId\\)[\\s\\S]*identityGatewayAssertBusinessStorageAllowedV1_\\(\\)[\\s\\S]*SpreadsheetApp\\.openById\\(id\\)/,
+ 'Direct business spreadsheet opens must pass through the UAT storage guard');
+assert.match(fs.readFileSync(require('node:path').join(__dirname,'Code.gs'),'utf8'),/function setupApp_\\(\\)\\{\\s*identityGatewayAssertBusinessStorageAllowedV1_\\(\\);/,
+ 'setupApp_ must reject identity-only UAT before active spreadsheet fallback');
 const authSource=fs.readFileSync(require('node:path').join(__dirname,'Auth.gs'),'utf8');
 const auditSource=fs.readFileSync(require('node:path').join(__dirname,'AuditService.gs'),'utf8');
 assert.match(authSource,/identityStorage = typeof identityGatewayGetStorageV1_ === 'function' \? identityGatewayGetStorageV1_\(\) : getDb_\(\)/,
