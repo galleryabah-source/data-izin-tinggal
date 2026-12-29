@@ -119,3 +119,21 @@ Selection policy:
 4. Deploy the same code as a separate UAT deployment and record its exact `/exec` URL.
 5. Verify runtime URL resolution with a read-only diagnostic before enabling any invitation or session mutation.
 6. Run PG-UAT cases only after the diagnostic proves UAT selection; compare canonical production checksums/row counts before and after.
+
+### Source-level provider implementation and CI — 2026-12-29
+
+Implemented in `gas/IdentityGatewayCore.gs`:
+- Added `identityGatewayStorageContextV1_()` and `identityGatewayGetStorageV1_()`.
+- All Identity Gateway reads/writes now use the provider; the only direct `getDb_()` call remaining in this file is the explicit PRODUCTION branch inside the provider.
+- UAT fixture checks require pre-existing `USERS` and `PERMISSIONS` tabs and required headers; missing fixtures fail closed.
+- UAT permission lookup reads only the synthetic permission fixture and skips production permission migrations.
+- Production still uses canonical `getDb_()` and preserves existing permission migrations.
+- Added a VM contract that verifies UAT uses only the synthetic spreadsheet, production uses only canonical storage, browser query parameters do not affect provider selection, and unknown/unavailable/ambiguous/misconfigured contexts fail closed.
+- Updated the session runtime contract to stub the trusted production deployment context and permission migrations.
+
+CI on implementation head `74ffe638016bb63d8f6a26c3a06a314bad526b27`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+The provider is not yet runtime-certified. In particular, `ScriptApp.getService().getUrl()` must be observed from both actual deployments to prove it returns a distinct URL for the currently executing deployment. Until that is verified, do not configure UAT properties, execute invitation/session writes, merge, or deploy.
