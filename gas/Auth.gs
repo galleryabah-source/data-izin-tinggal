@@ -115,7 +115,8 @@ function adminCreateUser(email,displayName,role){
       if(!identity.domain||!domains.includes(targetDomain))throw new Error('WORKSPACE_DOMAIN_NOT_ALLOWED');
     }
 
-    const sh=getDb_().getSheetByName(SHEETS.USERS);
+    const identityStorage = typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
+    const sh=identityStorage.getSheetByName(SHEETS.USERS);
     const values=sh.getDataRange().getValues();
     const headers=values[0]||[];
     const emailIndex=headers.indexOf('email');
