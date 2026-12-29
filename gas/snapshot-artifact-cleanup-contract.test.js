@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync('gas/BackupService.gs','utf8');
+const passportSource=fs.readFileSync('gas/PassportGovernanceService.gs','utf8');
 function body(name){
   const start=source.indexOf('function '+name+'(');
   assert(start>=0,'missing '+name);
@@ -47,6 +48,24 @@ for (const name of ['createResidencePermitSnapshotLocked_']) {
   assert(creator.includes('backup=SpreadsheetApp.create(filename);'),'Spreadsheet creation is inside cleanup guard');
   assert(creator.includes("+'_'+snapshotId;"),'snapshot filename includes unique logical UUID');
   assert(creator.includes('invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount}'),'cleanup receives unique filename fallback');
+}
+
+function bodyFrom(src,name){
+  const start=src.indexOf('function '+name+'(');
+  assert(start>=0,'missing '+name);
+  const end=src.indexOf('\\nfunction ',start+10);
+  return src.slice(start,end<0?src.length:end);
+}
+for(const [src,name] of [
+  [source,'createResidencePermitSnapshotLocked_'],
+  [passportSource,'createPassportServiceSnapshotLocked_'],
+  [passportSource,'createPassportServiceMonthly2025SnapshotLocked_']
+]){
+  const creator=bodyFrom(src,name);
+  assert(creator.includes('backup=SpreadsheetApp.create(filename);'),name+': create call is guarded');
+  assert(creator.includes("+'_'+snapshotId;"),name+': filename carries UUID uniqueness');
+  assert(creator.includes('invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount}'),name+': cleanup receives filename fallback');
+  assert(creator.includes("SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename)"),name+': failure returns artifact ID or exact unique filename');
 }
 
 console.log('Snapshot artifact cleanup contract passed.');
