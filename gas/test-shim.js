@@ -28,7 +28,7 @@ const readinessCode=dailyInputCode.slice(readinessStart,readinessEnd);
 assert(!readinessCode.includes('insertSheet(')&&!readinessCode.includes('setValues(')&&!readinessCode.includes('setFrozenRows('),'Daily staging readiness check is read-only');
 assert(dailyInputCode.includes("function provisionDailyInputStorageV1()")&&dailyInputCode.includes("requirePermission_('admin.config')"),'Daily staging provisioning is explicit and admin-authorized');
 const routeCode=read('Code.gs');
-assert(routeCode.includes("view!=='tv'&&view!=='tv-mobile'"),'INTAL TV Mobile remains in the same public read-only view access path');
+assert(routeCode.includes("const allowedViews=['daily','tv','tv-mobile','kanwil']"),'TV Mobile remains an explicitly allowlisted shell route');
 assert(routeCode.includes("view==='tv-mobile'?'tv-mobile'"),'doGet routes tv-mobile to its separate template');
 assert(mobileHtml.includes('data-nav="menu"')&&mobileHtml.includes('data-nav="services"'),'Mobile has persistent bottom navigation');
 assert(mobileHtml.includes('body[data-screen="home"] .status')&&mobileHtml.includes("document.body.dataset.screen='home';"),'Mobile initializes and scopes app chrome by active screen');
