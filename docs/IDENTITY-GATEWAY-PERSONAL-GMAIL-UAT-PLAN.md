@@ -1,0 +1,94 @@
+# Personal Gmail Identity Gateway — Isolated Runtime UAT Plan
+
+**Status:** BLOCKED — runtime UAT must not be executed against the current shared identity storage.
+**Target architecture:** One existing INTAL Apps Script project; one canonical production deployment.
+**Identity model:** Google Identity Services ID token + ADMIN-issued, single-use email invitation.
+**Timezone:** Asia/Jakarta.
+
+## 1. Release-critical finding
+
+The existing WorkspaceIdentityUat.gs probe is not a valid runtime test for the selected personal-Gmail invitation architecture:
+- It authenticates through Session.getActiveUser() and a Workspace-domain allowlist.
+- It uses the UAT-only spreadsheet property for its own read-only probe.
+- It does not execute Google Identity Services ID-token verification, invitation delivery/redemption, or the production Identity Gateway session lifecycle.
+
+More importantly, the actual invitation and session implementation currently uses getDb_():
+- identityGatewayEnsureStorageV1_()
+- identityGatewayCreateInvitationV1_()
+- identityGatewayRedeemInvitationV1_()
+- identityGatewayIssueSessionV1_()
+- identityGatewayFindUserByEmailV1_()
+- session resolve/revoke and role-permission lookup
+
+Those functions therefore target the canonical INTAL spreadsheet configured by SPREADSHEET_ID.
+
+A second deployment from the same Apps Script project shares project Script Properties and source code. Creating a second deployment alone does not isolate invitation, user, permission, or session writes. Running the current invitation flow in such a deployment could write test users, invitations, and sessions into canonical production storage. This is prohibited.
+
+## 2. Mandatory storage isolation work before UAT
+
+Implement a server-controlled identity-storage provider that supports:
+- PRODUCTION: existing canonical getDb_() storage; default behavior must remain unchanged.
+- UAT: explicitly isolated synthetic spreadsheet storage; never fall back to SPREADSHEET_ID or canonical getDb_().
+
+The environment selector must be derived from a trusted server-side deployment context, not from a browser argument, query parameter, hash, or user-supplied RPC argument. If the runtime cannot reliably distinguish the UAT deployment from production, fail closed and do not enable UAT writes.
+
+All Identity Gateway reads and writes must use the same injected storage provider for a complete request. The selected provider must cover USERS, PERMISSIONS, IDENTITY_INVITATIONS, and IDENTITY_SESSIONS. Public OAuth client configuration may be shared only if it is intentionally the same client ID and does not expose a secret. No UAT execution may modify production Script Properties.
+
+Add tests proving:
+- UAT provider never calls canonical getDb_() or opens SPREADSHEET_ID.
+- Production provider remains canonical and unchanged.
+- Browser arguments cannot select or override storage mode.
+- Unknown/ambiguous deployment context fails closed.
+- UAT invitations, redeemed users, sessions, revocations, and permission reads all stay in the synthetic spreadsheet.
+- UAT cleanup cannot target canonical resources.
+- Concurrent redemption and compensation remain atomic within the selected store.
+
+Do not create a second Apps Script project unless the project owner explicitly changes the one-project architecture decision.
+
+## 3. UAT resources after isolation is implemented
+
+Use only a dedicated synthetic spreadsheet with USERS and PERMISSIONS fixtures; dedicated IDENTITY_INVITATIONS and IDENTITY_SESSIONS tabs; test Gmail accounts controlled by the owner and designated testers; the configured Google OAuth Web Client ID and authorized JavaScript origin appropriate to the UAT web app; and a separately created UAT deployment of the existing Apps Script project with a verified server-side UAT execution context.
+
+Never use real employee accounts, production user records, production invitations, production sessions, or the canonical spreadsheet.
+
+## 4. Runtime cases
+
+| ID | Scenario | Expected |
+|---|---|---|
+| PG-UAT-01 | OAuth client configuration | Correct public client ID; no client secret exposed |
+| PG-UAT-02 | Google sign-in nonce issue | Unique nonce with bounded expiry |
+| PG-UAT-03 | Valid Google ID token | Issuer, audience, expiry, issued-at, email_verified, subject and nonce verified |
+| PG-UAT-04 | Invalid audience / issuer / signature / expiry | Rejected |
+| PG-UAT-05 | Nonce replay | Rejected |
+| PG-UAT-06 | ADMIN issues invitation | Only permitted roles; token emailed once; raw token never returned or stored |
+| PG-UAT-07 | Mail delivery failure | Invitation revoked/compensated; no active unusable invite |
+| PG-UAT-08 | Correct invited Gmail redeems token | Synthetic user and session created atomically |
+| PG-UAT-09 | Different Gmail redeems token | Email mismatch; no user/session mutation |
+| PG-UAT-10 | Expired/replayed/revoked invitation | Rejected |
+| PG-UAT-11 | Existing active account | Duplicate activation rejected |
+| PG-UAT-12 | Session expiry/revocation | Protected RPC denied |
+| PG-UAT-13 | Disabled user | Session rejected |
+| PG-UAT-14 | Direct protected RPC without Gateway context | Rejected |
+| PG-UAT-15 | Permission removed | Next protected call denied |
+| PG-UAT-16 | Role-specific navigation | Only permitted pages visible and accessible |
+| PG-UAT-17 | Daily Input lifecycle | Read, draft, submit, review, correction and history behave according to role |
+| PG-UAT-18 | Import / Dashboard / GIS / INTAL TV | Data loads and route navigation remains stable |
+| PG-UAT-19 | Logout | Session revoked; browser credential cleared; back navigation does not restore access |
+| PG-UAT-20 | Storage isolation | Every UAT mutation confined to synthetic spreadsheet; canonical production checksums and row counts unchanged |
+
+## 5. Release exit criteria
+
+- All PG-UAT cases pass with correlation IDs and Asia/Jakarta timestamps.
+- Storage provider selection is proven server-side and cannot be client-overridden.
+- Canonical spreadsheet, Script Properties, production deployment ID/version and production user/session data remain unchanged during UAT.
+- Invitation email delivery and one-time redemption are verified with controlled test Gmail accounts.
+- ADMIN/SUPERVISOR/OPERATOR/VIEWER/AUDITOR route and RPC authorization are verified.
+- Browser runtime confirms navigation and data rendering; source-level CI alone is insufficient.
+- Independent review completed.
+- Rollback target and procedure are verified before production cutover.
+
+## 6. Current decision
+
+Do not deploy PR #455 to production yet. The current code passes source-level CI, but the selected personal-Gmail runtime UAT cannot safely run on a second deployment while identity functions still resolve storage through canonical getDb_().
+
+The next engineering task is to implement and test the trusted storage-provider boundary. Until that boundary exists and its deployment-context selection is proven, keep PR #455 Draft, do not merge, do not run invitation redemption against production, and do not change canonical production data or Script Properties.
