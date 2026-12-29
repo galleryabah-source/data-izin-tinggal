@@ -143,12 +143,13 @@ function setSnapshotManifestStatusV1_(manifest,status){
   manifest.getRange(matches[0],2).setValue(status);
   SpreadsheetApp.flush();
 }
-function trashSnapshotArtifactByUniqueNameV1_(filename){
-  const name=String(filename||'').trim();
-  if(!name)return false;
+function trashSnapshotArtifactByUniqueNameV1_(filename,folderId){
+  const name=String(filename||'').trim(),folder=String(folderId||'').trim();
+  if(!name||!folder)return false;
   try{
     const escaped=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    const files=DriveApp.searchFiles("title = '"+escaped+"' and trashed = false");
+    const escapedFolder=folder.replace(/'/g,"\\'");
+    const files=DriveApp.searchFiles("'"+escapedFolder+"' in parents and title = '"+escaped+"' and trashed = false");
     if(!files.hasNext())return false;
     const file=files.next();
     if(files.hasNext())return false;
@@ -162,12 +163,12 @@ function trashSnapshotArtifactV1_(backupId){
   catch(cleanupError){return false;}
 }
 function invalidateSnapshotArtifactV1_(p,status,action,details){
-  const x=p||{},backupId=String(x.backupId||'').trim(),filename=String(x.filename||(details&&details.filename)||'').trim();
+  const x=p||{},backupId=String(x.backupId||'').trim(),filename=String(x.filename||(details&&details.filename)||'').trim(),folderId=String(x.folderId||(details&&details.folderId)||'').trim();
   let manifestMarked=!x.manifest,auditRecorded=false,cleanupSucceeded=false;
   if(x.manifest){try{setSnapshotManifestStatusV1_(x.manifest,status);manifestMarked=true;}catch(markerError){}}
   try{appendAudit_(action,x.datasetKey,backupId,x.rowCount,'FAILED',JSON.stringify(Object.assign({},details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId,filename})));auditRecorded=true;}catch(auditError){}
   if(backupId)cleanupSucceeded=trashSnapshotArtifactV1_(backupId);
-  if(!cleanupSucceeded)cleanupSucceeded=trashSnapshotArtifactByUniqueNameV1_(filename);
+  if(!cleanupSucceeded)cleanupSucceeded=trashSnapshotArtifactByUniqueNameV1_(filename,folderId);
   return {manifestMarked,auditRecorded,cleanupSucceeded,complete:manifestMarked&&auditRecorded&&cleanupSucceeded};
 }
 function snapshotRollbackCompletedV1_(result){
@@ -308,7 +309,7 @@ function createResidencePermitSnapshotLocked_(){
     const message=String(error&&error.message||error);
     // Once finalization starts, its own failure path owns rollback/reconciliation.
     if(finalizationStarted)throw error;
-    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,folderId:cfg.folderId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
     if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+(backupId||filename));
     throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename));
   }

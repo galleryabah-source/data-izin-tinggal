@@ -33,11 +33,12 @@ function nameTrashHarness(options={}){
     {searchFiles:query=>{calls.push(['searchFiles',query]);cursor=0;return {hasNext:()=>cursor<files.length,next:()=>files[cursor++]};}},
     {flush:()=>calls.push(['flush'])}
   );
-  return {run:()=>api("BACKUP_DATASET_20261229_uuid-unique"),calls};
+  return {run:()=>api("BACKUP_DATASET_20261229_uuid-unique","backup-folder-1"),calls};
 }
 const unique=nameTrashHarness({matches:['file-unique']});
 assert.equal(unique.run(),true,'exactly one unique-name match is safely trashed');
 assert(unique.calls.some(call=>call[0]==='setTrashed'&&call[1]==='file-unique'&&call[2]===true));
+assert(unique.calls.some(call=>call[0]==='searchFiles'&&call[1].includes("'backup-folder-1' in parents")),'fallback cleanup is restricted to the configured backup folder');
 const missing=nameTrashHarness({matches:[]});
 assert.equal(missing.run(),false,'no match is surfaced for reconciliation');
 const ambiguous=nameTrashHarness({matches:['file-a','file-b']});
@@ -64,7 +65,7 @@ for(const [src,name] of [
   const creator=bodyFrom(src,name);
   assert(creator.includes('backup=SpreadsheetApp.create(filename);'),name+': create call is guarded');
   assert(creator.includes("+'_'+snapshotId;"),name+': filename carries UUID uniqueness');
-  assert(creator.includes('invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount}'),name+': cleanup receives filename fallback');
+  assert(creator.includes('invalidateSnapshotArtifactV1_({manifest,backupId,filename,folderId:cfg.folderId,datasetKey,snapshotId,rowCount}'),name+': cleanup receives filename and configured folder fallback');
   assert(creator.includes("SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename)"),name+': failure returns artifact ID or exact unique filename');
 }
 
@@ -77,7 +78,7 @@ function invalidationHarness(options={}){
   ()=>{events.push('trashById');return options.failTrash===true?false:true;},
   ()=>{events.push('trashByName');return options.nameTrash===true;}
  );
- return {run:()=>api({manifest:{},backupId:'snapshot-1',filename:'unique-name'},'FAILED','CREATE',{reason:'test'}),events};
+ return {run:()=>api({manifest:{},backupId:'snapshot-1',filename:'unique-name',folderId:'backup-folder-1'},'FAILED','CREATE',{reason:'test'}),events};
 }
 const full=invalidationHarness();
 assert.equal(full.run().complete,true,'rollback is complete only when manifest, audit, and cleanup succeed');

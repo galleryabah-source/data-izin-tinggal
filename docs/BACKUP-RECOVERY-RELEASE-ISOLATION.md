@@ -575,3 +575,8 @@ Code/test head `0a07d57aaa9c43e4ce5453e464c9aa59ac0839d9`:
 - Deploy Google Apps Script run [52421890005](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52421890005): validation and full `npm test` **success**; production deployment job **skipped** for pull-request event.
 
 A prior intermediate attempt at head `ae95eb36ae6dff55d8efefdf8fa808ebf07f0f68` failed because the finalizer test harness had not yet injected the new completion classifier. The harness was corrected and the subsequent complete test run passed. No production data or files were modified.
+
+
+## Cleanup search scope restriction — 2026-12-29
+
+The unknown-handle compensation fallback now requires the configured backup folder ID and searches only for an exact title match inside that folder (`'<folderId>' in parents`). It refuses to search or delete by filename when the folder ID is absent. All three snapshot creation paths pass the configured folder into compensation. Contract coverage asserts the parent-folder query constraint. This is still a source/contract result; Apps Script Drive query semantics and permissions require execution in the deployed environment.
