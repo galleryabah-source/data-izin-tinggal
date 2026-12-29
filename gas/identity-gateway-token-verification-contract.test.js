@@ -45,6 +45,68 @@ const context = {
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8'),context);
 
+const TEST_INVITATION_DIGEST = 'A'.repeat(43);
+const originalIssueNonce = context.issueGoogleIdentityNonceV1_;
+const originalVerifyGoogleIdToken = context.verifyGoogleIdTokenV1_;
+context.issueGoogleIdentityNonceV1_ = (digest = TEST_INVITATION_DIGEST) => originalIssueNonce(digest);
+context.verifyGoogleIdTokenV1_ = (idToken, nonce, digest = TEST_INVITATION_DIGEST) => originalVerifyGoogleIdToken(idToken, nonce, digest);
+
+// Public nonce issuance requires a real, pending invitation and binds the
+// nonce cache record to that invitation's SHA-256 digest.
+const invitationToken = 'invitation-token-'.padEnd(64,'x');
+const invitationDigest = vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(invitationToken)+')',context);
+let invitationRows = [[
+  'invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at'
+],[
+  invitationDigest,'operator@gmail.com','OPERATOR','Operator','admin-1',
+  new Date().toISOString(),new Date(Date.now()+3600000).toISOString(),'',''
+]];
+context.identityGatewayEnsureStorageV1_ = createIfMissing => {
+  assert.equal(createIfMissing,false,'Public sign-in validation must not create or migrate identity storage');
+};
+context.identityGatewayGetStorageV1_ = () => ({
+  getSheetByName: name => name === 'IDENTITY_INVITATIONS'
+    ? {getDataRange:()=>({getValues:()=>invitationRows})}
+    : null
+});
+assert.throws(
+  () => vm.runInContext('beginGoogleIdentitySignInV1("invalid")',context),
+  /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
+);
+const boundNonce = vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context);
+const boundNonceKey = 'INTAL_GID_NONCE_V1_'+vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(boundNonce.nonce)+')',context);
+assert.equal(cache.get(boundNonceKey),invitationDigest,'Issued nonce is bound to the pending invitation digest');
+assert.throws(
+  () => vm.runInContext('consumeGoogleIdentityNonceV1_('+JSON.stringify(boundNonce.nonce)+','+JSON.stringify(TEST_INVITATION_DIGEST)+')',context),
+  /IDENTITY_NONCE_INVITATION_MISMATCH/
+);
+assert.equal(cache.get(boundNonceKey),invitationDigest,'Wrong-invitation nonce attempt does not consume the valid nonce');
+vm.runInContext('consumeGoogleIdentityNonceV1_('+JSON.stringify(boundNonce.nonce)+','+JSON.stringify(invitationDigest)+')',context);
+assert.equal(cache.has(boundNonceKey),false,'Correct invitation binding consumes the nonce exactly once');
+
+const validInvitationRow = invitationRows[1];
+invitationRows = [invitationRows[0], {...validInvitationRow, redeemed_at:new Date().toISOString()}];
+assert.throws(
+  () => vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context),
+  /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
+);
+invitationRows = [invitationRows[0], {...validInvitationRow, revoked_at:new Date().toISOString()}];
+assert.throws(
+  () => vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context),
+  /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
+);
+invitationRows = [invitationRows[0], {...validInvitationRow, expires_at:new Date(Date.now()-1000).toISOString()}];
+assert.throws(
+  () => vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context),
+  /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
+);
+invitationRows = [invitationRows[0], validInvitationRow, validInvitationRow];
+assert.throws(
+  () => vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context),
+  /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
+);
+invitationRows = [invitationRows[0], validInvitationRow];
+
 const nonceResult = vm.runInContext('issueGoogleIdentityNonceV1_()',context);
 assert.equal(nonceResult.expiresIn,300);
 const nonce = nonceResult.nonce;
