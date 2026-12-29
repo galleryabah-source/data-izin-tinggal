@@ -116,6 +116,58 @@ function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
   });
 }
 
+const IDENTITY_STORAGE_V1_ = Object.freeze({
+  PRODUCTION_URL_PROPERTY: 'INTAL_PRODUCTION_WEBAPP_URL',
+  UAT_URL_PROPERTY: 'INTAL_UAT_WEBAPP_URL',
+  UAT_SPREADSHEET_PROPERTY: 'INTAL_UAT_SPREADSHEET_ID'
+});
+
+/**
+ * Select identity storage only from the executing Apps Script deployment URL.
+ * Never accept environment or spreadsheet identifiers from browser/RPC input.
+ * Both deployment URLs must be configured explicitly; unknown context fails closed.
+ */
+function identityGatewayStorageContextV1_() {
+  const props = PropertiesService.getScriptProperties();
+  const productionUrl = String(props.getProperty(IDENTITY_STORAGE_V1_.PRODUCTION_URL_PROPERTY) || '').trim();
+  const uatUrl = String(props.getProperty(IDENTITY_STORAGE_V1_.UAT_URL_PROPERTY) || '').trim();
+  const uatSpreadsheetId = String(props.getProperty(IDENTITY_STORAGE_V1_.UAT_SPREADSHEET_PROPERTY) || '').trim();
+  let runtimeUrl = '';
+  try {
+    runtimeUrl = String(ScriptApp.getService().getUrl() || '').trim();
+  } catch (error) {
+    throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_UNAVAILABLE');
+  }
+  if (!runtimeUrl || !productionUrl || !uatUrl) throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_NOT_CONFIGURED');
+  const normalize = value => String(value || '').trim().replace(/[?#].*$/, '').replace(/\\/$/, '');
+  const current = normalize(runtimeUrl);
+  const production = normalize(productionUrl);
+  const uat = normalize(uatUrl);
+  if (!current || production === uat) throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_AMBIGUOUS');
+  if (current === uat) {
+    const canonicalId = String(props.getProperty('SPREADSHEET_ID') || '').trim();
+    if (!uatSpreadsheetId || !/^[a-zA-Z0-9_-]{20,}$/.test(uatSpreadsheetId) ||
+        !canonicalId || uatSpreadsheetId === canonicalId) {
+      throw new Error('IDENTITY_UAT_STORAGE_NOT_ISOLATED');
+    }
+    return {environment:'UAT', spreadsheetId:uatSpreadsheetId};
+  }
+  if (current === production) return {environment:'PRODUCTION', spreadsheetId:null};
+  throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_UNKNOWN');
+}
+
+function identityGatewayGetStorageV1_() {
+  const context = identityGatewayStorageContextV1_();
+  if (context.environment === 'UAT') {
+    const spreadsheet = SpreadsheetApp.openById(context.spreadsheetId);
+    if (!spreadsheet || String(spreadsheet.getId()) !== context.spreadsheetId) {
+      throw new Error('IDENTITY_UAT_STORAGE_UNAVAILABLE');
+    }
+    return spreadsheet;
+  }
+  return getDb_();
+}
+
 const IDENTITY_SESSION_V1_ = Object.freeze({
   SESSION_SHEET: 'IDENTITY_SESSIONS',
   INVITE_SHEET: 'IDENTITY_INVITATIONS',
@@ -131,7 +183,7 @@ function identityGatewayRandomTokenV1_() {
 
 function identityGatewayEnsureStorageV1_(createIfMissing) {
   const allowCreate = createIfMissing !== false;
-  const ss = getDb_();
+  const ss = identityGatewayGetStorageV1_();
   const schemas = {
     IDENTITY_SESSIONS: ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
     IDENTITY_INVITATIONS: ['invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at']
@@ -151,7 +203,7 @@ function identityGatewayEnsureStorageV1_(createIfMissing) {
 }
 
 function identityGatewayFindUserByEmailV1_(email) {
-  const sh = getDb_().getSheetByName(SHEETS.USERS);
+  const sh = identityGatewayGetStorageV1_().getSheetByName(SHEETS.USERS);
   if (!sh) throw new Error('USERS_SCHEMA_INVALID');
   const values = sh.getDataRange().getValues();
   if (!values.length) throw new Error('USERS_SCHEMA_INVALID');
@@ -197,8 +249,13 @@ function identityGatewayIssueSessionV1_(identity) {
 }
 
 function identityGatewayReadRolePermissionsV1_(role) {
-  if (typeof ensureDailyPermissionMigration_ === 'function') ensureDailyPermissionMigration_();
-  if (typeof ensureBackOfficePermissionMigration_ === 'function') ensureBackOfficePermissionMigration_();
+  const storageContext = identityGatewayStorageContextV1_();
+  // Production retains the established permission migrations. UAT must use
+  // pre-seeded synthetic permission rows and must never mutate canonical setup.
+  if (storageContext.environment === 'PRODUCTION') {
+    if (typeof ensureDailyPermissionMigration_ === 'function') ensureDailyPermissionMigration_();
+    if (typeof ensureBackOfficePermissionMigration_ === 'function') ensureBackOfficePermissionMigration_();
+  }
   const normalized = String(role || '').trim().toUpperCase();
   if (!normalized) throw new Error('SESSION_ROLE_INVALID');
   const sh = getDb_().getSheetByName(SHEETS.PERMISSIONS);
@@ -554,7 +611,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0;
   try {
     identityGatewayEnsureStorageV1_();
-    const db = getDb_();
+    const db = identityGatewayGetStorageV1_();
     inviteSheet = db.getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
     const inviteValues = inviteSheet.getDataRange().getValues();
     const matches = [];
