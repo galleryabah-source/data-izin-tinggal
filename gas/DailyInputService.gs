@@ -311,10 +311,14 @@ function assertDailyOperationalDate_(p){
   if(p.operationalDate<today&&!String(p.lateEntryReason||'').trim())throw new Error('DAILY_LATE_ENTRY_REASON_REQUIRED');
 }
 
+function parseDailyNarrativeReportV1(rawText){
+ requirePermission_('daily.read');
+ return parseDailyNarrativeReportCoreV1_(rawText);
+}
 function dailyAppendSourceEvidence_(user,recordId,p,rawText){
  const source=String(rawText==null?'':rawText);
  if(!source.trim())return null;
- const parsed=parseDailyNarrativeReportV1(source);
+ const parsed=parseDailyNarrativeReportCoreV1_(source);
  if(!parsed.ok)throw new Error('DAILY_SOURCE_PARSE_FAILED: '+(parsed.errors||[]).join('; '));
  if(parsed.serviceFamily!==p.serviceFamily||parsed.serviceFamily!=='PASSPORT')
   throw new Error('DAILY_SOURCE_SERVICE_FAMILY_MISMATCH');
