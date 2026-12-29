@@ -58,7 +58,7 @@ function resolveConfiguredGoogleSourceSpreadsheetId_(payload,configured){
 
 function openGoogleSourceSpreadsheet_(spreadsheetId){
   try{
-    return SpreadsheetApp.openById(spreadsheetId);
+    return identityGatewayOpenBusinessSpreadsheetByIdV1_(spreadsheetId);
   }catch(error){
     const message=String(error&&error.message||error||'').toLowerCase();
     const accessLike=/permission|access|not found|does not exist|invalid|illegal spreadsheet|spreadsheet id|key/.test(message);
