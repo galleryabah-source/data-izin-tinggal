@@ -37,6 +37,11 @@ assert(html.includes('function setGatewaySessionV1(sessionToken)'),'browser Iden
 assert(html.includes('function clearGatewaySessionV1()'),'browser Identity Gateway logout cleanup exists');
 assert(html.includes('identityGatewayDispatchRpcV1(token,fn,args)'),'browser RPC bridge forwards calls through the static dispatcher when a session is present');
 assert(html.includes('if(token)return callGatewayV1(fn,...args)'),'authenticated browser calls prefer the Gateway bridge');
+assert(html.includes('const INTAL_GATEWAY_PUBLIC_RPC_V1=Object.freeze(new Set(['),'unauthenticated direct RPC is restricted to an explicit public allowlist');
+assert(html.includes("return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'))"),'protected RPC calls fail closed without a Gateway session');
+assert(!html.includes(")[fn](...args)"),'legacy arbitrary-name RPC fallback is removed');
+assert(html.includes("'getGoogleIdentityClientConfigV1','beginGoogleIdentitySignInV1','redeemGoogleInvitationV1'"),'only onboarding methods are directly callable before login');
+assert(html.includes("'getPublicTvMpasporQuota','getPublicTvResidenceDashboard','getPublicTvPassportDashboard'"),'public read-only TV endpoints remain available without a back-office session');
 assert(html.includes('https://accounts.google.com/gsi/client'),'Google Identity Services library is loaded');
 assert(html.includes('google.accounts.id.initialize({client_id:config.clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1})'),'Google Sign-In binds the server-issued nonce');
 assert(html.includes("call('redeemGoogleInvitationV1',invitationToken,response.credential,INTAL_GATEWAY_NONCE_V1)"),'Google credential and invitation token are redeemed together');
