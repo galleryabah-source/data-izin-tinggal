@@ -33,6 +33,14 @@ const props={
  const store=c.context.identityGatewayGetStorageV1_();
  assert.equal(store.getId(),props.INTAL_UAT_SPREADSHEET_ID);
  assert.deepEqual(c.stats(),{canonicalCalls:0,openCalls:[props.INTAL_UAT_SPREADSHEET_ID]});
+ const configSource=fs.readFileSync(require('node:path').join(__dirname,'Config.gs'),'utf8');
+ const getDbMatch=configSource.match(/function getDb_\\(\\)\\{[\\s\\S]*?return SpreadsheetApp\\.openById\\(id\\);\\s*\\}/);
+ assert.ok(getDbMatch,'Central getDb_ must be available for runtime contract evaluation');
+ vm.runInContext(getDbMatch[0],c.context);
+ assert.throws(()=>c.context.getDb_(),/IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED/,
+  'Legacy business services must be denied access to canonical storage in UAT');
+ assert.deepEqual(c.stats(),{canonicalCalls:0,openCalls:[props.INTAL_UAT_SPREADSHEET_ID]},
+  'Direct business storage denial must not open canonical spreadsheet');
 }
 {
  const c=makeContext({scriptId:props.INTAL_PRODUCTION_SCRIPT_ID,properties:props});
@@ -62,6 +70,8 @@ assert.ok(source.includes("'redeemGoogleInvitationV1'") && source.includes("'ide
  'UAT allowlist must include required identity lifecycle operations');
 assert.ok(source.includes("if (storageContext.environment === 'PRODUCTION')") && source.includes('ensureDailyPermissionMigration_'),
  'Permission migrations must be production-only');
+const configSource=fs.readFileSync(require('node:path').join(__dirname,'Config.gs'),'utf8');
+assert.ok(configSource.includes('IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED'), 'Central getDb_ must block business storage in identity-only UAT');
 const authSource=fs.readFileSync(require('node:path').join(__dirname,'Auth.gs'),'utf8');
 const auditSource=fs.readFileSync(require('node:path').join(__dirname,'AuditService.gs'),'utf8');
 assert.match(authSource,/identityStorage = typeof identityGatewayGetStorageV1_ === 'function' \? identityGatewayGetStorageV1_\(\) : getDb_\(\)/,
