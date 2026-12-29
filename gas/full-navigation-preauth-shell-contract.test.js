@@ -42,6 +42,11 @@ assert(html.includes("return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'
 assert(html.includes("if(!INTAL_GATEWAY_PUBLIC_RPC_V1.has(String(fn)))return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'))"),'direct browser RPC invocation is guarded by the explicit public allowlist');
 assert(html.includes("'getGoogleIdentityClientConfigV1','beginGoogleIdentitySignInV1','redeemGoogleInvitationV1'"),'only onboarding methods are directly callable before login');
 assert(html.includes("'getPublicTvMpasporQuota','getPublicTvResidenceDashboard','getPublicTvPassportDashboard'"),'public read-only TV endpoints remain available without a back-office session');
+assert(html.includes("?'getPublicTvPassportMap':'getPublicTvResidenceMap'"),'INTAL TV map uses public read-only TV endpoints rather than protected GIS RPCs');
+assert(html.includes("?'getPublicTvPassportDashboard':'getPublicTvResidenceDashboard'"),'INTAL TV dashboard uses public read-only TV endpoints rather than protected dashboard RPCs');
+assert(!html.includes("?'getPassportMap':'getResidencePermitMap'"),'INTAL TV does not call protected map endpoints without a back-office session');
+assert(!html.includes("?'getPassportDashboard':'getResidencePermitDashboard'"),'INTAL TV does not call protected dashboard endpoints without a back-office session');
+
 assert(html.includes('https://accounts.google.com/gsi/client'),'Google Identity Services library is loaded');
 assert(html.includes('google.accounts.id.initialize({client_id:config.clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1})'),'Google Sign-In binds the server-issued nonce');
 assert(html.includes("call('redeemGoogleInvitationV1',invitationToken,response.credential,INTAL_GATEWAY_NONCE_V1)"),'Google credential and invitation token are redeemed together');
