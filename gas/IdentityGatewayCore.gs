@@ -183,7 +183,22 @@ function identityGatewayRandomTokenV1_() {
 
 function identityGatewayEnsureStorageV1_(createIfMissing) {
   const allowCreate = createIfMissing !== false;
+  const storageContext = identityGatewayStorageContextV1_();
   const ss = identityGatewayGetStorageV1_();
+  if (storageContext.environment === 'UAT') {
+    // UAT is fixture-only: never create or migrate user/permission authority.
+    const users = ss.getSheetByName(SHEETS.USERS);
+    const permissions = ss.getSheetByName(SHEETS.PERMISSIONS);
+    if (!users || !permissions || users.getLastRow() < 1 || permissions.getLastRow() < 1) {
+      throw new Error('IDENTITY_UAT_FIXTURES_NOT_INITIALIZED');
+    }
+    const userHeaders = users.getRange(1,1,1,users.getLastColumn()).getValues()[0].map(String);
+    const permissionHeaders = permissions.getRange(1,1,1,permissions.getLastColumn()).getValues()[0].map(String);
+    if (['user_id','email','display_name','role','status'].some(key => userHeaders.indexOf(key) < 0) ||
+        ['role','permission'].some(key => permissionHeaders.indexOf(key) < 0)) {
+      throw new Error('IDENTITY_UAT_FIXTURE_SCHEMA_INVALID');
+    }
+  }
   const schemas = {
     IDENTITY_SESSIONS: ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
     IDENTITY_INVITATIONS: ['invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at']
