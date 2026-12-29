@@ -410,3 +410,20 @@ CI on code/test head `2d0b96bdcc5716e44c70dbf58efef700d50fb923`:
 - Production deployment: SKIPPED (pull request).
 
 This remains source-level verification. It does not execute Google Apps Script against live Sheets/Drive, verify OAuth client configuration, or prove browser rendering in the deployed production app. No production deployment or canonical dataset write was performed.
+
+### Browser JavaScript parse failure found by inline-script compiler — 2026-12-29
+
+A new CI contract now extracts every inline script block from gas/index.html and parses it with Node's JavaScript compiler. This caught browser errors that the Apps Script backend validation did not detect.
+
+Findings and corrections:
+- logoutGatewayV1 used await while declared as a non-async function; changed it to async.
+- submitIdentityInvitationV1 had a duplicated async keyword; removed the duplicate.
+- The Daily Input source-review preview assigned a single-quoted HTML string across physical newlines, which is invalid JavaScript. Rebuilt the preview as explicit concatenated string segments while preserving the field mapping, issuance-product selector, warning list, and reconciliation hooks.
+- Added gas/inline-browser-script-syntax-contract.test.js to npm test so all inline script blocks are syntax-compiled on every CI run.
+
+CI on code head 04ce9f10f50ab9b8f80f6d5519c899c9ec4f0df3:
+- RPC Security Contract: PASS, including inline browser script syntax compilation.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+This is a source parse check, not browser DOM/runtime execution. Personal Gmail runtime UAT remains blocked pending the isolated identity-storage provider described in IDENTITY-GATEWAY-PERSONAL-GMAIL-UAT-PLAN.md. No production deployment or canonical data mutation occurred.
