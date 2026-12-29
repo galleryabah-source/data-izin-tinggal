@@ -530,11 +530,25 @@ function gatewayLoginStatusV1(message,isError){const el=document.getElementById(
 function showGatewayLoginV1(message,isError){const el=document.getElementById('gatewayLogin');if(el)el.classList.add('active');gatewayLoginStatusV1(message||'Masuk menggunakan Gmail yang telah diundang.',!!isError);}
 function hideGatewayLoginV1(){const el=document.getElementById('gatewayLogin');if(el)el.classList.remove('active');}
 async function initGatewayLoginV1(){
-  showGatewayLoginV1('Menghubungkan layanan identitas Google...',false);
+  const invitation=document.getElementById('gatewayInvitationToken');
+  const invitationToken=String(invitation&&invitation.value||'').trim();
+  const host=document.getElementById('googleSignInButton');
+  if(!invitationToken){
+    INTAL_GATEWAY_NONCE_V1='';
+    if(host)host.innerHTML='';
+    showGatewayLoginV1('Masukkan token undangan terlebih dahulu. Nonce login hanya diterbitkan untuk undangan yang masih berlaku.',false);
+    if(invitation&&!invitation.dataset.gatewayBound){
+      invitation.dataset.gatewayBound='1';
+      invitation.addEventListener('change',initGatewayLoginV1);
+      invitation.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();initGatewayLoginV1();}});
+    }
+    return;
+  }
+  showGatewayLoginV1('Memeriksa undangan dan menyiapkan Google Sign-In...',false);
   try{
     const config=await call('getGoogleIdentityClientConfigV1');
     if(!config||!config.configured||!config.clientId)throw new Error('GOOGLE_OAUTH_CLIENT_ID_NOT_CONFIGURED');
-    const nonceResult=await call('beginGoogleIdentitySignInV1');
+    const nonceResult=await call('beginGoogleIdentitySignInV1',invitationToken);
     if(!nonceResult||!nonceResult.nonce)throw new Error('GOOGLE_IDENTITY_NONCE_UNAVAILABLE');
     INTAL_GATEWAY_NONCE_V1=nonceResult.nonce;
     const waitForGoogle=()=>new Promise((resolve,reject)=>{
@@ -544,10 +558,13 @@ async function initGatewayLoginV1(){
     });
     await waitForGoogle();
     google.accounts.id.initialize({client_id:config.clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1});
-    const host=document.getElementById('googleSignInButton');
     if(host){host.innerHTML='';google.accounts.id.renderButton(host,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'rectangular',width:320});}
-    gatewayLoginStatusV1('Gunakan Gmail yang sama dengan alamat pada undangan ADMIN.',false);
-  }catch(error){gatewayLoginStatusV1('Login belum dapat disiapkan: '+(error&&error.message?error.message:String(error)),true);}
+    gatewayLoginStatusV1('Undangan valid. Lanjutkan dengan Gmail yang sama dengan alamat undangan.',false);
+  }catch(error){
+    INTAL_GATEWAY_NONCE_V1='';
+    if(host)host.innerHTML='';
+    gatewayLoginStatusV1('Login belum dapat disiapkan: '+(error&&error.message?error.message:String(error)),true);
+  }
 }
 async function handleGatewayGoogleCredentialV1(response){
   if(INTAL_GATEWAY_LOGIN_BUSY_V1)return;
@@ -568,7 +585,13 @@ async function handleGatewayGoogleCredentialV1(response){
   }catch(error){
     const message=error&&error.message?error.message:String(error);
     gatewayLoginStatusV1('Login gagal: '+message,true);
-    try{const next=await call('beginGoogleIdentitySignInV1');INTAL_GATEWAY_NONCE_V1=next.nonce;if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.initialize({client_id:(await call('getGoogleIdentityClientConfigV1')).clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1});}catch(refreshError){}
+    try{
+      const invitation=document.getElementById('gatewayInvitationToken');
+      const invitationToken=String(invitation&&invitation.value||'').trim();
+      const next=await call('beginGoogleIdentitySignInV1',invitationToken);
+      INTAL_GATEWAY_NONCE_V1=next.nonce;
+      if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.initialize({client_id:(await call('getGoogleIdentityClientConfigV1')).clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1});
+    }catch(refreshError){INTAL_GATEWAY_NONCE_V1='';}
   }finally{INTAL_GATEWAY_LOGIN_BUSY_V1=false;}
 }
 async function submitIdentityInvitationV1(){
