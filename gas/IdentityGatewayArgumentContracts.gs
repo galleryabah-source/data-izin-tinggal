@@ -150,6 +150,30 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
   switch (rpcName) {
 
 
+
+    case 'getGoogleIdentityClientConfigV1':
+    case 'beginGoogleIdentitySignInV1':
+    case 'identityGatewayLogoutV1':
+    case 'getBootstrap':
+    case 'getDailyBootstrap':
+    case 'provisionDailyInputStorageV1':
+    case 'getMpasporQuotaDashboard':
+    case 'ensureOfficeReferenceSheet':
+    case 'getWorkspaceIdentityUatProbeV1':
+    case 'verifyResidencePermitMonthlyIntegrity':
+    case 'runDashboardRegressionSmokeV1':
+    case 'runProductionSmokeTestV1':
+      exact(0); return;
+    case 'hasPermission':
+      exact(1); str(args[0],1,128,false); return;
+    case 'getMyPermissions':
+      exact(0); return;
+    case 'redeemGoogleInvitationV1':
+      exact(3); str(args[0],32,256,false); str(args[1],100,12000,false); str(args[2],20,256,false); return;
+    case 'verifyDatasetIntegrityV1':
+      exact(1); datasetKey(args[0]); return;
+    case 'verifyResidencePermitExportV1':
+      if (args.length > 1) fail(); exportFilters(args[0]); return;
     case 'getDashboardSummary':
     case 'getDatasetHealthCenterV1':
     case 'verifyDatasetRegistryIntegrityV1':
