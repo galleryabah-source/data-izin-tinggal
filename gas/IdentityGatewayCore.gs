@@ -278,7 +278,6 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   const handlers = Object.freeze({
     adminCreateInvitationV1:function(email,displayName,role){return adminCreateInvitationV1_(sessionToken,email,displayName,role);},
     identityGatewayLogoutV1:function(){return identityGatewayLogoutV1_(sessionToken);},
-    identityGatewayLogoutV1:function(){return identityGatewayLogoutV1_(sessionToken);},
     getGoogleIdentityClientConfigV1:function(){if(typeof getGoogleIdentityClientConfigV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getGoogleIdentityClientConfigV1.apply(null,arguments);},
     beginGoogleIdentitySignInV1:function(){if(typeof beginGoogleIdentitySignInV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return beginGoogleIdentitySignInV1.apply(null,arguments);},
     redeemGoogleInvitationV1:function(){if(typeof redeemGoogleInvitationV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return redeemGoogleInvitationV1.apply(null,arguments);},
