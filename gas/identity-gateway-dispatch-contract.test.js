@@ -60,6 +60,7 @@ assert(dispatchBody.indexOf('identityGatewayValidateRpcArgumentsV1_(name,argv)')
 
 
 const publicTv = fs.readFileSync(path.join(root, 'PublicTvService.gs'), 'utf8');
+const mpasporQuota = fs.readFileSync(path.join(root, 'MpasporQuotaService.gs'), 'utf8');
 const publicEndpoints = [
   'getPublicTvResidenceDashboard',
   'getPublicTvPassportDashboard',
@@ -94,5 +95,16 @@ for (const name of publicEndpoints) {
     assert.equal(body.includes(method), false, name + ' must not invoke protected mutation RPC ' + method);
   }
 }
+
+const publicQuotaBody = extractFunction(mpasporQuota, 'getPublicTvMpasporQuota');
+for (const method of ['.setValue(','.setValues(','.appendRow(','.insertRow(','.deleteRow(','.insertSheet(','.deleteSheet(','.clearContent(','.clear(','.deleteCells(']) {
+  assert.equal(publicQuotaBody.includes(method), false, 'getPublicTvMpasporQuota must not call spreadsheet mutation method ' + method);
+}
+for (const method of ['adminCreateUser(','adminCreateInvitationV1(','commitImport(','submitDailyInput(','saveDailyDraft(','closePeriod(','reopenPeriod(']) {
+  assert.equal(publicQuotaBody.includes(method), false, 'getPublicTvMpasporQuota must not invoke protected mutation RPC ' + method);
+}
+assert(publicQuotaBody.includes('offices:d.offices.map('), 'Public M-Paspor quota exposes an explicit office projection');
+assert(publicQuotaBody.includes('markers'), 'Public M-Paspor quota returns its explicit marker projection');
+assert.equal(publicQuotaBody.includes('return d;'), false, 'Public M-Paspor quota must not return the internal dashboard object');
 
 console.log('Identity Gateway dispatch and public read-only boundary contract: PASS');
