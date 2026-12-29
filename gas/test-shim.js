@@ -1972,8 +1972,8 @@ const kanwilDoGetStart=kanwilRouteSource.indexOf('function doGet(e){');
 const kanwilDoGetEnd=kanwilRouteSource.indexOf('function setupApp_()',kanwilDoGetStart);
 const kanwilDoGet=kanwilRouteSource.slice(kanwilDoGetStart,kanwilDoGetEnd);
 assert(kanwilDoGet.includes("resolvedView==='kanwil'?'KanwilEntry'")&&!kanwilDoGet.includes('requireBackOfficeAccess_()'),'Kanwil entry shell renders before personal-Gmail authentication');
-const kanwilPersistence=read('KanwilPersistenceService.gs');
-assert(kanwilPersistence.includes('function saveKanwilApplication(payload){\\n  const user=requireBackOfficeAccess_()')&&kanwilPersistence.includes('function listKanwilApplications(filters){\\n  requireBackOfficeAccess_()'),'Kanwil data RPCs remain protected by server-side back-office authorization');
+const kanwilPersistenceSource=read('KanwilPersistenceService.gs');
+assert(kanwilPersistenceSource.includes('function saveKanwilApplication(payload){\\n  const user=requireBackOfficeAccess_()')&&kanwilPersistenceSource.includes('function listKanwilApplications(filters){\\n  requireBackOfficeAccess_()'),'Kanwil data RPCs remain protected by server-side back-office authorization');
 assert(kanwilRouteSource.includes("view==='kanwil'?'KanwilEntry'"),'Kanwil entry route serves the dedicated Kanwil workspace');
 const kanwilNavSource=read('index.html');
 assert(kanwilNavSource.includes('href="<?= WEB_APP_URL ?>?view=kanwil" target="_top"')&&kanwilNavSource.includes('Input Layanan Kanwil'),'Back-office navigation exposes the Kanwil entry workspace through the canonical same-tab route');
@@ -2024,14 +2024,14 @@ assert(kanwilServiceSource.indexOf('Preflight every existing tab before creating
 assert(kanwilServiceSource.includes("reviewOnlyScreenshot:true"),'Kanwil screenshot intake remains explicitly review-only');
 assert(kanwilServiceSource.includes('source_data_row_count')&&kanwilServiceSource.includes('source_row_manifest_sha256')&&kanwilServiceSource.includes('source_evidence_status'),'Kanwil file schema stores source-row evidence and provenance status');
 assert(kanwilServiceSource.includes("'review_state','state','revision'"),'Kanwil staging schema persists the lifecycle state used by queue and review RPCs');
-const kanwilPersistenceSource=read('KanwilPersistenceService.gs');
-assert(kanwilPersistenceSource.includes("getProperty('KANWIL_OWNER_EMAILS')")&&!kanwilPersistenceSource.includes('codeOwners')&&kanwilPersistenceSource.includes('function kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER override uses only the Script Properties allowlist; no privileged identity is embedded in source');
-const kanwilOwnerResolver=new Function('PropertiesService',kanwilPersistenceSource+'\nreturn kanwilIsExplicitOwnerV1_;')({
+const kanwilPersistenceSourceSource=read('KanwilPersistenceService.gs');
+assert(kanwilPersistenceSourceSource.includes("getProperty('KANWIL_OWNER_EMAILS')")&&!kanwilPersistenceSourceSource.includes('codeOwners')&&kanwilPersistenceSourceSource.includes('function kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER override uses only the Script Properties allowlist; no privileged identity is embedded in source');
+const kanwilOwnerResolver=new Function('PropertiesService',kanwilPersistenceSourceSource+'\nreturn kanwilIsExplicitOwnerV1_;')({
  getScriptProperties:()=>({getProperty:()=> 'Owner@Example.gov.id; second.owner@example.gov.id'})
 });
 assert(kanwilOwnerResolver({email:'owner@example.gov.id'})&&kanwilOwnerResolver({email:'SECOND.OWNER@example.gov.id'}),'Kanwil owner allowlist normalizes configured addresses case-insensitively');
 assert(!kanwilOwnerResolver({email:'unlisted@example.gov.id'})&&!kanwilOwnerResolver({email:''}),'Kanwil owner-only actions fail closed for unlisted or empty identities');
-const kanwilSourceFileValidator=new Function(kanwilPersistenceSource+'\nreturn kanwilValidateSourceFileEnvelopeV1_;')();
+const kanwilSourceFileValidator=new Function(kanwilPersistenceSourceSource+'\nreturn kanwilValidateSourceFileEnvelopeV1_;')();
 assert(kanwilSourceFileValidator('CSV','report.csv','text/csv',[65,44,66]).extension==='csv','Kanwil CSV intake accepts matching channel, extension, and MIME');
 assert(kanwilSourceFileValidator('EXCEL','report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',[0x50,0x4b,0x03,0x04]).extension==='xlsx','Kanwil XLSX intake checks the ZIP signature');
 assert(kanwilSourceFileValidator('SCREENSHOT','capture.png','image/png',[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]).extension==='png','Kanwil screenshot intake checks the PNG signature');
@@ -2039,30 +2039,30 @@ let kanwilMimeMismatch=false;try{kanwilSourceFileValidator('SCREENSHOT','capture
 assert(kanwilMimeMismatch,'Kanwil server rejects MIME and extension mismatches');
 let kanwilSignatureMismatch=false;try{kanwilSourceFileValidator('EXCEL','report.xlsx','application/octet-stream',[0,1,2,3]);}catch(e){kanwilSignatureMismatch=/KANWIL_XLSX_SIGNATURE_INVALID/.test(e.message);}
 assert(kanwilSignatureMismatch,'Kanwil server rejects file signatures that do not match the declared extension');
-const kanwilCsvParity=new Function(kanwilPersistenceSource+'\nreturn kanwilAssertCsvRowsMatchV1_;')();
+const kanwilCsvParity=new Function(kanwilPersistenceSourceSource+'\nreturn kanwilAssertCsvRowsMatchV1_;')();
 assert(kanwilCsvParity([{sourceRowNumber:2,normalizedValues:{nomor_permohonan:'APP-1'}}],[{sourceRowNumber:2,normalizedValues:{nomor_permohonan:'APP-1'}}])===true,'Kanwil CSV server parser and browser parser must agree on normalized row content');
 let kanwilCsvParityMismatch=false;try{kanwilCsvParity([{sourceRowNumber:2,normalizedValues:{nomor_permohonan:'APP-1'}}],[{sourceRowNumber:2,normalizedValues:{nomor_permohonan:'APP-2'}}]);}catch(e){kanwilCsvParityMismatch=/KANWIL_BROWSER_SERVER_ROW_CONTENT_MISMATCH/.test(e.message);}
 assert(kanwilCsvParityMismatch,'Kanwil CSV intake blocks server/browser row-content drift');
-assert(kanwilPersistenceSource.includes("eventHeader.event_type]||'')==='OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSource.includes('const ownerOverrideCommit=kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER self-approval evidence is explicitly required for commit guard exception');
-assert(kanwilPersistenceSource.includes('const ownerOverride=isOwner;')&&kanwilPersistenceSource.includes("if(!isOwner&&revisionActor===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER')")&&kanwilPersistenceSource.includes("if(!isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_ORIGINAL_SUBMITTER')"),'Explicit owner may approve own or others committed-record revisions; separation of duties remains enforced for non-owner reviewers');
-assert(kanwilPersistenceSource.includes("'OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSource.includes("'OWNER_OVERRIDE_COMMIT'")&&kanwilPersistenceSource.includes("'[OWNER_OVERRIDE] '+why"),'Kanwil OWNER self-approval writes dedicated approval/commit events and reason marker to audit');
-assert(kanwilPersistenceSource.includes("else if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride)")&&kanwilPersistenceSource.includes("throw new Error('KANWIL_SEPARATION_OF_DUTIES')"),'Kanwil separation of duties remains enforced for every non-allowlisted reviewer on new submissions');
-const kanwilIdempotencyIndexBuilder=new Function(kanwilPersistenceSource+'\nreturn kanwilBuildExistingIdempotencyIndexV1_;')();
+assert(kanwilPersistenceSourceSource.includes("eventHeader.event_type]||'')==='OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSourceSource.includes('const ownerOverrideCommit=kanwilIsExplicitOwnerV1_(user)'),'Kanwil OWNER self-approval evidence is explicitly required for commit guard exception');
+assert(kanwilPersistenceSourceSource.includes('const ownerOverride=isOwner;')&&kanwilPersistenceSourceSource.includes("if(!isOwner&&revisionActor===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER')")&&kanwilPersistenceSourceSource.includes("if(!isOwner&&String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_SEPARATION_OF_DUTIES_ORIGINAL_SUBMITTER')"),'Explicit owner may approve own or others committed-record revisions; separation of duties remains enforced for non-owner reviewers');
+assert(kanwilPersistenceSourceSource.includes("'OWNER_OVERRIDE_APPROVE'")&&kanwilPersistenceSourceSource.includes("'OWNER_OVERRIDE_COMMIT'")&&kanwilPersistenceSourceSource.includes("'[OWNER_OVERRIDE] '+why"),'Kanwil OWNER self-approval writes dedicated approval/commit events and reason marker to audit');
+assert(kanwilPersistenceSourceSource.includes("else if(String(row[h.created_by]||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase()&&!ownerOverride)")&&kanwilPersistenceSourceSource.includes("throw new Error('KANWIL_SEPARATION_OF_DUTIES')"),'Kanwil separation of duties remains enforced for every non-allowlisted reviewer on new submissions');
+const kanwilIdempotencyIndexBuilder=new Function(kanwilPersistenceSourceSource+'\nreturn kanwilBuildExistingIdempotencyIndexV1_;')();
 const kanwilIndex=kanwilIdempotencyIndexBuilder([['KEY-A','HASH-A'],['KEY-B','HASH-B']],0,1);
 assert(kanwilIndex.get('KEY-A')==='HASH-A','Kanwil persisted idempotency index preserves unique keys');
 let duplicateKanwilKeyRejected=false;try{kanwilIdempotencyIndexBuilder([['KEY-A','HASH-A'],['KEY-A','HASH-B']],0,1);}catch(e){duplicateKanwilKeyRejected=/KANWIL_STAGING_IDEMPOTENCY_KEY_DUPLICATE/.test(e.message);}
 assert(duplicateKanwilKeyRejected,'Kanwil import fails closed when persisted idempotency keys are duplicated');
-assert(kanwilPersistenceSource.includes("sourceRowRaw=row.sourceRowNumber===undefined||row.sourceRowNumber===null||row.sourceRowNumber===''?index+1:row.sourceRowNumber"),'Kanwil import does not silently replace an explicitly supplied invalid source row number');
+assert(kanwilPersistenceSourceSource.includes("sourceRowRaw=row.sourceRowNumber===undefined||row.sourceRowNumber===null||row.sourceRowNumber===''?index+1:row.sourceRowNumber"),'Kanwil import does not silently replace an explicitly supplied invalid source row number');
 
-assert(kanwilPersistenceSource.includes("function saveKanwilApplication(payload)")&&kanwilPersistenceSource.includes("function saveKanwilImportBatch(payload)")&&kanwilPersistenceSource.includes("function commitKanwilApplication(stagingId,reason)"),'Kanwil isolated staging persistence and finalization endpoints exist');
+assert(kanwilPersistenceSourceSource.includes("function saveKanwilApplication(payload)")&&kanwilPersistenceSourceSource.includes("function saveKanwilImportBatch(payload)")&&kanwilPersistenceSourceSource.includes("function commitKanwilApplication(stagingId,reason)"),'Kanwil isolated staging persistence and finalization endpoints exist');
 assert(kanwilServiceSource.includes("revisions:['revision_id','staging_id','revision','prior_payload_sha256','payload_sha256','prior_payload_json','payload_json','reason','actor_id','created_at','correlation_id']"),'Kanwil storage provisions an append-only revision history sheet');
-assert(kanwilPersistenceSource.includes('function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourceRecordId)'),'Kanwil revision endpoint requires expected revision, reason, and optional committed-record identity');
-assert(kanwilPersistenceSource.includes('KANWIL_COMMITTED_RECORD_REVISION_CONFLICT')&&kanwilPersistenceSource.includes('KANWIL_COMMITTED_RECORD_NOT_FOUND_OR_AMBIGUOUS')&&kanwilPersistenceSource.includes('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER'),'Kanwil committed-record correction verifies record identity, rejects stale revisions, and requires an independent reviewer for the exact revision');
-const kanwilReviewFunctionSource=kanwilPersistenceSource.slice(kanwilPersistenceSource.indexOf('function reviewKanwilApplication'),kanwilPersistenceSource.indexOf('function commitKanwilApplication',kanwilPersistenceSource.indexOf('function reviewKanwilApplication')));
+assert(kanwilPersistenceSourceSource.includes('function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourceRecordId)'),'Kanwil revision endpoint requires expected revision, reason, and optional committed-record identity');
+assert(kanwilPersistenceSourceSource.includes('KANWIL_COMMITTED_RECORD_REVISION_CONFLICT')&&kanwilPersistenceSourceSource.includes('KANWIL_COMMITTED_RECORD_NOT_FOUND_OR_AMBIGUOUS')&&kanwilPersistenceSourceSource.includes('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER'),'Kanwil committed-record correction verifies record identity, rejects stale revisions, and requires an independent reviewer for the exact revision');
+const kanwilReviewFunctionSource=kanwilPersistenceSourceSource.slice(kanwilPersistenceSourceSource.indexOf('function reviewKanwilApplication'),kanwilPersistenceSourceSource.indexOf('function commitKanwilApplication',kanwilPersistenceSourceSource.indexOf('function reviewKanwilApplication')));
 assert(kanwilReviewFunctionSource.indexOf("let payload=null,recordRow=null,recordId='',scope='',existingRecordIndex=-1,previousRecordRow=null,records=null,rh=null;")<kanwilReviewFunctionSource.indexOf("if(existingRecordIndex>0){")&&kanwilReviewFunctionSource.indexOf("if(existingRecordIndex>0){")<kanwilReviewFunctionSource.indexOf('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER'),'Kanwil approval resolves the committed record and current revision evidence before enforcing reviewer separation');
-assert(kanwilPersistenceSource.includes("KANWIL_REVISION_ACTOR_NOT_ORIGINAL_SUBMITTER"),'Only the original submitter may apply a correction revision');
-assert(!kanwilPersistenceSource.includes("if(latestReview&&String(latestReview[kanwilHeader_(sheets.events).actor_id]||'').toLowerCase()===String(user.email||'').toLowerCase())"),'A prior reviewer may submit a correction; separation of duties is enforced against the current revision actor at approval');
-assert(kanwilPersistenceSource.includes("revisionHeader.staging_id]||'')===id&&Number(r[revisionHeader.revision])===Number(row[h.revision])")&&kanwilPersistenceSource.includes('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER'),'Approval of a committed-record correction requires a different actor from the current revision submitter');
+assert(kanwilPersistenceSourceSource.includes("KANWIL_REVISION_ACTOR_NOT_ORIGINAL_SUBMITTER"),'Only the original submitter may apply a correction revision');
+assert(!kanwilPersistenceSourceSource.includes("if(latestReview&&String(latestReview[kanwilHeader_(sheets.events).actor_id]||'').toLowerCase()===String(user.email||'').toLowerCase())"),'A prior reviewer may submit a correction; separation of duties is enforced against the current revision actor at approval');
+assert(kanwilPersistenceSourceSource.includes("revisionHeader.staging_id]||'')===id&&Number(r[revisionHeader.revision])===Number(row[h.revision])")&&kanwilPersistenceSourceSource.includes('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER'),'Approval of a committed-record correction requires a different actor from the current revision submitter');
 assert(kanwilPageSource.includes('Data final belum berubah sampai reviewer independen menyetujui revisi.')&&kanwilPageSource.includes('loadKanwilQueue();loadKanwilWorkspace();'),'Kanwil correction UI explains pending approval and refreshes queue and finalized workspace after save');
 assert(kanwilPageSource.includes("reviseKanwilApplication(target.stagingId,target.revision,{values},reason.trim(),target.recordId||'')"),'Kanwil UI submits corrections against the exact expected revision and committed record identity');
 assert(kanwilPageSource.includes("function startKanwilRecordRevision(row)")&&kanwilPageSource.includes("edit.textContent='Edit Data'"),'Every finalized Kanwil workspace row exposes an Edit Data action');
@@ -2072,25 +2072,25 @@ const kanwilValidationRejectBranchAt=kanwilPageSource.indexOf("if(row.state==='V
 assert(kanwilCorrectionBranchAt>=0&&kanwilValidationRejectBranchAt>kanwilCorrectionBranchAt,'Kanwil validation-required rows expose correction before optional rejection action');
 assert(kanwilPageSource.includes("Simpan revisi v"),'Kanwil UI labels the next revision number before submission');
 
-assert(kanwilPersistenceSource.includes("if(!['REJECTED','VALIDATION_REQUIRED'].includes(state)&&!correctableReviewRequired&&!committedCorrection)throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED')"),'Kanwil corrections allow any unreviewed request, rejected or validation-required records, and identity-verified committed records');
+assert(kanwilPersistenceSourceSource.includes("if(!['REJECTED','VALIDATION_REQUIRED'].includes(state)&&!correctableReviewRequired&&!committedCorrection)throw new Error('KANWIL_REVISION_STATE_NOT_ALLOWED')"),'Kanwil corrections allow any unreviewed request, rejected or validation-required records, and identity-verified committed records');
 assert(kanwilPageSource.includes("edit.textContent='Edit Data'")&&kanwilPageSource.includes("if(row.state==='REVIEW_REQUIRED')"),'Active Kanwil review requests expose an Edit Data action without removing approval/rejection controls');
-assert(kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_APPROVE'")&&kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_COMMIT'")&&kanwilPersistenceSource.includes("'OWNER_OVERRIDE_APPROVE','REVISE_APPROVE'].includes(String(r[h.event_type]||''))"),'Committed-record corrections retain explicit revision approval and finalization events');
-assert(kanwilPersistenceSource.includes("throw new Error('KANWIL_REVISION_CONFLICT')"),'Kanwil revision endpoint rejects stale concurrent edits');
-assert(kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,'',id,'REVISION_SUBMITTED'")&&kanwilPersistenceSource.includes("user.email,'REVISION_SUBMITTED',why"),'Every Kanwil revision records a lifecycle event and audit entry');
-assert(kanwilPersistenceSource.includes("throw new Error('KANWIL_APPROVAL_EVIDENCE_MISSING')")&&kanwilPersistenceSource.includes("latestReview[eventHeader.actor_id]"),'Kanwil finalization requires persisted approval evidence and a distinct reviewer');
-assert(kanwilPersistenceSource.includes('KANWIL_VALIDATION_ERRORS_BLOCK_APPROVAL')&&kanwilPersistenceSource.includes('KANWIL_STAGED_PAYLOAD_HASH_MISMATCH'),'Kanwil approval revalidates server-side payload and blocks validation errors or altered payloads');
-assert(kanwilPersistenceSource.includes('KANWIL_VALIDATION_ERRORS_BLOCK_COMMIT')&&kanwilPersistenceSource.includes('KANWIL_COMMIT_PAYLOAD_HASH_MISMATCH')&&kanwilPersistenceSource.includes('KANWIL_APPROVAL_EVIDENCE_STALE'),'Kanwil finalization revalidates payload integrity, validation state, and approval revision evidence');
+assert(kanwilPersistenceSourceSource.includes("existingRecordIndex>0?'REVISE_APPROVE'")&&kanwilPersistenceSourceSource.includes("existingRecordIndex>0?'REVISE_COMMIT'")&&kanwilPersistenceSourceSource.includes("'OWNER_OVERRIDE_APPROVE','REVISE_APPROVE'].includes(String(r[h.event_type]||''))"),'Committed-record corrections retain explicit revision approval and finalization events');
+assert(kanwilPersistenceSourceSource.includes("throw new Error('KANWIL_REVISION_CONFLICT')"),'Kanwil revision endpoint rejects stale concurrent edits');
+assert(kanwilPersistenceSourceSource.includes("kanwilAppendEventV1_(sheets,'',id,'REVISION_SUBMITTED'")&&kanwilPersistenceSourceSource.includes("user.email,'REVISION_SUBMITTED',why"),'Every Kanwil revision records a lifecycle event and audit entry');
+assert(kanwilPersistenceSourceSource.includes("throw new Error('KANWIL_APPROVAL_EVIDENCE_MISSING')")&&kanwilPersistenceSourceSource.includes("latestReview[eventHeader.actor_id]"),'Kanwil finalization requires persisted approval evidence and a distinct reviewer');
+assert(kanwilPersistenceSourceSource.includes('KANWIL_VALIDATION_ERRORS_BLOCK_APPROVAL')&&kanwilPersistenceSourceSource.includes('KANWIL_STAGED_PAYLOAD_HASH_MISMATCH'),'Kanwil approval revalidates server-side payload and blocks validation errors or altered payloads');
+assert(kanwilPersistenceSourceSource.includes('KANWIL_VALIDATION_ERRORS_BLOCK_COMMIT')&&kanwilPersistenceSourceSource.includes('KANWIL_COMMIT_PAYLOAD_HASH_MISMATCH')&&kanwilPersistenceSourceSource.includes('KANWIL_APPROVAL_EVIDENCE_STALE'),'Kanwil finalization revalidates payload integrity, validation state, and approval revision evidence');
 assert(kanwilPageSource.includes('Lihat 17 kolom dan bukti')&&kanwilPageSource.includes('Pastikan Anda telah membuka dan memeriksa seluruh 17 kolom'),'Kanwil reviewer can inspect all 17 stored fields and must confirm before approval');
-const kanwilRevisionHelpers=new Function(kanwilPersistenceSource+'\nreturn {kanwilLatestReviewEventV1_};')();
+const kanwilRevisionHelpers=new Function(kanwilPersistenceSourceSource+'\nreturn {kanwilLatestReviewEventV1_};')();
 const kanwilEventHeaders=['event_id','record_id','staging_id','event_sequence','event_type','from_state','to_state','revision','payload_sha256','actor_id','reason','correlation_id','occurred_at'];
 const kanwilEventRows=[kanwilEventHeaders,['E1','','S1',1,'REVIEW_REJECT','REVIEW_REQUIRED','REJECTED',1,'H1','reviewer@example.gov.id','','C1','T1'],['E2','','S1',2,'REVISION_SUBMITTED','REJECTED','REVIEW_REQUIRED',2,'H2','operator@example.gov.id','','C2','T2'],['E3','','S1',3,'REVIEW_APPROVE','REVIEW_REQUIRED','APPROVED',2,'H2','reviewer2@example.gov.id','','C3','T3']];
 const kanwilLatestReview=kanwilRevisionHelpers.kanwilLatestReviewEventV1_({events:{getLastColumn:()=>kanwilEventHeaders.length,getRange:()=>({getValues:()=>[kanwilEventHeaders]}),getDataRange:()=>({getValues:()=>kanwilEventRows})}},'S1');
 assert(kanwilLatestReview[3]===3&&kanwilLatestReview[9]==='reviewer2@example.gov.id','Kanwil reviewer identity resolves from the latest persisted review event');
 assert(kanwilServiceSource.includes("reconciliations:['reconciliation_id','batch_id','status'"),'Kanwil staging schema includes append-only batch reconciliation snapshots');
-assert(kanwilPersistenceSource.includes('function reconcileKanwilBatch(batchId)'),'Kanwil exposes a batch reconciliation RPC');
-assert(kanwilPersistenceSource.includes("KANWIL_RECONCILIATION_WRITE_FAILED")&&kanwilPersistenceSource.includes("'BATCH_RECONCILIATION'"),'Kanwil reconciliation snapshots and audit are written with rollback protection');
+assert(kanwilPersistenceSourceSource.includes('function reconcileKanwilBatch(batchId)'),'Kanwil exposes a batch reconciliation RPC');
+assert(kanwilPersistenceSourceSource.includes("KANWIL_RECONCILIATION_WRITE_FAILED")&&kanwilPersistenceSourceSource.includes("'BATCH_RECONCILIATION'"),'Kanwil reconciliation snapshots and audit are written with rollback protection');
 assert(read('RpcManifest.js').includes("reconcileKanwilBatch:{access:'protected',permission:'backoffice.access'}"),'Kanwil batch reconciliation RPC is protected by back-office permission');
-const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSource+'\nreturn {kanwilBuildBatchReconciliationV1_};')({
+const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSourceSource+'\nreturn {kanwilBuildBatchReconciliationV1_};')({
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]
 });
 const kanwilReconBatch={batch_id:'B1',file_count:1,record_count:2};
@@ -2134,8 +2134,8 @@ assert(!kanwilScreenshotRecon.mismatches.some(x=>x.code==='SOURCE_TO_PARSER_COUN
 
 
 
-assert(kanwilPersistenceSource.includes("KANWIL_STAGING_ENABLED")&&kanwilPersistenceSource.includes("KANWIL_SCOPE_ID_NOT_CONFIGURED"),'Kanwil persistence fails closed without explicit feature and scope configuration');
-assert(kanwilPersistenceSource.includes("requireBackOfficeAccess_()"),'Kanwil persistence endpoints require authenticated back-office access');
+assert(kanwilPersistenceSourceSource.includes("KANWIL_STAGING_ENABLED")&&kanwilPersistenceSourceSource.includes("KANWIL_SCOPE_ID_NOT_CONFIGURED"),'Kanwil persistence fails closed without explicit feature and scope configuration');
+assert(kanwilPersistenceSourceSource.includes("requireBackOfficeAccess_()"),'Kanwil persistence endpoints require authenticated back-office access');
 function assertKanwilGuardBeforeEffects(source,name){
   const start=source.indexOf('function '+name+'(');
   assert(start>=0,'Kanwil RPC source exists: '+name);
@@ -2147,7 +2147,7 @@ function assertKanwilGuardBeforeEffects(source,name){
   const firstEffect=Math.min(...effects.map(token=>{const at=segment.indexOf(token);return at<0?Infinity:at;}));
   assert(guard<firstEffect,'Kanwil RPC authorizes before direct storage effects: '+name);
 }
-['saveKanwilApplication','saveKanwilImportBatch','listKanwilApplications','reviewKanwilApplication','commitKanwilApplication','getKanwilEntryStatus'].forEach(name=>assertKanwilGuardBeforeEffects(kanwilPersistenceSource,name));
+['saveKanwilApplication','saveKanwilImportBatch','listKanwilApplications','reviewKanwilApplication','commitKanwilApplication','getKanwilEntryStatus'].forEach(name=>assertKanwilGuardBeforeEffects(kanwilPersistenceSourceSource,name));
 
 const kanwilStagingServiceSource=read('KanwilStagingService.gs');
 const kanwilDriveUploadSource=read('KanwilPersistenceService.gs');
@@ -2178,40 +2178,40 @@ assert(kanwilStagingServiceSource.includes('probe.setTrashed(true)')&&kanwilStag
 assert(kanwilRpcManifestSource.includes("provisionKanwilStagingFromConfiguredId:{access:'protected',permission:'admin.config'}"),'Owner provisioning RPC is explicitly classified as admin.config protected');
 assert(kanwilRpcManifestSource.includes("verifyKanwilStorageTargetsV1:{access:'protected',permission:'admin.config'}"),'Kanwil storage preflight RPC is explicitly classified as admin.config protected');
 
-assert(kanwilPersistenceSource.includes('scopeConfigured')&&kanwilPersistenceSource.includes('const enabled=kanwilEntryEnabled_()&&readiness.ready&&driveReady&&scopeConfigured'),'Kanwil status cannot report enabled when the stable scope is missing');
-assert(kanwilPersistenceSource.includes('KANWIL_RECORD_SCOPE_MISMATCH')&&kanwilPersistenceSource.includes('kanwil_scope_id'),'Final Kanwil analytics fail closed if finalized records cross the configured scope');
-assert(kanwilPersistenceSource.includes('scopedBatchIds')&&kanwilPersistenceSource.includes('KANWIL_SCOPE_ID_NOT_CONFIGURED'),'Kanwil staging queue exposes only batches belonging to the configured scope');
-const kanwilBatchScopeResolver=new Function(kanwilPersistenceSource+'\nreturn kanwilResolveBatchScopeV1_;')();
+assert(kanwilPersistenceSourceSource.includes('scopeConfigured')&&kanwilPersistenceSourceSource.includes('const enabled=kanwilEntryEnabled_()&&readiness.ready&&driveReady&&scopeConfigured'),'Kanwil status cannot report enabled when the stable scope is missing');
+assert(kanwilPersistenceSourceSource.includes('KANWIL_RECORD_SCOPE_MISMATCH')&&kanwilPersistenceSourceSource.includes('kanwil_scope_id'),'Final Kanwil analytics fail closed if finalized records cross the configured scope');
+assert(kanwilPersistenceSourceSource.includes('scopedBatchIds')&&kanwilPersistenceSourceSource.includes('KANWIL_SCOPE_ID_NOT_CONFIGURED'),'Kanwil staging queue exposes only batches belonging to the configured scope');
+const kanwilBatchScopeResolver=new Function(kanwilPersistenceSourceSource+'\nreturn kanwilResolveBatchScopeV1_;')();
 const kanwilBatchHeader={batch_id:0,kanwil_scope_id:1};
 assert(kanwilBatchScopeResolver([['batch_id','kanwil_scope_id'],['BATCH-1','KANWIL-JABAR']],kanwilBatchHeader,'BATCH-1','KANWIL-JABAR')==='KANWIL-JABAR','Kanwil finalization resolves scope from the persisted intake batch');
 let kanwilScopeMismatchRejected=false;try{kanwilBatchScopeResolver([['batch_id','kanwil_scope_id'],['BATCH-1','KANWIL-JABAR']],kanwilBatchHeader,'BATCH-1','KANWIL-BALI');}catch(e){kanwilScopeMismatchRejected=/KANWIL_BATCH_SCOPE_MISMATCH/.test(e.message);}
 assert(kanwilScopeMismatchRejected,'Kanwil finalization rejects a batch if the configured scope changed after intake');
 let kanwilMissingBatchRejected=false;try{kanwilBatchScopeResolver([['batch_id','kanwil_scope_id'],['OTHER','KANWIL-JABAR']],kanwilBatchHeader,'BATCH-1','KANWIL-JABAR');}catch(e){kanwilMissingBatchRejected=/KANWIL_BATCH_NOT_FOUND/.test(e.message);}
 assert(kanwilMissingBatchRejected,'Kanwil finalization rejects staging rows without exactly one persisted parent batch');
-assert(kanwilPersistenceSource.includes('kanwilResolveBatchScopeV1_(batchValues,batchHeader,String(row[h.batch_id]),configuredScope)'),'Kanwil commit binds the finalized record to its original batch scope');
-assert(kanwilPersistenceSource.includes('kanwilResolveBatchScopeV1_(persistedBatches,persistedBatchHeader,String(existing[h.batch_id]),scope)'),'Manual intake idempotent retries remain bound to their original persisted scope');
-assert(kanwilPersistenceSource.includes("String(parent[batchHeader.kanwil_scope_id]||'').trim()!==scope||")&&kanwilPersistenceSource.includes("String(parent[batchHeader.source_channel]||'').toUpperCase()!==channel"),'File-level idempotency is isolated by persisted Kanwil scope and source channel');
-assert(kanwilPersistenceSource.includes('if(priorFileMatches.length>1)throw new Error(\'KANWIL_FILE_IDENTITY_NOT_UNIQUE\')')&&kanwilPersistenceSource.includes('if(parentMatches.length!==1)throw new Error(\'KANWIL_FILE_PARENT_BATCH_INVALID\')'),'File idempotency fails closed for duplicate file identities and orphan/missing parent batches');
-assert(kanwilPersistenceSource.includes('KANWIL_FILE_IDENTITY_SCOPE_OR_CHANNEL_CONFLICT'),'File idempotency rejects reuse across Kanwil scope or source channel');
-assert(kanwilPersistenceSource.includes("sheets.staging.getRange(index+1,h.updated_at+1).setValue(now)")&&kanwilPersistenceSource.includes("setValue(previousUpdatedAt)"),'Kanwil finalization timestamps COMMITTED state and restores timestamp during rollback');
+assert(kanwilPersistenceSourceSource.includes('kanwilResolveBatchScopeV1_(batchValues,batchHeader,String(row[h.batch_id]),configuredScope)'),'Kanwil commit binds the finalized record to its original batch scope');
+assert(kanwilPersistenceSourceSource.includes('kanwilResolveBatchScopeV1_(persistedBatches,persistedBatchHeader,String(existing[h.batch_id]),scope)'),'Manual intake idempotent retries remain bound to their original persisted scope');
+assert(kanwilPersistenceSourceSource.includes("String(parent[batchHeader.kanwil_scope_id]||'').trim()!==scope||")&&kanwilPersistenceSourceSource.includes("String(parent[batchHeader.source_channel]||'').toUpperCase()!==channel"),'File-level idempotency is isolated by persisted Kanwil scope and source channel');
+assert(kanwilPersistenceSourceSource.includes('if(priorFileMatches.length>1)throw new Error(\'KANWIL_FILE_IDENTITY_NOT_UNIQUE\')')&&kanwilPersistenceSourceSource.includes('if(parentMatches.length!==1)throw new Error(\'KANWIL_FILE_PARENT_BATCH_INVALID\')'),'File idempotency fails closed for duplicate file identities and orphan/missing parent batches');
+assert(kanwilPersistenceSourceSource.includes('KANWIL_FILE_IDENTITY_SCOPE_OR_CHANNEL_CONFLICT'),'File idempotency rejects reuse across Kanwil scope or source channel');
+assert(kanwilPersistenceSourceSource.includes("sheets.staging.getRange(index+1,h.updated_at+1).setValue(now)")&&kanwilPersistenceSourceSource.includes("setValue(previousUpdatedAt)"),'Kanwil finalization timestamps COMMITTED state and restores timestamp during rollback');
 
 
-assert(kanwilPersistenceSource.includes("review_state:'PENDING',state:intakeState")&&kanwilPersistenceSource.includes("const intakeState=completenessErrors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED'"),'Manual Kanwil intake persists an explicit review or validation-required lifecycle state');
-assert(kanwilPersistenceSource.includes("review_state:'PENDING',state,payload_sha256:hash"),'File imports persist validation/review state with the staged row');
-assert(kanwilPersistenceSource.includes('normalized=kanwilPayloadV1_({values:normalized})'),'File imports store server-canonicalized fields after validation');
-assert(kanwilPersistenceSource.includes('kanwilNormalizeProductCategoryV1_(normalized.kategori_produk,{layanan:normalized.layanan,jenis_produk:normalized.jenis_produk,tujuan:normalized.tujuan})'),'All Kanwil manual and file imports normalize ITAP category values on the server before persistence');
-assert(kanwilPersistenceSource.includes('kanwilNormalizeProductCategoryV1_(values.kategori_produk,{layanan:values.layanan,jenis_produk:values.jenis_produk,tujuan:values.tujuan})'),'Committed Kanwil workspace projection derives legacy ITAP categories from the authoritative service code');
-assert(kanwilPersistenceSource.includes('kategoriProdukBelumTerklasifikasi:filtered.filter(row=>!row.kategori_produk).length'),'Kanwil final workspace exposes unresolved product category count separately from the four official categories');
-const kanwilImportNormalizeAt=kanwilPersistenceSource.indexOf('normalized=kanwilPayloadV1_({values:normalized})');
-const kanwilImportHashAt=kanwilPersistenceSource.indexOf('const hash=kanwilHashV1_(normalized)',kanwilImportNormalizeAt);
+assert(kanwilPersistenceSourceSource.includes("review_state:'PENDING',state:intakeState")&&kanwilPersistenceSourceSource.includes("const intakeState=completenessErrors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED'"),'Manual Kanwil intake persists an explicit review or validation-required lifecycle state');
+assert(kanwilPersistenceSourceSource.includes("review_state:'PENDING',state,payload_sha256:hash"),'File imports persist validation/review state with the staged row');
+assert(kanwilPersistenceSourceSource.includes('normalized=kanwilPayloadV1_({values:normalized})'),'File imports store server-canonicalized fields after validation');
+assert(kanwilPersistenceSourceSource.includes('kanwilNormalizeProductCategoryV1_(normalized.kategori_produk,{layanan:normalized.layanan,jenis_produk:normalized.jenis_produk,tujuan:normalized.tujuan})'),'All Kanwil manual and file imports normalize ITAP category values on the server before persistence');
+assert(kanwilPersistenceSourceSource.includes('kanwilNormalizeProductCategoryV1_(values.kategori_produk,{layanan:values.layanan,jenis_produk:values.jenis_produk,tujuan:values.tujuan})'),'Committed Kanwil workspace projection derives legacy ITAP categories from the authoritative service code');
+assert(kanwilPersistenceSourceSource.includes('kategoriProdukBelumTerklasifikasi:filtered.filter(row=>!row.kategori_produk).length'),'Kanwil final workspace exposes unresolved product category count separately from the four official categories');
+const kanwilImportNormalizeAt=kanwilPersistenceSourceSource.indexOf('normalized=kanwilPayloadV1_({values:normalized})');
+const kanwilImportHashAt=kanwilPersistenceSourceSource.indexOf('const hash=kanwilHashV1_(normalized)',kanwilImportNormalizeAt);
 assert(kanwilImportNormalizeAt>=0&&kanwilImportHashAt>kanwilImportNormalizeAt,'Kanwil import checksum is computed from the exact server-normalized payload that is persisted');
 
-assert(kanwilPersistenceSource.includes('seenSourceRows.has(sourceRow)'),'File import rejects duplicate physical source row numbers');
-assert(kanwilPersistenceSource.includes('KANWIL_SOURCE_EVIDENCE_REQUIRED')&&kanwilPersistenceSource.includes('KANWIL_SOURCE_ROW_MANIFEST_MISMATCH'),'Server validates tabular parser source-row evidence before persistence');
-assert(kanwilPersistenceSource.includes('SOURCE_TO_PARSER_COUNT_MISMATCH')&&kanwilPersistenceSource.includes('PARSER_TO_STAGING_COUNT_MISMATCH')&&kanwilPersistenceSource.includes('SOURCE_ROW_MANIFEST_MISMATCH'),'Batch reconciliation compares source, parser, staging counts and row manifest');
-assert(kanwilPersistenceSource.includes('validationErrors:Array.from'),'Kanwil queue exposes server-side validation errors for operator review');
-assert(kanwilPersistenceSource.includes("correlationId,fileId)"),'Kanwil file-import audit event retains its source file identity');
-const kanwilPayloadValidator=new Function('kanwilNormalizeProductCategoryV1_',kanwilPersistenceSource+'\nreturn kanwilPayloadV1_;')(kanwilPermitContract.kanwilNormalizeProductCategoryV1_);
+assert(kanwilPersistenceSourceSource.includes('seenSourceRows.has(sourceRow)'),'File import rejects duplicate physical source row numbers');
+assert(kanwilPersistenceSourceSource.includes('KANWIL_SOURCE_EVIDENCE_REQUIRED')&&kanwilPersistenceSourceSource.includes('KANWIL_SOURCE_ROW_MANIFEST_MISMATCH'),'Server validates tabular parser source-row evidence before persistence');
+assert(kanwilPersistenceSourceSource.includes('SOURCE_TO_PARSER_COUNT_MISMATCH')&&kanwilPersistenceSourceSource.includes('PARSER_TO_STAGING_COUNT_MISMATCH')&&kanwilPersistenceSourceSource.includes('SOURCE_ROW_MANIFEST_MISMATCH'),'Batch reconciliation compares source, parser, staging counts and row manifest');
+assert(kanwilPersistenceSourceSource.includes('validationErrors:Array.from'),'Kanwil queue exposes server-side validation errors for operator review');
+assert(kanwilPersistenceSourceSource.includes("correlationId,fileId)"),'Kanwil file-import audit event retains its source file identity');
+const kanwilPayloadValidator=new Function('kanwilNormalizeProductCategoryV1_',kanwilPersistenceSourceSource+'\nreturn kanwilPayloadV1_;')(kanwilPermitContract.kanwilNormalizeProductCategoryV1_);
 const validKanwilPayload=kanwilPayloadValidator({values:{nomor_permohonan:'001-ABC',nama:'UJI',jenis_kelamin:'MALE',tanggal_lahir:'1980-01-01'}});
 assert(validKanwilPayload.nomor_permohonan==='001-ABC'&&validKanwilPayload.nama==='UJI','Kanwil server payload validator preserves application identifiers and required fields');
 const normalizedItapPayload=kanwilPayloadValidator({values:{nomor_permohonan:'004',nama:'UJI',kategori_produk:'[TAP',jenis_produk:'ITASITAP5Y_GENINVEST'}});
@@ -2222,7 +2222,7 @@ let impossibleKanwilDateRejected=false;try{kanwilPayloadValidator({values:{nomor
 assert(impossibleKanwilDateRejected,'Kanwil server payload validator rejects impossible calendar dates');
 let impossibleKanwilDateTimeRejected=false;try{kanwilPayloadValidator({values:{nomor_permohonan:'004',nama:'UJI',tanggal_permohonan:'2026-02-31T10:00'}});}catch(e){impossibleKanwilDateTimeRejected=/KANWIL_DATETIME_INVALID/.test(e.message);}
 assert(impossibleKanwilDateTimeRejected,'Kanwil server payload validator rejects impossible calendar datetimes');
-const kanwilCellSanitizer=new Function(kanwilPersistenceSource+String.fromCharCode(10)+'return kanwilSafeCellTextV1_;')();
+const kanwilCellSanitizer=new Function(kanwilPersistenceSourceSource+String.fromCharCode(10)+'return kanwilSafeCellTextV1_;')();
 assert(kanwilCellSanitizer('=IMPORTXML(1)')==="'=IMPORTXML(1)",'Kanwil audit and file metadata cell text is protected from spreadsheet formula injection');
 const serviceCodeCategoryCases=[
  {layanan:'CONVERSION',kategori_produk:'ITAP',expected:'Alih status dari ITAS ke ITAP'},
@@ -2273,8 +2273,8 @@ assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_SPOUSEIDN').count===2
 assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAPSY CHILD').count===2,'Kanwil product type normalizes child separator');
 assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_EMPLOYMENT').count===2,'Kanwil product type removes trailing OCR tildes from employment');
 assert(kanwilProductTypeCounts.find(x=>x.label==='ITASITAP_RETIREMENT').count===2,'Kanwil product type removes trailing OCR tildes from retirement');
-assert(kanwilPersistenceSource.includes("key==='jenis_produk'?kanwilCanonicalProductTypeLabelV1_(row[key])"),'Kanwil workspace distribution uses canonical product type labels');
-assert(kanwilPersistenceSource.includes("key==='jenis_produk'?kanwilCanonicalProductTypeLabelV1_(f[key])"),'Kanwil workspace product type filters compare canonical labels');
+assert(kanwilPersistenceSourceSource.includes("key==='jenis_produk'?kanwilCanonicalProductTypeLabelV1_(row[key])"),'Kanwil workspace distribution uses canonical product type labels');
+assert(kanwilPersistenceSourceSource.includes("key==='jenis_produk'?kanwilCanonicalProductTypeLabelV1_(f[key])"),'Kanwil workspace product type filters compare canonical labels');
 const kanwilAggregate=kanwilAnalytics.buildKanwilAggregateV1_(kanwilSampleRows);
 assert(kanwilAggregate.totalPermohonan===3,'Kanwil aggregate counts application records');
 assert(kanwilAggregate.jumlahLayanan.find(x=>x.label==='CONVERSION').count===2,'Kanwil aggregate groups service counts');
@@ -2322,10 +2322,10 @@ assert(!JSON.stringify(kanwilWorkspace).includes('RAHASIA A'),'Kanwil analytics 
 
 
 
-assert(kanwilPersistenceSource.includes('function inspectKanwilRecovery(batchId)'),'Kanwil exposes a protected read-only recovery inspection RPC');
+assert(kanwilPersistenceSourceSource.includes('function inspectKanwilRecovery(batchId)'),'Kanwil exposes a protected read-only recovery inspection RPC');
 assert(read('RpcManifest.js').includes("inspectKanwilRecovery:{access:'protected',permission:'backoffice.access'}"),'Kanwil recovery inspection RPC requires back-office permission');
-assert(kanwilPersistenceSource.includes("mode:'DRY_RUN'")&&kanwilPersistenceSource.includes('mutationsApplied:false')&&kanwilPersistenceSource.includes('canonicalWrites:false'),'Kanwil recovery inspection explicitly guarantees dry-run with no canonical writes');
-const kanwilRecoveryBuilder=new Function('Utilities',kanwilPersistenceSource+'\nreturn kanwilBuildRecoveryInspectionV1_;')({DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]});
+assert(kanwilPersistenceSourceSource.includes("mode:'DRY_RUN'")&&kanwilPersistenceSourceSource.includes('mutationsApplied:false')&&kanwilPersistenceSourceSource.includes('canonicalWrites:false'),'Kanwil recovery inspection explicitly guarantees dry-run with no canonical writes');
+const kanwilRecoveryBuilder=new Function('Utilities',kanwilPersistenceSourceSource+'\nreturn kanwilBuildRecoveryInspectionV1_;')({DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]});
 const recoveryBatch={batch_id:'RB1',file_count:1,record_count:2};
 const recoveryFiles=[{batch_id:'RB1',file_id:'RF1'}];
 const recoveryStage=[
@@ -2394,18 +2394,18 @@ assert(!!kanwilRowGeometryRegression,'Kanwil row geometry and cell integrity reg
 const kanwilStagingSchema=read('KanwilStagingService.gs');
 assert(kanwilStagingSchema.includes("'field_evidence_json'"),'Kanwil staging schema persists per-cell OCR evidence');
 assert(kanwilStagingSchema.includes("actual.join('|')===headers.slice(0,-1).join('|')"),'Kanwil staging has an additive legacy schema migration for OCR evidence');
-const kanwilPersistence=read('KanwilPersistenceService.gs');
-assert(kanwilPersistence.includes('KANWIL_SCREENSHOT_CELL_EVIDENCE_REQUIRED'),'Screenshot staging rejects rows without complete per-cell evidence');
-assert(kanwilPersistence.includes('field_evidence_json:JSON.stringify({cells:fieldEvidence,rowGeometry:row.rowGeometry||null,duplicateTrace:duplicateTrace||null})'),'Screenshot staging persists per-cell evidence');
+const kanwilPersistenceSource=read('KanwilPersistenceService.gs');
+assert(kanwilPersistenceSource.includes('KANWIL_SCREENSHOT_CELL_EVIDENCE_REQUIRED'),'Screenshot staging rejects rows without complete per-cell evidence');
+assert(kanwilPersistenceSource.includes('field_evidence_json:JSON.stringify({cells:fieldEvidence,rowGeometry:row.rowGeometry||null,duplicateTrace:duplicateTrace||null})'),'Screenshot staging persists per-cell evidence');
 assert(kanwilEntryHtml.includes('Token OCR per kata'),'Kanwil review UI exposes each OCR token separately');
 assert(kanwilEntryHtml.includes('word.confidence.toFixed(1)'),'Kanwil review UI displays per-token OCR confidence');
 assert(kanwilEntryHtml.includes('word.bbox'),'Kanwil review UI displays per-token bounding boxes');
 assert(kanwilEntryHtml.includes('Geometri: Y '),'Kanwil review UI displays vertical row band coordinates');
 assert(kanwilEntryHtml.includes('hasPaymentDateAnchor'),'Kanwil review UI displays payment-date row anchor status');
 
-const kanwilAnalyticsApi=kanwilPersistence.includes('function getKanwilWorkspaceDataV1(filters)')&&kanwilPersistence.includes("source:'KANWIL_RECORDS'")&&kanwilPersistence.includes("record_state:'COMMITTED'");
+const kanwilAnalyticsApi=kanwilPersistenceSource.includes('function getKanwilWorkspaceDataV1(filters)')&&kanwilPersistenceSource.includes("source:'KANWIL_RECORDS'")&&kanwilPersistenceSource.includes("record_state:'COMMITTED'");
 assert(kanwilAnalyticsApi,'Kanwil workspace API reads finalized records and labels source/status');
-const kanwilNationalityNormalizer=new Function(kanwilPersistence+'\nreturn kanwilCanonicalNationalityLabelV1_;')();
+const kanwilNationalityNormalizer=new Function(kanwilPersistenceSource+'\nreturn kanwilCanonicalNationalityLabelV1_;')();
 assert(kanwilNationalityNormalizer('TURK')==='TURKI'&&kanwilNationalityNormalizer('Turki')==='TURKI','Kanwil OCR alias TURK merges with canonical TURKI');
 assert(kanwilNationalityNormalizer(' Türkiye ')==='TURKI'&&kanwilNationalityNormalizer('TURKEY')==='TURKI','Kanwil common Turkish country-name variants merge into TURKI');
 assert(kanwilNationalityNormalizer('TURKMENISTAN')==='TURKMENISTAN','Kanwil nationality normalization does not fuzzy-merge Turkmenistan into Turki');
@@ -2424,31 +2424,31 @@ assert(kanwilAnalytics.kanwilCanonicalNationalityLabelV1_('  TURK  ')==='TURKI',
 assert(kanwilAnalytics.kanwilSafeCsvCellV1_('=HYPERLINK("https://example.invalid")')===" '=HYPERLINK(\"https://example.invalid\")".trimStart(),'Kanwil CSV export neutralizes formula-leading text');
 assert(kanwilAnalytics.kanwilSafeCsvCellV1_('  +SUM(1,1)')==="'  +SUM(1,1)",'Kanwil CSV export neutralizes whitespace-prefixed formulas');
 assert(kanwilAnalytics.kanwilSafeCsvCellV1_('Indonesia')==='Indonesia'&&kanwilAnalytics.kanwilSafeCsvCellV1_(123)===123,'Kanwil CSV export preserves safe labels and numeric cells');
-assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(row[key])"),'Kanwil workspace distribution canonicalizes service labels before counting finalized records');
-assert(kanwilPersistence.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(f[key])"),'Kanwil workspace service filters use the same canonical service-label contract');
+assert(kanwilPersistenceSource.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(row[key])"),'Kanwil workspace distribution canonicalizes service labels before counting finalized records');
+assert(kanwilPersistenceSource.includes("key==='layanan'?kanwilCanonicalServiceLabelV1_(f[key])"),'Kanwil workspace service filters use the same canonical service-label contract');
 const kanwilManifest=read('RpcManifest.js');
 assert(kanwilManifest.includes("getKanwilWorkspaceDataV1:{access:'protected',permission:'backoffice.access'}"),'Kanwil workspace analytics RPC is explicitly protected in manifest');
 assert(kanwilEntryHtml.includes('kpeFinalRecords')&&kanwilEntryHtml.includes('kpeWorkspaceKpis')&&kanwilEntryHtml.includes('<th>Aksi</th>'),'Kanwil workspace UI renders finalized records, KPI summary, and per-record actions');
 assert(kanwilEntryHtml.includes('function syncKanwilPeriodControls()')&&kanwilEntryHtml.includes("kpeYearWrap:mode==='YEAR'")&&kanwilEntryHtml.includes("kpeFromWrap:mode==='CUSTOM'")&&kanwilEntryHtml.includes('syncKanwilPeriodControls();'),'Kanwil period selector synchronizes year, month, and custom date controls on change and initial render');
 assert(kanwilEntryHtml.includes('.kpe [hidden]{display:none!important}'),'Kanwil period controls honor the hidden attribute despite host page CSS');
 assert(kanwilEntryHtml.includes('Print/PDF output intentionally excludes the on-screen quality note and generated-attribution footer.')&&!kanwilEntryHtml.includes("html+='<p class=\"report-footnote\">Dicetak dari INTAL WEB APP"),'Kanwil PDF print output excludes quality note and generated-attribution footer');
-assert(kanwilPersistence.includes("!/^\\d{4}-\\d{2}$/.test(month)"),'Kanwil MONTH filter accepts canonical YYYY-MM input');
-assert(kanwilPersistence.includes("!/^\\d{4}$/.test(year)"),'Kanwil YEAR filter accepts four-digit year input');
-assert(kanwilPersistence.includes('record_revision:Number(record.current_revision||0)'),'Kanwil workspace exposes the current revision number for optimistic record correction');
-assert(kanwilPersistence.includes('if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow])'),'Approved Kanwil correction updates the existing finalized record instead of creating a duplicate');
+assert(kanwilPersistenceSource.includes("!/^\\d{4}-\\d{2}$/.test(month)"),'Kanwil MONTH filter accepts canonical YYYY-MM input');
+assert(kanwilPersistenceSource.includes("!/^\\d{4}$/.test(year)"),'Kanwil YEAR filter accepts four-digit year input');
+assert(kanwilPersistenceSource.includes('record_revision:Number(record.current_revision||0)'),'Kanwil workspace exposes the current revision number for optimistic record correction');
+assert(kanwilPersistenceSource.includes('if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow])'),'Approved Kanwil correction updates the existing finalized record instead of creating a duplicate');
 assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
 
 assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1_()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
 
-const kanwilCompleteness=new Function(kanwilPersistence+'\nreturn kanwilOperationalCompletenessErrorsV1_;')();
+const kanwilCompleteness=new Function(kanwilPersistenceSource+'\nreturn kanwilOperationalCompletenessErrorsV1_;')();
 const kanwilIncomplete=kanwilCompleteness({nomor_permohonan:'KW-1',nama:'UJI'});
 assert(kanwilIncomplete.includes('REQUIRED_FIELD_MISSING: layanan')&&kanwilIncomplete.includes('REQUIRED_FIELD_MISSING: tanggal_permohonan'),'Kanwil operational completeness contract identifies missing required service and application date');
 assert(kanwilCompleteness({nomor_permohonan:'KW-2',nama:'UJI',layanan:'ITAS',kategori_produk:'IZIN TINGGAL',tanggal_permohonan:'2026-12-01T09:00',kebangsaan:'TEST',jenis_produk:'ITAS',tujuan:'UJI',status_permohonan:'DIPROSES'}).length===0,'Kanwil operational completeness contract accepts a complete application payload');
-assert(kanwilPersistence.includes("state:intakeState")&&kanwilPersistence.includes("validation_errors_json:JSON.stringify(completenessErrors)"),'Incomplete manual Kanwil intake is preserved in validation-required staging instead of silently reviewable');
-assert(kanwilPersistence.includes('KANWIL_REQUIRED_FIELDS_BLOCK_APPROVAL')&&kanwilPersistence.includes('KANWIL_REQUIRED_FIELDS_BLOCK_COMMIT'),'Kanwil approval and commit independently block incomplete operational records');
-assert(kanwilPersistence.includes('correctableReviewRequired'),'Original submitter can correct any unreviewed Kanwil request without deleting or rejecting the real request');
-assert(kanwilPersistenceSource.includes('function cancelKanwilIncompleteEntriesV1(reason)')&&kanwilPersistenceSource.includes("'OWNER_CANCEL_INCOMPLETE'")&&kanwilPersistenceSource.includes("'CANCELLED'"),'Kanwil incomplete re-entry cancellation is owner-only, stateful, and audited rather than physically deleting staging evidence');
-assert(kanwilPersistenceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())")&&kanwilPersistenceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]||''))"),'Cancelled Kanwil rows are excluded from active queue and duplicate blocking');
+assert(kanwilPersistenceSource.includes("state:intakeState")&&kanwilPersistenceSource.includes("validation_errors_json:JSON.stringify(completenessErrors)"),'Incomplete manual Kanwil intake is preserved in validation-required staging instead of silently reviewable');
+assert(kanwilPersistenceSource.includes('KANWIL_REQUIRED_FIELDS_BLOCK_APPROVAL')&&kanwilPersistenceSource.includes('KANWIL_REQUIRED_FIELDS_BLOCK_COMMIT'),'Kanwil approval and commit independently block incomplete operational records');
+assert(kanwilPersistenceSource.includes('correctableReviewRequired'),'Original submitter can correct any unreviewed Kanwil request without deleting or rejecting the real request');
+assert(kanwilPersistenceSourceSource.includes('function cancelKanwilIncompleteEntriesV1(reason)')&&kanwilPersistenceSourceSource.includes("'OWNER_CANCEL_INCOMPLETE'")&&kanwilPersistenceSourceSource.includes("'CANCELLED'"),'Kanwil incomplete re-entry cancellation is owner-only, stateful, and audited rather than physically deleting staging evidence');
+assert(kanwilPersistenceSourceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())")&&kanwilPersistenceSourceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]||''))"),'Cancelled Kanwil rows are excluded from active queue and duplicate blocking');
 assert(kanwilRpcManifestSource.includes("cancelKanwilIncompleteEntriesV1:{access:'protected',permission:'backoffice.access'}"),'Kanwil incomplete cancellation RPC is protected');
 assert(kanwilPageSource.includes('kpeCancelIncomplete')&&kanwilPageSource.includes('cancelKanwilIncompleteEntriesV1(reason.trim())'),'Kanwil UI exposes confirmed, reason-required incomplete cancellation for re-entry');
 assert(kanwilPageSource.includes("if(type==='datetime-local')input.step='1'"),'Kanwil date-time inputs accept source timestamps containing seconds without browser step validation errors');
@@ -2457,26 +2457,26 @@ assert(kanwilPageSource.includes('Pilih kategori produk')&&kanwilPageSource.incl
 assert(kanwilPageSource.includes('kanwilNormalizeProductCategoryV1_')&&kanwilPageSource.includes('ITAP_CATEGORY_NEEDS_CLASSIFICATION'),'Kanwil OCR intake normalizes ITAP variants and flags ambiguous category values for review');
 assert(!kanwilPageSource.includes("renderKanwilDistribution('kpeStatProduct',a.kategoriProduk);\\n renderKanwilDistribution") ,'Kanwil workspace JavaScript contains real line breaks, not escaped literal newline tokens that break parsing');
 assert(kanwilPageSource.includes('Kategori Produk')&&kanwilPageSource.includes('Jenis Produk')&&kanwilPageSource.includes('renderKanwilMonthlyChart(a.bulanan)'),'Kanwil analytics include product and monthly charts');
-assert(kanwilPersistenceSource.includes("status_permohonan:'TERBIT'")&&kanwilPersistenceSource.includes("jenisKelamin:countBy('jenis_kelamin')")&&kanwilPersistenceSource.includes("kategoriProduk:countBy('kategori_produk')"),'Kanwil analytics normalize issued status in read projection and aggregate gender/product categories');
+assert(kanwilPersistenceSourceSource.includes("status_permohonan:'TERBIT'")&&kanwilPersistenceSourceSource.includes("jenisKelamin:countBy('jenis_kelamin')")&&kanwilPersistenceSourceSource.includes("kategoriProduk:countBy('kategori_produk')"),'Kanwil analytics normalize issued status in read projection and aggregate gender/product categories');
 assert(!kanwilPageSource.includes('Status Permohonan</h4><div id="kpeStatStatus"'),'Kanwil analytics no longer split counts by inconsistent status text');
-assert(kanwilPersistenceSource.includes('function permanentlyDeleteKanwilUatSampleV1(stagingId,reason)')&&kanwilPersistenceSource.includes("'UAT-KW-2026-001'")&&kanwilPersistenceSource.includes("'PEMOHON UJI KANWIL'"),'Permanent delete is restricted to the exact named UAT sample');
-assert(kanwilPersistenceSource.includes("'OWNER_PERMANENT_DELETE_UAT_SAMPLE'")&&kanwilPersistenceSource.includes("sheets.staging.deleteRow(index+1)"),'Permanent UAT sample deletion writes an audit tombstone before deleting staging row');
+assert(kanwilPersistenceSourceSource.includes('function permanentlyDeleteKanwilUatSampleV1(stagingId,reason)')&&kanwilPersistenceSourceSource.includes("'UAT-KW-2026-001'")&&kanwilPersistenceSourceSource.includes("'PEMOHON UJI KANWIL'"),'Permanent delete is restricted to the exact named UAT sample');
+assert(kanwilPersistenceSourceSource.includes("'OWNER_PERMANENT_DELETE_UAT_SAMPLE'")&&kanwilPersistenceSourceSource.includes("sheets.staging.deleteRow(index+1)"),'Permanent UAT sample deletion writes an audit tombstone before deleting staging row');
 assert(kanwilRpcManifestSource.includes("permanentlyDeleteKanwilUatSampleV1:{access:'protected',permission:'backoffice.access'}")&&kanwilPageSource.includes('Hapus permanen contoh UAT')&&kanwilPageSource.includes('permanentlyDeleteKanwilUatSampleV1(row.stagingId,reason.trim())'),'Permanent sample deletion is exposed only through protected owner action');
 assert(kanwilPageSource.includes('kpe-queue-actions')&&kanwilPageSource.includes('position:sticky;top:0')&&kanwilPageSource.includes('id="kpeQueueTable"'),'Kanwil owner cancellation action is pinned visibly inside the scrollable queue header');
 
-assert(kanwilPersistence.includes('kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||\'{}\')))'),'Kanwil queue exposes required-field gaps for legacy pending rows');
+assert(kanwilPersistenceSource.includes('kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||\'{}\')))'),'Kanwil queue exposes required-field gaps for legacy pending rows');
 assert(kanwilEntryHtml.includes("row.state==='REVIEW_REQUIRED'&&row.validationErrors&&row.validationErrors.length")&&kanwilEntryHtml.includes("textContent='Lengkapi data'"),'Legacy incomplete pending requests expose a correction action instead of approval');
 
-assert(kanwilPersistenceSource.includes("classification=match.samePayload?'IDENTICAL_PAYLOAD'")&&kanwilPersistenceSource.includes("'POSSIBLE_DOCUMENT_REVISION'")&&kanwilPersistenceSource.includes("'SAME_NUMBER_DIFFERENT_DATA'"),'Kanwil duplicate classifier distinguishes identical payload, possible document revision, and different data');
-assert(kanwilPersistenceSource.includes('duplicateTrace,'),'Kanwil duplicate queue exposes trace metadata from persisted evidence');
-assert(kanwilPersistenceSource.includes('function resolveKanwilDuplicateV1(stagingId,resolution,reason)')&&kanwilPersistenceSource.includes("'DUPLICATE_RESOLUTION'"),'Kanwil duplicate resolution is audited with actor and reason without changing application state');
+assert(kanwilPersistenceSourceSource.includes("classification=match.samePayload?'IDENTICAL_PAYLOAD'")&&kanwilPersistenceSourceSource.includes("'POSSIBLE_DOCUMENT_REVISION'")&&kanwilPersistenceSourceSource.includes("'SAME_NUMBER_DIFFERENT_DATA'"),'Kanwil duplicate classifier distinguishes identical payload, possible document revision, and different data');
+assert(kanwilPersistenceSourceSource.includes('duplicateTrace,'),'Kanwil duplicate queue exposes trace metadata from persisted evidence');
+assert(kanwilPersistenceSourceSource.includes('function resolveKanwilDuplicateV1(stagingId,resolution,reason)')&&kanwilPersistenceSourceSource.includes("'DUPLICATE_RESOLUTION'"),'Kanwil duplicate resolution is audited with actor and reason without changing application state');
 assert(kanwilRpcManifestSource.includes('resolveKanwilDuplicateV1:{access:\'protected\',permission:\'backoffice.access\'}'),'Kanwil duplicate resolution RPC is protected');
 assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&kanwilPageSource.includes('resolveKanwilDuplicateV1(stagingId,resolution,reason.trim())'),'Kanwil UI provides audited duplicate resolution');
 
-assert(kanwilPersistenceSource.includes("if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING'))")&&kanwilPersistenceSource.includes("const original=values.slice(1).find(candidate=>"),'Kanwil queue derives duplicate trace for pre-existing duplicate staging rows without mutating storage');
+assert(kanwilPersistenceSourceSource.includes("if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING'))")&&kanwilPersistenceSourceSource.includes("const original=values.slice(1).find(candidate=>"),'Kanwil queue derives duplicate trace for pre-existing duplicate staging rows without mutating storage');
 
-assert(kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_APPROVE'")&&kanwilPersistenceSource.includes("existingRecordIndex>0?'REVISE_COMMIT'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED'")&&kanwilPersistenceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED'"),'Kanwil original approval and committed-record correction are finalized atomically with distinct audit events');
-assert(kanwilPersistenceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())"),'Rejected and owner-cancelled Kanwil submissions are excluded from the active queue but retained in staging/audit');
+assert(kanwilPersistenceSourceSource.includes("existingRecordIndex>0?'REVISE_APPROVE'")&&kanwilPersistenceSourceSource.includes("existingRecordIndex>0?'REVISE_COMMIT'")&&kanwilPersistenceSourceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,approvalEvent,state,'APPROVED'")&&kanwilPersistenceSourceSource.includes("kanwilAppendEventV1_(sheets,recordId,id,commitEvent,'APPROVED','COMMITTED'"),'Kanwil original approval and committed-record correction are finalized atomically with distinct audit events');
+assert(kanwilPersistenceSourceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())"),'Rejected and owner-cancelled Kanwil submissions are excluded from the active queue but retained in staging/audit');
 assert(kanwilPageSource.includes('Lihat riwayat penolakan')&&kanwilPageSource.includes("state:kanwilShowRejected?'REJECTED':''"),'Kanwil UI separates active requests from retained rejection history');
 assert(kanwilPageSource.includes('berhasil masuk KANWIL_RECORDS')&&kanwilPageSource.includes('loadKanwilWorkspace();'),'Kanwil approval confirms final record creation and refreshes final table and analytics');
 
