@@ -893,8 +893,8 @@ function dailySourceFactChanged(){
  if(dailyIssuanceMapping&&dailyIssuanceMapping.productKey){
   const issuance=facts.totalIssuance;
   const target=document.querySelector('[data-daily-measure="'+dailyIssuanceMapping.productKey+'"]');
-  if(target&&Number.isSafeInteger(issuance)){target.value=String(issuance);updateDailyTotalPreview();}
-  dailyIssuanceMapping.quantity=issuance;
+  if(target&&Number.isSafeInteger(issuance)){target.value=String(issuance);dailyIssuanceMapping.quantity=issuance;updateDailyTotalPreview();}
+  else if(target){target.value='';dailyIssuanceMapping.quantity=null;updateDailyTotalPreview();}
  }
  updateDailySourceReconciliation();
  const status=document.getElementById('dailySourceStatus');
