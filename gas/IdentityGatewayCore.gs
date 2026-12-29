@@ -70,20 +70,29 @@ function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
     .getProperty(IDENTITY_GATEWAY_V1_.CLIENT_ID_PROPERTY) || '').trim();
   if (!clientId) throw new Error('GOOGLE_OAUTH_WEB_CLIENT_ID_NOT_CONFIGURED');
 
-  let response;
+  let responseCode, responseText;
   try {
-    response = UrlFetchApp.fetch(
+    const response = UrlFetchApp.fetch(
       IDENTITY_GATEWAY_V1_.TOKENINFO_URL + '?id_token=' + encodeURIComponent(token),
       { method: 'get', muteHttpExceptions: true }
     );
+    responseCode = response.getResponseCode();
+    if (responseCode === 200) responseText = response.getContentText();
   } catch (error) {
+    // Never propagate transport/HTTPResponse internals into browser-visible errors.
     throw new Error('GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE');
   }
-  if (response.getResponseCode() !== 200) throw new Error('GOOGLE_ID_TOKEN_INVALID');
+  if (responseCode !== 200) throw new Error('GOOGLE_ID_TOKEN_INVALID');
 
   let claims;
-  try { claims = JSON.parse(response.getContentText()); }
-  catch (error) { throw new Error('GOOGLE_ID_TOKEN_CLAIMS_INVALID'); }
+  try {
+    claims = JSON.parse(responseText);
+    if (!claims || typeof claims !== 'object' || Array.isArray(claims)) {
+      throw new Error('CLAIMS_OBJECT_REQUIRED');
+    }
+  } catch (error) {
+    throw new Error('GOOGLE_ID_TOKEN_CLAIMS_INVALID');
+  }
 
   const issuer = String(claims.iss || '');
   const audience = String(claims.aud || '');
