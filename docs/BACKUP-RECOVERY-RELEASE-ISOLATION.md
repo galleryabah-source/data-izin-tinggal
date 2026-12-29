@@ -436,3 +436,10 @@ Final code/test head `aa2c423911350dee9bc67090280bfc21e016e80d`:
 - Deploy Google Apps Script run [52267278211](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52267278211): validation and `npm test` **success**; production deployment job **skipped** for pull-request event.
 
 The failed intermediate CI runs are superseded by these successful runs. Runtime UAT, live clasp output compatibility, independent review, and rollback rehearsal remain outstanding. No production deployment or canonical dataset mutation occurred.
+
+
+## UUID structural validation and runtime case expansion — 2026-12-29
+
+A follow-up review tightened the logical snapshot identifier contract beyond the generic hexadecimal 8-4-4-4-12 shape. The validator now requires a canonical UUID layout with a supported version nibble (1–8) and RFC variant nibble (8, 9, a, or b). This rejects nil-shaped and malformed version/variant values while retaining case-insensitive matching.
+
+The runtime UAT plan now includes BR-UAT-16 for blank, malformed, invalid-version, invalid-variant, and valid UUID cases. This remains a planned test only; no runtime UAT has been executed.

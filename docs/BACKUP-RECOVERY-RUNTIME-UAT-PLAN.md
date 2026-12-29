@@ -52,6 +52,7 @@ Use a separate disposable snapshot copy for tampering tests. Never mutate the so
 | BR-UAT-13 | Permission denial | Invoke verification without audit.read and creation without admin.config. | Requests denied; no snapshot or source data mutation. |
 | BR-UAT-14 | Concurrent snapshot creation | Trigger two UAT snapshot requests concurrently against same fixture. | Shared Script Lock serializes creation; each artifact has unique identity and consistent manifest/audit trail. |
 | BR-UAT-15 | Recovery Center with no snapshot | Use fresh UAT dataset/folder with no matching snapshot. | Health reports no snapshot/stale state; no auto-creation or mutation occurs. |
+| BR-UAT-16 | Logical snapshot ID validation | In disposable copies, replace manifest `snapshot_id` with blank, malformed, wrong UUID version, wrong variant, and a valid RFC UUID v4. | Only a valid canonical UUID with supported version/variant is accepted; invalid values produce `MANIFEST_SNAPSHOT_ID_INVALID` in reconciliation and verification fails closed. |
 
 ## 5. Evidence to capture
 
@@ -62,7 +63,7 @@ Do not attach OAuth tokens, Script Properties dumps, credentials, personal data,
 ## 6. Exit criteria
 
 1. All applicable cases pass, including negative and tampering cases.
-2. Verification detects data, row, checksum, manifest, and folder mismatches.
+2. Verification detects data, row, checksum, manifest, logical snapshot ID, and folder mismatches.
 3. Recovery Center never conflates metadata freshness with checksum verification.
 4. Failure compensation is deterministic; unremoved artifacts are surfaced for manual reconciliation.
 5. Permission-denied cases cause no source-data or Drive-artifact mutation.

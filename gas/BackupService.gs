@@ -222,7 +222,7 @@ function csvEscapeBackup_(value){
   const s=String(value===null||value===undefined?'':value);
   return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
 }
-function isValidSnapshotLogicalIdV1_(value){return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value||'').trim());}
+function isValidSnapshotLogicalIdV1_(value){return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value||'').trim());}
 function sha256Hex_(text){
   const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(text),Utilities.Charset.UTF_8);
   return bytes.map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
