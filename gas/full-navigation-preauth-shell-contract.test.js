@@ -58,7 +58,7 @@ assert(html.includes("await callGatewayV1('identityGatewayLogoutV1')"),'logout r
 assert(html.includes("const INTAL_GATEWAY_SESSION_CHANNEL_V1='intal-gateway-session-events-v1'"),'browser tabs share a token-free session termination channel');
 assert(html.includes("channel.postMessage({type:'session-ended',reason:String(reason||'ended')})"),'logout broadcasts only a session-ended event, never the session token');
 assert(html.includes("event.data.type==='session-ended'"),'other active tabs clear their tab-scoped session when logout is broadcast');
-assert(html.includes("SESSION_IDLE_EXPIRED|USER_INACTIVE|ACTIVITY_INVALID"),'idle-expired and invalid-activity sessions are treated as terminal');
+assert(html.includes("SESSION_(INVALID|REVOKED|EXPIRED|IDLE_EXPIRED|USER_INACTIVE|ACTIVITY_INVALID)"),'idle-expired and invalid-activity sessions are treated as terminal');
 assert(html.includes("broadcastGatewaySessionEndedV1('logout')"),'successful logout notifies other browser tabs');
 assert(html.includes("if(isTerminalGatewaySessionErrorV1(e))"),'terminal session failures from any protected RPC clear browser state and notify other tabs');
 
