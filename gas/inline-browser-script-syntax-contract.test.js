@@ -9,7 +9,7 @@ const blocks=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
 assert(blocks.length>0,'At least one inline browser script is present');
 for(let i=0;i<blocks.length;i++){
   try{new vm.Script(blocks[i][2],{filename:'index.html:inline-script-'+(i+1)});}
-  catch(error){throw new Error('Inline browser script '+(i+1)+' has invalid JavaScript syntax: '+error.message);}
+  catch(error){console.error(error.stack);throw new Error('Inline browser script '+(i+1)+' has invalid JavaScript syntax: '+error.message);}
 }
 assert.match(html,/async function logoutGatewayV1\s*\(/,'Logout handler must be async because it awaits server revocation');
 console.log('Inline browser JavaScript syntax contract passed ('+blocks.length+' inline scripts).');
