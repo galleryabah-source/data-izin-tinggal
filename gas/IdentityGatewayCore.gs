@@ -403,7 +403,7 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
 }
 
 function adminCreateInvitationV1(email, displayName, role) {
-  getCurrentUser_();
+  requirePermission_('admin.users');
   throw new Error('RPC_REQUIRES_GATEWAY_DISPATCH');
 }
 
