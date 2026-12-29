@@ -85,17 +85,23 @@ vm.runInContext('consumeGoogleIdentityNonceV1_('+JSON.stringify(boundNonce.nonce
 assert.equal(cache.has(boundNonceKey),false,'Correct invitation binding consumes the nonce exactly once');
 
 const validInvitationRow = invitationRows[1];
-invitationRows = [invitationRows[0], {...validInvitationRow, redeemed_at:new Date().toISOString()}];
+const redeemedInvitationRow = validInvitationRow.slice();
+redeemedInvitationRow[7] = new Date().toISOString();
+invitationRows = [invitationRows[0], redeemedInvitationRow];
 assert.throws(
   () => vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context),
   /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
 );
-invitationRows = [invitationRows[0], {...validInvitationRow, revoked_at:new Date().toISOString()}];
+const revokedInvitationRow = validInvitationRow.slice();
+revokedInvitationRow[8] = new Date().toISOString();
+invitationRows = [invitationRows[0], revokedInvitationRow];
 assert.throws(
   () => vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context),
   /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
 );
-invitationRows = [invitationRows[0], {...validInvitationRow, expires_at:new Date(Date.now()-1000).toISOString()}];
+const expiredInvitationRow = validInvitationRow.slice();
+expiredInvitationRow[6] = new Date(Date.now()-1000).toISOString();
+invitationRows = [invitationRows[0], expiredInvitationRow];
 assert.throws(
   () => vm.runInContext('beginGoogleIdentitySignInV1('+JSON.stringify(invitationToken)+')',context),
   /INVITATION_TOKEN_INVALID_OR_UNAVAILABLE/
