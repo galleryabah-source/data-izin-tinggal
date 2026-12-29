@@ -34,7 +34,7 @@ const props={
  assert.equal(store.getId(),props.INTAL_UAT_SPREADSHEET_ID);
  assert.deepEqual(c.stats(),{canonicalCalls:0,openCalls:[props.INTAL_UAT_SPREADSHEET_ID]});
  const configSource=fs.readFileSync(require('node:path').join(__dirname,'Config.gs'),'utf8');
- const getDbMatch=configSource.match(/function getDb_\\(\\)\\{[\\s\\S]*?return SpreadsheetApp\\.openById\\(id\\);\\s*\\}/);
+ const getDbMatch=configSource.match(/function getDb_\(\)\{[\s\S]*?return SpreadsheetApp\.openById\(id\);\s*\}/);
  assert.ok(getDbMatch,'Central getDb_ must be available for runtime contract evaluation');
  vm.runInContext(getDbMatch[0],c.context);
  assert.throws(()=>c.context.getDb_(),/IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED/,
