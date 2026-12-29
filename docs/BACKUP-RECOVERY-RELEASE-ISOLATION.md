@@ -598,3 +598,16 @@ Code/test head `272022d65f3b9251d9a872eee57698e18ac3d63d`:
 - Deploy Google Apps Script run [52423514561](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52423514561): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
 
 The cleanup contract now also proves that missing folder identity prevents any global Drive search. Runtime behavior remains unverified because the repository connection has no Google Apps Script/Drive execution capability. No production deployment, RPC, or canonical dataset mutation occurred.
+
+
+## Exact deployment identity and version matching — 2026-12-29
+
+Source review found that deploy and rollback workflows selected deployment mappings with substring matching and verified versions with substring checks. This could accept a deployment ID that merely contains the configured ID, or accept version `12` when the intended version is `1`.
+
+Both workflows now select mapping rows by exact second-column identity (`awk '$2 == id'`) for preflight and postflight. Postflight extracts the numeric immutable version and compares it as an exact string to the requested version. Contract tests cover ID prefix/suffix collisions, missing IDs, and exact numeric version comparisons.
+
+Code/test head `7d890d3931ed40ace9603a6092e3a5e93e2b9107`:
+- RPC Security Contract run [52424437285](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52424437285): **success**; full repository test suite passed.
+- Deploy Google Apps Script run [52424437356](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52424437356): validation and full `npm test` **success**; production deployment job **skipped** for pull-request event.
+
+The first two attempts exposed an assertion syntax issue in the new Node contract test. It was corrected, and the successful head above reran the complete suite. Live `clasp deployments` output and actual Apps Script project mapping remain unverified. No production deployment or data mutation occurred.
