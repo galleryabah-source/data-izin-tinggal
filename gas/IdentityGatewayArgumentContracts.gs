@@ -61,9 +61,19 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
       payload(args[0]);
       str(args[1],0,20000,true);
       obj(args[2],sourceFactsKeys,2048,true);
+      if (args[2]) Object.keys(args[2]).forEach(k => {
+        const n = args[2][k];
+        if (n !== null && !(typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)) fail();
+      });
       obj(args[3],sourceMapKeys,2048,true);
+      if (args[3] && args[3].productKey !== undefined) str(args[3].productKey,1,64,false);
+      if (args[3] && args[3].quantity !== undefined && !(typeof args[3].quantity === 'number' && Number.isSafeInteger(args[3].quantity) && args[3].quantity >= 0)) fail();
       if (args[3] && args[3].productQuantities !== undefined) {
         obj(args[3].productQuantities,productQuantityKeys,512,false);
+        Object.keys(args[3].productQuantities).forEach(k => {
+          const n = args[3].productQuantities[k];
+          if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0) fail();
+        });
       }
       return;
     case 'reviewDailySubmission':
