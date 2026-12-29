@@ -44,7 +44,7 @@ assert(append.includes('sourceMapping.productQuantities'),'server supports multi
 assert(append.includes('mappedSum!==issuanceQuantity'),'server reconciles product breakdown to total issuance');
 assert(append.includes('Number(sourceMapping.quantity)!==issuanceQuantity'),'server checks selected mapping quantity matches reviewed source total');
 assert(append.includes('serviceActivity:{mPaspor:reviewed.mPaspor'),'evidence preserves service activity independently');
-assert(append.includes('passportIssuance:{total:issuanceQuantity,productKey:productKey||null,mapped:!!productKey&&issuanceQuantity!==null}'),'evidence records issuance product mapping separately');
+assert(append.includes('passportIssuance:{total:issuanceQuantity,productKey:productKey||null,productQuantities:mappedProductQuantities,mapped:!!mappedProductQuantities||!!productKey&&issuanceQuantity!==null}'),'evidence records issuance product mapping separately');
 assert(append.includes('passportIssuance:{total:issuanceQuantity,productKey:productKey||null,mapped:!!productKey&&issuanceQuantity!==null}'),'evidence separates issuance from service channels');
 assert(ui.includes('Simpan Draft terlebih dahulu agar teks sumber asli tercatat sebagai bukti.'),'submission requires source evidence to be saved first');
 console.log('Daily Input source evidence and clipboard workflow contract: PASS');
