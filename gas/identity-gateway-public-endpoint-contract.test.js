@@ -12,7 +12,7 @@ for(const name of expected){
   assert(gateway.includes(name+':function('),name+' is registered in the static Gateway dispatcher');
 }
 function sourceBlock(source,name){
-  const start=source.indexOf('function '+name+'(');
+  const next=source.indexOf('\nfunction ',start+10);
   assert(start>=0,'Missing endpoint source: '+name);
   const next=source.indexOf('\\nfunction ',start+10);
   return source.slice(start,next<0?source.length:next);
@@ -31,10 +31,10 @@ console.log('Identity Gateway public endpoint policy contract passed: 11 public 
 
 /* Every protected manifest permission must be assignable to at least one role.
  * The main back-office bootstrap is restricted to ADMIN/SUPERVISOR.
- */
+const roleBlock=(config.match(/const DEFAULT_ROLES = \{([\s\S]*?)\n\};/)||[])[1];
 const config=fs.readFileSync(path.join(__dirname,'Config.gs'),'utf8');
 const roleBlock=(config.match(/const DEFAULT_ROLES = \\{([\\s\\S]*?)\\n\\};/)||[])[1];
-assert(roleBlock,'DEFAULT_ROLES definition is present');
+for(const match of roleBlock.matchAll(/(ADMIN|SUPERVISOR|OPERATOR|VIEWER|AUDITOR):\[([^\]]*)\]/g)){
 const rolePermissions={};
 for(const match of roleBlock.matchAll(/(ADMIN|SUPERVISOR|OPERATOR|VIEWER|AUDITOR):\\[([^\\]]*)\\]/g)){
   rolePermissions[match[1]]=[...match[2].matchAll(/'([^']+)'/g)].map(x=>x[1]);
