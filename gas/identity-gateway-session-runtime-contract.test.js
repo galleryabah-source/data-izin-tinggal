@@ -46,6 +46,7 @@ const context={
  },
  getRpcManifestEntryV1:name=>({
   'getDailyBootstrap':{access:'protected',permission:'daily.read'},
+  'getDailyDraft':{access:'protected',permission:'daily.draft'},
   'adminCreateUser':{access:'protected',permission:'admin.users'},
   'getPublicTvPassportDashboard':{access:'public_read_only',permission:null},
   'getGoogleIdentityClientConfigV1':{access:'public_onboarding',permission:null},
