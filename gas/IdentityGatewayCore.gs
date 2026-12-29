@@ -614,6 +614,17 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
     const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
     const values = sh.getDataRange().getValues();
     const now = new Date();
+    // Bound invitation email volume per administrator. Count persisted attempts
+    // (including redeemed/revoked invitations) so cache eviction cannot reset
+    // this limit. The enclosing ScriptLock makes the check-and-append atomic.
+    const invitationWindowMs = 15 * 60 * 1000;
+    const invitationLimit = 5;
+    const recentActorInvitations = values.slice(1).filter(row => {
+      const createdAt = Date.parse(String(row[5] || ''));
+      return String(row[4] || '') === currentActor.userId &&
+        Number.isFinite(createdAt) && createdAt > now.getTime() - invitationWindowMs;
+    }).length;
+    if (recentActorInvitations >= invitationLimit) throw new Error('INVITATION_RATE_LIMITED');
     const activeDuplicate = values.slice(1).some(row =>
       String(row[1] || '').toLowerCase() === normalizedEmail &&
       !row[7] && !row[8] && Date.parse(String(row[6] || '')) > now.getTime()
