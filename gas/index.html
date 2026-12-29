@@ -603,6 +603,7 @@ async function logoutGatewayV1(){
       return;
     }
   }
+  broadcastGatewaySessionEndedV1('logout');
   clearGatewaySessionV1();
   window.location.reload();
 }
