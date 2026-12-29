@@ -271,3 +271,13 @@ CI #1399 passed for code/test head `71fe97c2a5f283093a4c0b2ca50945ea705114b3`: h
 ### Current boundary
 
 No OAuth client properties, Apps Script deployment settings, production Script Properties, production deployment, or canonical business datasets were changed. Production cutover remains HOLD pending live UAT evidence and a reviewed abuse-control decision for anonymous sign-in endpoints.
+### Tokeninfo failure normalization
+
+- The server now wraps both `UrlFetchApp.fetch()` and HTTP response access in the same bounded transport-error boundary.
+- A transport failure or response accessor exception returns only `GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE`; upstream exception details are not propagated to the browser.
+- Non-200 responses return only `GOOGLE_ID_TOKEN_INVALID`.
+- A malformed or non-object JSON response returns only `GOOGLE_ID_TOKEN_CLAIMS_INVALID`.
+- Added tests for transport exception, response accessor exception, malformed JSON, and preservation of the nonce after a transient verification transport failure.
+- CI #1403 passed for exact code/test head `b060ba28e28ff333d5cf152aeab72baeb9ba49bb`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52521887057
+
+No OAuth settings, Script Properties, deployment settings, or production data were changed.
