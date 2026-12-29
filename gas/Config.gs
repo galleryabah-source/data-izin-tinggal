@@ -28,6 +28,18 @@ const DATASET_CONTRACTS = Object.freeze({
     optional:['total_permohonan'],ignored:['no'],businessKey:['periode','kantor_imigrasi'],measures:['m_paspor','walk_in','prioritas','percepatan','eazy','inovasi','bap'],derived:['total_permohonan']
   })
 });
+function identityGatewayAssertBusinessStorageAllowedV1_(){
+  if(typeof identityGatewayStorageContextV1_ === 'function'){
+    const context=identityGatewayStorageContextV1_();
+    if(context.environment==='UAT')throw new Error('IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED');
+  }
+}
+function identityGatewayOpenBusinessSpreadsheetByIdV1_(spreadsheetId){
+  identityGatewayAssertBusinessStorageAllowedV1_();
+  const id=String(spreadsheetId||'').trim();
+  if(!id)throw new Error('BUSINESS_SPREADSHEET_ID_REQUIRED');
+  return SpreadsheetApp.openById(id);
+}
 function getDb_(){
   // Central business-storage barrier: identity-only UAT must never resolve the
   // canonical SPREADSHEET_ID through legacy services or public read endpoints.
