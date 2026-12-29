@@ -611,3 +611,16 @@ Code/test head `7d890d3931ed40ace9603a6092e3a5e93e2b9107`:
 - Deploy Google Apps Script run [52424437356](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52424437356): validation and full `npm test` **success**; production deployment job **skipped** for pull-request event.
 
 The first two attempts exposed an assertion syntax issue in the new Node contract test. It was corrected, and the successful head above reran the complete suite. Live `clasp deployments` output and actual Apps Script project mapping remain unverified. No production deployment or data mutation occurred.
+
+
+## Shell version parser execution coverage — 2026-12-29
+
+A follow-up review found that the newly added exact-version checks had double-escaped the shell `printf` newline and `sed` capture-group expressions. The deployment and rollback postflight checks could therefore fail to extract the numeric version correctly. Both workflow expressions are corrected to use a real newline format and a single sed capture backreference.
+
+The deployment-version contract now executes the same shell parser shape with representative `clasp deployments` mappings for versions 1, 12, and 123, trailing metadata, and nonnumeric values. It also asserts that deployment and rollback share the exact parser expression.
+
+Final code/test head: `c71014b11bfd42c2ae45104e13a71deed354cf5b`.
+- [Deploy Google Apps Script validation run 52425250039](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52425250039): **success**; full `npm test` passed. Production deployment job skipped for PR event.
+- [RPC Security Contract run 52425250057](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52425250057): **success**; full repository test suite passed.
+
+No live `clasp` CLI output, Google Apps Script deployment mapping, or runtime backup/restore operation was exercised. No production deployment, rollback, restore, or canonical data mutation occurred.
