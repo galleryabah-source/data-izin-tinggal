@@ -206,3 +206,21 @@ Added a server-only identity context seam to `Auth.gs`. When a future static dis
 Contract coverage verifies that a Gmail session principal can pass the legacy guard path, that missing permissions remain denied, and that an OPERATOR cannot gain back-office access.
 
 **Important boundary:** no production RPC dispatcher sets this context yet, and the browser still calls legacy `google.script.run` functions directly. This is a compatibility seam, not a completed security cutover. Do not enable it as a standalone authentication mechanism.
+
+### Initial static RPC dispatcher slice — 2026-12-29
+
+Added `identityGatewayDispatchRpcV1(sessionToken, rpcName, args)` with an explicit server-side handler registry for:
+- `getGoogleIdentityClientConfigV1`
+- `beginGoogleIdentitySignInV1`
+- `redeemGoogleInvitationV1`
+- `getBootstrap`
+- `getDailyBootstrap`
+
+The dispatcher rejects unregistered handlers, rejects non-array or oversized argument lists, runs manifest authorization before protected handlers, installs the trusted server-side identity context only for the duration of the handler call, and clears/restores it in `finally`. The legacy Auth guards consume this context while preserving existing permission checks.
+
+This is deliberately a **limited migration slice**, not full RPC coverage. All other handlers are not dispatchable through this new gateway yet. The frontend still calls legacy `google.script.run` directly, so no authentication cutover or production security claim is made. The dedicated manifest class `gateway_dispatch` marks the dispatcher entrypoint; it is not accepted as an ordinary target RPC by the authorization function.
+
+CI on commit `805ac3179f5c558f3253514faeda7cf21a1729bc`:
+- RPC Security Contract: PASS
+- Google Apps Script validation: PASS
+- Production deploy job: SKIPPED (pull request)
