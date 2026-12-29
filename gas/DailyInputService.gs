@@ -335,9 +335,8 @@ function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts,source
  if(issuanceQuantity!==null&&issuanceQuantity>0){
   if(!allowedProducts.includes(productKey))throw new Error('DAILY_SOURCE_ISSUANCE_PRODUCT_REQUIRED');
   if(p.serviceFamily!=='PASSPORT')throw new Error('DAILY_SOURCE_ISSUANCE_FAMILY_INVALID');
-  if(Object.prototype.hasOwnProperty.call(p.measures,productKey)&&Number(p.measures[productKey])!==issuanceQuantity)
+  if(!Object.prototype.hasOwnProperty.call(p.measures,productKey)||Number(p.measures[productKey])!==issuanceQuantity)
    throw new Error('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH');
-  p.measures[productKey]=issuanceQuantity;
  }else if(productKey&&!allowedProducts.includes(productKey)){
   throw new Error('DAILY_SOURCE_ISSUANCE_PRODUCT_INVALID');
  }
