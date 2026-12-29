@@ -14,9 +14,10 @@ function doGet(e){
   return template.evaluate().setTitle(title).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 function setupApp_(){
+  identityGatewayAssertBusinessStorageAllowedV1_();
   const props=PropertiesService.getScriptProperties();
   const id=String(props.getProperty('SPREADSHEET_ID')||'').trim();
-  const ss=id?SpreadsheetApp.openById(id):SpreadsheetApp.getActiveSpreadsheet();
+  const ss=id?identityGatewayOpenBusinessSpreadsheetByIdV1_(id):SpreadsheetApp.getActiveSpreadsheet();
   if(!ss)throw new Error('SPREADSHEET_ID belum dikonfigurasi pada Script Properties.');
   props.setProperty('SPREADSHEET_ID',ss.getId());
   initializeSchema_(ss); seedSecurity_(); seedDictionary_();
