@@ -170,3 +170,25 @@ CI on implementation head `5637b5b9638c84dad9c090e337078be11fd86d4a`:
 The identity storage provider isolates USERS, PERMISSIONS, IDENTITY_INVITATIONS, IDENTITY_SESSIONS, and identity audit access. It does not automatically redirect the application's canonical business-data services (daily input ledgers, import datasets, backups, and reporting) to a synthetic business database.
 
 Therefore, identity-only UAT may verify navigation and read-only page rendering, but must not execute daily-input save/submit/review/correction, imports, backup creation, or any business-data mutation. Those workflows require a separate synthetic business-data environment or a specifically approved, reversible fixture plan. Do not treat identity-storage isolation as full application-data isolation.
+
+### Stronger environment identity: separate Apps Script projects — 2026-12-29
+
+The earlier deployment-URL selector has been replaced. Production and UAT must be separate Apps Script projects with different immutable script IDs. A second deployment of the same Apps Script project is not an acceptable UAT boundary because Script Properties are shared by deployments in one project.
+
+Required Script Properties in the production project:
+- `INTAL_PRODUCTION_SCRIPT_ID`: exact Apps Script project ID of production.
+- `INTAL_UAT_SCRIPT_ID`: exact Apps Script project ID of the separate UAT project.
+- `INTAL_UAT_SPREADSHEET_ID`: synthetic identity spreadsheet ID.
+- Existing `SPREADSHEET_ID`: canonical production spreadsheet ID.
+
+The UAT project must independently receive the same property names and values needed to identify the two project IDs, plus its own synthetic `SPREADSHEET_ID` and UAT spreadsheet ID. The UAT project must not receive production OAuth secrets, production spreadsheet IDs as its active storage, or production-only deployment credentials. Never copy the production Script Properties wholesale.
+
+The resolver uses `ScriptApp.getScriptId()`, not URL, query parameters, or browser input:
+- production script ID -> canonical `getDb_()`.
+- UAT script ID -> synthetic UAT spreadsheet.
+- unknown, missing, equal, or unavailable IDs -> fail closed.
+- UAT spreadsheet must differ from the active project's canonical `SPREADSHEET_ID`.
+
+This is a stronger project-level boundary, but it still requires live validation of the actual UAT project ID and spreadsheet before writes. The code-level contract test now exercises production, UAT, unknown, missing, ambiguous, and same-spreadsheet failure cases. The session runtime contract mock was updated to use project IDs.
+
+**Migration/deployment caution:** Do not create a second project by simply deploying a second version or deployment in the production project. Create a distinct Apps Script project, then push the same reviewed source to it through its own clasp project configuration. The existing production project and deployment remain unchanged.
