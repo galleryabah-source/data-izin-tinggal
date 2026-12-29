@@ -59,6 +59,12 @@ assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolve
 assert.ok(revokeInviteBody.includes("currentActor.permissions.includes('admin.users')"), 'Invitation revocation rechecks admin permission');
 const createInviteBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayRedeemInvitationV1_'));
 assert.ok(createInviteBody.includes("currentActor.userId,now.toISOString()"), 'Invitation records the actor revalidated inside the lock');
+assert.ok(createInviteBody.includes('const invitationWindowMs = 15 * 60 * 1000'), 'Invitation rate limit uses a 15-minute window');
+assert.ok(createInviteBody.includes('const invitationLimit = 5'), 'Invitation rate limit allows at most five attempts per administrator per window');
+assert.ok(createInviteBody.includes("String(row[4] || '') === currentActor.userId"), 'Invitation rate limit is scoped to the revalidated administrator');
+assert.ok(createInviteBody.includes("Date.parse(String(row[5] || ''))"), 'Invitation rate limit counts persisted invitation creation timestamps');
+assert.ok(createInviteBody.includes("throw new Error('INVITATION_RATE_LIMITED')"), 'Invitation rate limit fails closed before appending or emailing another invitation');
+assert.ok(createInviteBody.indexOf('recentActorInvitations >= invitationLimit') < createInviteBody.indexOf('sh.appendRow('), 'Invitation rate limit is enforced before persistence and email delivery');
 assert.ok(createInviteBody.includes('compensationLock = LockService.getScriptLock()'), 'Email failure compensation acquires the script lock before inspecting invitation state');
 assert.ok(createInviteBody.includes("if (matches.length !== 1) throw new Error('INVITATION_COMPENSATION_TARGET_AMBIGUOUS')"), 'Email failure compensation requires exactly one matching invitation digest');
 assert.ok(createInviteBody.includes('if (matches[0].row[7]) throw new Error(\'INVITATION_ALREADY_REDEEMED\')'), 'Email failure compensation never revokes an already-redeemed invitation');
