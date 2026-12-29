@@ -65,7 +65,7 @@ const dispatched=vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(
 assert.equal(dispatched.user.email,'operator@gmail.com');
 assert.equal(dispatched.user.authenticated,true);
 assert.equal(vm.runInContext('INTAL_RPC_IDENTITY_CONTEXT_V1_ === null',context),true,'Dispatcher clears trusted identity context after handler execution');
-assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'adminCreateUser',[])",context),/RPC_DISPATCH_NOT_IMPLEMENTED/);
+assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'adminCreateUser',[])",context),/FORBIDDEN/);
 assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap','not-an-array')",context),/RPC_ARGUMENTS_INVALID/);
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'adminCreateUser')",context),/FORBIDDEN/);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getPublicTvPassportDashboard').publicAccess",context),true);
