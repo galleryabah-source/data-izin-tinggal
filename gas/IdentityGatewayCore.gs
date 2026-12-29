@@ -374,7 +374,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   let sessionExpiresAt = '';
   let sessionUser = null;
   let userSheet = null, sessionSheet = null, inviteSheet = null;
-  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false;
+  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0;
   try {
     identityGatewayEnsureStorageV1_();
     const db = getDb_();
@@ -384,6 +384,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
     inviteValues.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
     if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
     const match = matches[0], invite = match.row, now = new Date();
+    invitationRow = match.index;
     if (invite[7] || invite[8]) throw new Error('INVITATION_ALREADY_USED_OR_REVOKED');
     const expiresAt = Date.parse(String(invite[6] || ''));
     if (!Number.isFinite(expiresAt) || expiresAt <= now.getTime()) throw new Error('INVITATION_EXPIRED');
@@ -429,12 +430,12 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
     sessionSheet.appendRow([sessionDigest,userId,identity.email,identity.subject,now.toISOString(),sessionExpiresAt,'',now.toISOString()]);
     sessionRow = sessionSheet.getLastRow();
     invitationRedeemAttempted = true;
-    inviteSheet.getRange(match.index,8).setValue(now.toISOString());
+    inviteSheet.getRange(invitationRow,8).setValue(now.toISOString());
     sessionUser = {userId,email:identity.email,displayName:String(invite[3] || identity.email),role};
   } catch (error) {
     let compensationFailed = false;
     try {
-      if (invitationRedeemAttempted && inviteSheet) inviteSheet.getRange(match.index,8).setValue('');
+      if (invitationRedeemAttempted && inviteSheet) inviteSheet.getRange(invitationRow,8).setValue('');
       if (sessionRow && sessionSheet) sessionSheet.deleteRow(sessionRow);
       if (createdUserRow && userSheet) {
         if (priorUserValues) userSheet.getRange(createdUserRow,1,1,priorUserValues.length).setValues([priorUserValues]);
