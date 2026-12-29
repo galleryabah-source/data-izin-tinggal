@@ -81,8 +81,8 @@ const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringif
 assert.equal(resolved.userId,'user-1');
 
 assert.equal(resolved.email,'operator@gmail.com');
-assert.equal(context.IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS,30*60);
-assert.equal(context.IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS,5*60);
+assert.equal(vm.runInContext('IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS',context),30*60);
+assert.equal(vm.runInContext('IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS',context),5*60);
 
 // Activity older than the touch interval is refreshed on successful resolution.
 sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
