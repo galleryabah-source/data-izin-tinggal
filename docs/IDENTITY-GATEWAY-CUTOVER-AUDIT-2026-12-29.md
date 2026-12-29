@@ -198,3 +198,13 @@ The coverage test proves presence of a contract case, not that every contract ex
 - CI #1368 passed for the preceding documentation state; CI #1374 is the exact latest code-and-test commit verification.
 - Browser automation/UAT evidence is still outstanding. BroadcastChannel support is opportunistic; server-side session revocation remains authoritative when the channel is unavailable or another tab is suspended.
 - No production deployment, Script Properties change, or canonical dataset mutation was performed.
+
+## 2026-12-29 follow-up — monotonic session activity touch
+
+- Existing policy confirmed in backend: 30-minute idle TTL, 8-hour absolute TTL, and a 5-minute activity-touch interval.
+- Audit found that two concurrent requests could both read an old `last_seen_at` and the later sheet write could regress the timestamp.
+- Activity refresh now acquires ScriptLock and re-reads the session row while locked before writing. It rechecks revocation, absolute expiry, timestamp validity, and idle expiry against the latest persisted state.
+- Administrative revalidation paths already holding ScriptLock explicitly skip nested activity touching to avoid lock re-entry.
+- Runtime contract test simulates a concurrent refresh between the initial read and lock acquisition; it asserts that the newer timestamp is preserved, normal touch still works, and locked internal revalidation does not acquire a nested lock.
+- This is a code-level concurrency regression test, not a substitute for Apps Script live concurrency/load verification.
+- No session schema change, token format change, production configuration change, or canonical dataset mutation.
