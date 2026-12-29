@@ -33,4 +33,9 @@ assert(contractLoader.includes('b.disabled=true'),'service-family changes disabl
 assert(contractLoader.includes('dailyContract=contract'),'only a validated contract becomes active');
 assert(contractLoader.includes('Kontrak indikator gagal dimuat'),'contract failure is visible');
 assert(contractLoader.includes('b.disabled=!ready'),'writes remain disabled unless office and permission prerequisites pass');
+assert(contractLoader.includes('dailyPolicyReady'),'service contract cannot enable writes before policy is ready');
+assert(contractLoader.includes('contract.enabled!==true'),'disabled service contracts are rejected');
+assert(contractLoader.includes('contract.serviceFamily!==family'),'contract family must match selected family');
+assert(contractLoader.includes("draftBtn.disabled=!(ready&&dailyPermissions.includes('daily.draft'))"),'draft action follows daily.draft permission only');
+assert(contractLoader.includes("submitBtn.disabled=!(ready&&dailyPermissions.includes('daily.submit'))"),'submit action follows daily.submit permission only');
 console.log('Daily input page routing isolation contract: PASS');
