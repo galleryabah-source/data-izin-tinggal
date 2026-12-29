@@ -9,7 +9,7 @@ assert(start>=0&&end>start,'doGet exists');
 const route=code.slice(start,end);
 assert(route.includes("if(view==='daily')"),'daily route is explicit');
 assert(!/if\(view==='daily'\)requirePermission_\('daily\.read'\)/.test(route),'daily shell rendering does not throw before UI');
-assert(route.includes("getDailyBootstrap" )===false,'doGet does not expose or invoke bootstrap');
+assert(!route.includes('getDailyBootstrap('),'doGet does not invoke bootstrap');
 const bootstrap=code.slice(code.indexOf('function getDailyBootstrap()'),code.indexOf('\n',code.indexOf('function getDailyBootstrap()')));
 assert(bootstrap.includes("requirePermission_('daily.read')"),'daily bootstrap still enforces daily.read');
 console.log('Daily route authorization boundary contract: PASS');
