@@ -60,6 +60,15 @@ context.getRpcManifestEntryV1 = name => name === 'malformedRpc' ? {access:'prote
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'malformedRpc')",context),/RPC_POLICY_INVALID/);
 context.getRpcManifestEntryV1 = name => name === 'badAccessRpc' ? {access:'unclassified',permission:null} : null;
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'badAccessRpc')",context),/RPC_POLICY_INVALID/);
+context.getRpcManifestEntryV1 = name => ({
+  'getDailyBootstrap':{access:'protected',permission:'daily.read'},
+  'adminCreateUser':{access:'protected',permission:'admin.users'},
+  'getPublicTvPassportDashboard':{access:'public_read_only',permission:null},
+  'validateDailyInputPayloadV1':{access:'stateless_validation',permission:null},
+  'doGet':{access:'web_entrypoint',permission:null},
+  'getMyPermissions':{access:'self_scope',permission:null},
+  'getWorkspaceIdentityUatProbeV1':{access:'uat_protected',permission:'workspace.uat.probe'}
+})[name]||null;
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getWorkspaceIdentityUatProbeV1')",context),/RPC_UAT_ONLY/);
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'unknownRpc')",context),/RPC_NOT_ALLOWLISTED/);
 assert.deepEqual(Array.from(resolved.permissions),['daily.read','daily.draft']);
