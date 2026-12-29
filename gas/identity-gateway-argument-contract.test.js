@@ -197,7 +197,7 @@ accepted('runProductionSmokeTestV1', []);
 
 
 const manifestSource = fs.readFileSync(path.join(__dirname, 'RpcManifest.js'), 'utf8');
-const manifestRpcNames = [...manifestSource.matchAll(/^\\s{2}([A-Za-z0-9_]+):\\{access:/gm)].map(match => match[1]);
+const manifestRpcNames = [...manifestSource.matchAll(/^\s{2}([A-Za-z0-9_]+):\{access:/gm)].map(match => match[1]);
 const contractRpcNames = [...source.matchAll(/case '([^']+)'/g)].map(match => match[1]);
 const intentionallyOutsideDispatcher = new Set(['doGet', 'identityGatewayDispatchRpcV1']);
 const missingContracts = manifestRpcNames.filter(name => !intentionallyOutsideDispatcher.has(name) && !contractRpcNames.includes(name));
