@@ -374,7 +374,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   let sessionExpiresAt = '';
   let sessionUser = null;
   let userSheet = null, sessionSheet = null, inviteSheet = null;
-  let createdUserRow = 0, sessionRow = 0, priorUserValues = null;
+  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false;
   try {
     identityGatewayEnsureStorageV1_();
     const db = getDb_();
@@ -428,11 +428,13 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
     sessionSheet = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
     sessionSheet.appendRow([sessionDigest,userId,identity.email,identity.subject,now.toISOString(),sessionExpiresAt,'',now.toISOString()]);
     sessionRow = sessionSheet.getLastRow();
+    invitationRedeemAttempted = true;
     inviteSheet.getRange(match.index,8).setValue(now.toISOString());
     sessionUser = {userId,email:identity.email,displayName:String(invite[3] || identity.email),role};
   } catch (error) {
     let compensationFailed = false;
     try {
+      if (invitationRedeemAttempted && inviteSheet) inviteSheet.getRange(match.index,8).setValue('');
       if (sessionRow && sessionSheet) sessionSheet.deleteRow(sessionRow);
       if (createdUserRow && userSheet) {
         if (priorUserValues) userSheet.getRange(createdUserRow,1,1,priorUserValues.length).setValues([priorUserValues]);
