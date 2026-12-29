@@ -99,8 +99,8 @@ assert(gatewayBackOfficeDenied,'Gateway context does not elevate an operator to 
 const duplicateUsers=[['user_id','email','display_name','role','status'],['u1','viewer@example.com','Viewer','VIEWER','ACTIVE'],['u2','viewer@example.com','Duplicate','ADMIN','ACTIVE']];
 const authDuplicate=new Function('Session','getDb_','SHEETS',authCode+'\nreturn {getCurrentUser_};')(authSession,()=>makeDb(duplicateUsers,permissions),SHEETS);
 let duplicatePrincipalRejected=false;
-try{authDuplicate.getCurrentUser_();}catch(e){duplicatePrincipalRejected=String(e&&e.message||e)==='UNAUTHENTICATED';}
-assert(duplicatePrincipalRejected,'RBAC rejects duplicate user mappings even while Workspace enforcement is staged OFF');
+try{authDuplicate.getCurrentUser_();}catch(e){duplicatePrincipalRejected=String(e&&e.message||e)==='GATEWAY_SESSION_REQUIRED';}
+assert(duplicatePrincipalRejected,'Legacy duplicate-user lookup is no longer an authentication path; Gateway context is mandatory');
 
 
 // User provisioning is serialized and rejects duplicate email identities before mutation.
@@ -113,7 +113,8 @@ const adminPermissionRows=[['role','permission'],['ADMIN','admin.users']];
 const adminDb=()=>({getSheetByName:(name)=>name==='USERS'?adminUserSheet:makeSheet(adminPermissionRows)});
 let adminLockAcquired=0,adminLockReleased=0,adminAuditCount=0;
 const adminLock={waitLock:()=>{adminLockAcquired++;},releaseLock:()=>{adminLockReleased++;}};
-const adminAuth=new Function('Session','getDb_','SHEETS','DEFAULT_ROLES','LockService','Utilities','nowIso_','appendAudit_',authCode+'\nreturn {adminCreateUser};')(
+const adminAuth=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS','DEFAULT_ROLES','LockService','Utilities','nowIso_','appendAudit_',authCode+'\nreturn {adminCreateUser};')(
+  {rpcName:'adminCreateUser',user:{authenticated:true,userId:'admin-1',email:'admin@example.gov.id',displayName:'Admin',role:'ADMIN',permissions:['admin.users']}},
   {getActiveUser:()=>({getEmail:()=>'admin@example.gov.id'})},
   adminDb,
   {USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
@@ -136,8 +137,8 @@ assert(malformedAdminEmailRejected&&adminUsers.length===3,'User provisioning rej
 const emptyMappedUsers=[['user_id','email','display_name','role','status'],['u0','','Empty principal','ADMIN','ACTIVE']];
 const authEmptyMapping=new Function('Session','getDb_','SHEETS',authCode+'\nreturn {getCurrentUser_};')(unauthSession,()=>makeDb(emptyMappedUsers,permissions),SHEETS);
 let emptyPrincipalRejected=false;
-try{authEmptyMapping.getCurrentUser_();}catch(e){emptyPrincipalRejected=String(e&&e.message||e)==='UNAUTHENTICATED';}
-assert(emptyPrincipalRejected,'RBAC rejects empty active-user principal even if a blank USERS row exists');
+try{authEmptyMapping.getCurrentUser_();}catch(e){emptyPrincipalRejected=String(e&&e.message||e)==='GATEWAY_SESSION_REQUIRED';}
+assert(emptyPrincipalRejected,'Blank legacy user rows cannot authenticate a direct protected RPC');
  
 // Workspace identity guard remains staged OFF and fails closed when explicitly enabled.
 const makeWorkspaceProps=(values)=>({getScriptProperties:()=>({getProperty:(key)=>values[key]||''})});
