@@ -393,6 +393,24 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
   <div id="result"></div>
   <div id="importPreview" class="import-preview"></div>
 </section>
+<section class="card identity-admin-only" id="identityInvitationAdmin" style="display:none;margin-top:16px">
+  <div class="card-head"><div><h2 class="card-title">Undangan Pengguna INTAL</h2><div class="card-sub">ADMIN mengundang Gmail pribadi. Token dikirim langsung ke email penerima dan hanya berlaku sekali.</div></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 180px auto;gap:10px;align-items:end">
+    <label class="muted" style="font-size:11px">EMAIL GMAIL
+      <input id="identityInviteEmail" type="email" autocomplete="off" placeholder="nama@gmail.com" style="display:block;width:100%;padding:10px;border:1px solid #d0d5dd;border-radius:8px;margin-top:5px">
+    </label>
+    <label class="muted" style="font-size:11px">NAMA PENGGUNA
+      <input id="identityInviteName" type="text" maxlength="120" placeholder="Nama lengkap" style="display:block;width:100%;padding:10px;border:1px solid #d0d5dd;border-radius:8px;margin-top:5px">
+    </label>
+    <label class="muted" style="font-size:11px">ROLE
+      <select id="identityInviteRole" style="display:block;width:100%;padding:10px;border:1px solid #d0d5dd;border-radius:8px;margin-top:5px">
+        <option value="SUPERVISOR">SUPERVISOR</option><option value="OPERATOR">OPERATOR</option><option value="VIEWER">VIEWER</option><option value="AUDITOR">AUDITOR</option>
+      </select>
+    </label>
+    <button class="btn primary" id="identityInviteSubmit" type="button" onclick="submitIdentityInvitationV1()">Kirim Undangan</button>
+  </div>
+  <div id="identityInviteStatus" class="detail-meta" role="status" style="margin-top:10px">Hanya ADMIN dengan permission admin.users yang dapat mengirim undangan.</div>
+</section>
 
   <section class="card registry admin-only" id="tvContentSection" style="display:none">
   <div class="card-head"><div><h2 class="card-title">Konten TV</h2><div class="card-sub">Konten ticker INTAL TV · dikelola Admin · hanya konten ACTIVE yang ditayangkan</div></div><span id="runningTextStatus" class="muted">Belum dimuat</span></div>
@@ -527,7 +545,26 @@ async function handleGatewayGoogleCredentialV1(response){
     try{const next=await call('beginGoogleIdentitySignInV1');INTAL_GATEWAY_NONCE_V1=next.nonce;if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.initialize({client_id:(await call('getGoogleIdentityClientConfigV1')).clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1});}catch(refreshError){}
   }finally{INTAL_GATEWAY_LOGIN_BUSY_V1=false;}
 }
-async function logoutGatewayV1(){
+async async function submitIdentityInvitationV1(){
+  const email=String(document.getElementById('identityInviteEmail')?.value||'').trim().toLowerCase();
+  const displayName=String(document.getElementById('identityInviteName')?.value||'').trim();
+  const role=String(document.getElementById('identityInviteRole')?.value||'OPERATOR').toUpperCase();
+  const status=document.getElementById('identityInviteStatus');
+  const button=document.getElementById('identityInviteSubmit');
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){if(status)status.textContent='Alamat email tidak valid.';return;}
+  if(!displayName){if(status)status.textContent='Nama pengguna wajib diisi.';return;}
+  if(button)button.disabled=true;
+  if(status)status.textContent='Memproses dan mengirim undangan...';
+  try{
+    const result=await call('adminCreateInvitationV1',email,displayName,role);
+    if(!result||!result.ok)throw new Error('INVITATION_CREATE_FAILED');
+    if(status)status.textContent='Undangan dikirim ke '+email+'. Token berlaku '+Math.round((result.expiresInSeconds||0)/3600)+' jam dan tidak ditampilkan di layar.';
+    document.getElementById('identityInviteEmail').value='';
+    document.getElementById('identityInviteName').value='';
+  }catch(error){if(status)status.textContent='Gagal mengirim undangan: '+(error&&error.message?error.message:String(error));}
+  finally{if(button)button.disabled=false;}
+}
+function logoutGatewayV1(){
   const button=document.querySelector('.gateway-logout');
   if(button)button.disabled=true;
   try{
@@ -1329,6 +1366,11 @@ async function boot(){
     }
     // Permission-gated modules are revealed synchronously. Their data loaders
     // are independent so one optional service cannot abort the entire workspace.
+    if(dailyPermissions.includes('admin.users')){
+      document.querySelectorAll('.identity-admin-only').forEach(el=>el.style.display='');
+    }else{
+      document.querySelectorAll('.identity-admin-only').forEach(el=>el.style.display='none');
+    }
     if(dailyPermissions.includes('admin.config')){
       document.querySelectorAll('.admin-only').forEach(el=>el.style.display='');
       refreshRunningTexts().catch(e=>{const x=document.getElementById('runningTextStatus');if(x)x.textContent='Gagal memuat konten TV: '+(e.message||e);});
