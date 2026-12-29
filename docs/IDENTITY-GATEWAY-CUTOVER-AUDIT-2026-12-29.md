@@ -128,3 +128,11 @@ The coverage test proves presence of a contract case, not that every contract ex
 - G3 remains open for idle-timeout decision and UAT verification of expiry, revocation, disabled-user, role-change, reload, multi-tab, logout, and unavailable session storage.
 - G4 remains open for endpoint-by-endpoint public no-mutation tests and output minimization.
 - Production remains **HOLD**. No production Script Properties, deployment, canonical dataset, or production user data were changed by this source audit.
+
+
+### Additional callsite and public-boundary hardening
+
+- Added source-level regression assertions for all ten public TV adapter functions: they must not invoke spreadsheet mutation methods or known protected mutation RPCs.
+- CI run #1345 passed after the public read-only boundary test was added.
+- Callsite review found a concrete mismatch in the running-text create form: the browser sends `contentId: ''` for a new record, while the initial contract required a non-empty ID when the field was present. The contract now accepts an empty ID for create operations; the backend remains responsible for generating/validating the record identity. A regression case covers the exact browser payload.
+- The running-text callsite fix is on the current audit branch and awaits its own CI run.
