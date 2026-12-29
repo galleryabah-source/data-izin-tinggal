@@ -56,6 +56,10 @@ assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringi
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getPublicTvPassportDashboard').publicAccess",context),true);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'validateDailyInputPayloadV1').publicAccess",context),true);
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'doGet')",context),/RPC_ENTRYPOINT_NOT_DISPATCHABLE/);
+context.getRpcManifestEntryV1 = name => name === 'malformedRpc' ? {access:'protected',permission:null} : null;
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'malformedRpc')",context),/RPC_POLICY_INVALID/);
+context.getRpcManifestEntryV1 = name => name === 'badAccessRpc' ? {access:'unclassified',permission:null} : null;
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'badAccessRpc')",context),/RPC_POLICY_INVALID/);
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getWorkspaceIdentityUatProbeV1')",context),/RPC_UAT_ONLY/);
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'unknownRpc')",context),/RPC_NOT_ALLOWLISTED/);
 assert.deepEqual(Array.from(resolved.permissions),['daily.read','daily.draft']);
