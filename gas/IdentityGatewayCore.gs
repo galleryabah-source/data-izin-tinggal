@@ -275,7 +275,7 @@ function identityGatewayRequireBackOfficeV1_(sessionToken) {
 function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   // Static registry generated from the reviewed RPC manifest. Every handler
   // is still authorized against its own manifest policy before invocation.
-  const handlers = Object.freeze({,
+  const handlers = Object.freeze({
     getGoogleIdentityClientConfigV1:function(){if(typeof getGoogleIdentityClientConfigV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getGoogleIdentityClientConfigV1.apply(null,arguments);},
     beginGoogleIdentitySignInV1:function(){if(typeof beginGoogleIdentitySignInV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return beginGoogleIdentitySignInV1.apply(null,arguments);},
     redeemGoogleInvitationV1:function(){if(typeof redeemGoogleInvitationV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return redeemGoogleInvitationV1.apply(null,arguments);},
