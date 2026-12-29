@@ -52,7 +52,65 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
   const sourceFactsKeys = ['quotaMPaspor','mPaspor','walkIn','priorityHumanRights','acceleration','bapService','totalApplications','totalIssuance','issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'];
   const sourceMapKeys = ['productKey','quantity','productQuantities'];
   const productQuantityKeys = ['issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'];
+  const kanwilId = (v) => str(v,16,80,false);
+  const kanwilReason = (v) => str(v,1,2000,false);
+  const kanwilFilters = (v,allowed,maxBytes) => {
+    obj(v,allowed,maxBytes,true);
+    if (v) Object.keys(v).forEach(k => {
+      if (['limit','page'].includes(k) && (!Number.isSafeInteger(v[k]) || v[k] < 1 || v[k] > 200)) fail();
+      if (typeof v[k] === 'string' && v[k].length > 500) fail();
+    });
+  };
+  const kanwilApplicationPayload = (v) => {
+    obj(v,['submissionId','sourceReason','values','tanggal_pembayaran','tanggal_mulai_verifikasi','tanggal_auto_terbit','layanan','kategori_produk','nomor_permohonan','tanggal_permohonan','penjamin','nama','jenis_kelamin','tanggal_lahir','kebangsaan','no_passport','jenis_produk','tujuan','posisi_permohonan','status_permohonan'],16000,false);
+    if (v.values !== undefined) obj(v.values,['tanggal_pembayaran','tanggal_mulai_verifikasi','tanggal_auto_terbit','layanan','kategori_produk','nomor_permohonan','tanggal_permohonan','penjamin','nama','jenis_kelamin','tanggal_lahir','kebangsaan','no_passport','jenis_produk','tujuan','posisi_permohonan','status_permohonan'],12000,false);
+    str(v.submissionId,16,80,false);
+    if (v.sourceReason !== undefined) str(v.sourceReason,0,250,false);
+  };
   switch (rpcName) {
+    case 'getKanwilEntryStatus':
+    case 'verifyKanwilStorageTargetsV1':
+    case 'provisionKanwilStagingFromConfiguredId':
+      exact(0); return;
+    case 'saveKanwilApplication':
+      exact(1); kanwilApplicationPayload(args[0]); return;
+    case 'saveKanwilImportBatch':
+      exact(1);
+      obj(args[0],['sourceChannel','sourceFile','records','sourceEvidence','sourceExportedAt','sourceAuthorizationRef','contractVersion','parserVersion'],15000000,false);
+      if (!['CSV','EXCEL','SCREENSHOT','CAMERA_PHOTO'].includes(String(args[0].sourceChannel||'').toUpperCase())) fail();
+      obj(args[0].sourceFile,['name','sha256','size','mime','base64Data'],14000000,false);
+      str(args[0].sourceFile.name,1,255,false); str(args[0].sourceFile.sha256,64,64,false);
+      if (!/^[a-f0-9]{64}$/i.test(args[0].sourceFile.sha256)) fail();
+      if (!Number.isSafeInteger(args[0].sourceFile.size) || args[0].sourceFile.size < 1 || args[0].sourceFile.size > 10485760) fail();
+      str(args[0].sourceFile.base64Data,1,14000000,false);
+      if (!Array.isArray(args[0].records) || args[0].records.length < 1 || args[0].records.length > 500) fail();
+      if (JSON.stringify(args[0].records).length > 12000000) fail();
+      obj(args[0].sourceEvidence,['version','sourceDataRowCount','parsedRecordCount','sourceRowManifestSha256','rows'],2000000,true);
+      return;
+    case 'listKanwilApplications':
+      exact(1); kanwilFilters(args[0],['state','limit'],1024); return;
+    case 'getKanwilWorkspaceDataV1':
+      exact(1); kanwilFilters(args[0],['periodMode','periodMonth','periodYear','fromDate','toDate','search','layanan','kategori_produk','jenis_produk','kebangsaan','tujuan','posisi_permohonan','status_permohonan','limit','page'],4096); return;
+    case 'reconcileKanwilBatch':
+    case 'inspectKanwilRecovery':
+      exact(1); str(args[0],1,80,false); return;
+    case 'cancelKanwilIncompleteEntriesV1':
+      exact(1); kanwilReason(args[0]); return;
+    case 'permanentlyDeleteKanwilUatSampleV1':
+      exact(2); str(args[0],1,80,false); kanwilReason(args[1]); return;
+    case 'reviseKanwilApplication':
+      exact(5); str(args[0],1,80,false);
+      if (!Number.isSafeInteger(args[1]) || args[1] < 1) fail();
+      kanwilApplicationPayload(args[2]); kanwilReason(args[3]); str(args[4],0,80,true); return;
+    case 'reviewKanwilApplication':
+      exact(3); str(args[0],1,80,false); if (!['APPROVE','REJECT'].includes(String(args[1]).toUpperCase())) fail(); kanwilReason(args[2]); return;
+    case 'commitKanwilApplication':
+      exact(2); str(args[0],1,80,false); kanwilReason(args[1]); return;
+    case 'resolveKanwilDuplicateV1':
+      exact(3); str(args[0],1,80,false);
+      if (!['CONFIRMED_DUPLICATE','POSSIBLE_REVISION','ESCALATE'].includes(String(args[1]).toUpperCase())) fail();
+      str(args[2],8,2000,false); return;
+
     case 'previewImport':
     case 'commitImport':
       exact(1); str(args[0],1,1500000,false); return;
