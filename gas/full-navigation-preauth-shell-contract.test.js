@@ -67,3 +67,22 @@ assert(html.includes("if(TV_MODE){tvStart();}else{initSidebarNavigation();if(get
 
 
 console.log('INTAL full navigation and pre-auth shell contract: PASS ('+unique.length+' routes)');
+
+const routeLoaderStart=html.indexOf('function loadBackOfficeRouteDataV1_(');
+const routeLoaderEnd=html.indexOf('\nfunction navigateTo(',routeLoaderStart);
+assert(routeLoaderStart>=0&&routeLoaderEnd>routeLoaderStart,'central route data loader exists');
+const routeLoader=html.slice(routeLoaderStart,routeLoaderEnd);
+for(const [route,loader] of Object.entries({
+  dashboard:'refreshDashboard',mapSection:'refreshMap',drilldownSection:'refreshDrilldown',
+  analytics:'refreshCrossServiceReport',annualAnalyticsSection:'refreshPassportYoy',
+  mpasporQuotaSection:'refreshMpasporQuota',dailyInputSection:'refreshDailyInput',
+  registrySection:'refreshRegistry',tvContentSection:'refreshRunningTexts',
+  governanceSection:'runDashboardRegressionSmoke',healthSection:'refreshDatasetHealth',
+  backupRecoverySection:'refreshBackupRecovery',auditSection:'refreshAudit'
+})){
+  assert(routeLoader.includes(route+':{permission:'),'route has explicit permission policy: '+route);
+  assert(routeLoader.includes('load:'+loader),'route has deterministic loader: '+route);
+}
+assert(routeLoader.includes("if(!getGatewaySessionV1())return;"),'route loaders never run before Gateway authentication');
+assert(html.includes("loadBackOfficeRouteDataV1_(targetId);"),'route activation invokes the centralized data loader');
+assert(html.includes("[data-target=\"governanceSection\"],[data-target=\"backupRecoverySection\"]"),'audit-only menu entries are permission-gated together with audit and health');
