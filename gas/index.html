@@ -936,7 +936,7 @@ function formatAuditDate(v){if(!v)return '—';const d=new Date(v);return Number
 function auditDetails(v){const s=String(v||'');return s.length>220?s.slice(0,220)+'…':s;}
 async function refreshAudit(){try{const status=document.getElementById('auditStatus');if(status)status.textContent='Memuat...';const r=await callWithTimeout('listAuditEventsAdmin',15000,{actor:document.getElementById('auditActor').value,action:document.getElementById('auditAction').value,datasetKey:document.getElementById('auditDataset').value,status:document.getElementById('auditStatusFilter').value,limit:100});const rows=r.rows||[];document.getElementById('auditCount').textContent=Number(r.total||0).toLocaleString('id-ID');document.getElementById('auditLatest').textContent=rows.length?formatAuditDate(rows[0].timestamp):'—';document.getElementById('auditLatestStatus').innerHTML=rows.length?'<span class="'+(rows[0].status==='SUCCESS'?'ok':'error')+'">'+esc(rows[0].status)+'</span>':'—';document.getElementById('auditRows').innerHTML=rows.length?rows.map(x=>'<tr><td>'+esc(formatAuditDate(x.timestamp))+'</td><td>'+esc(x.actor)+'</td><td><b>'+esc(x.action)+'</b></td><td>'+esc(x.datasetKey||'—')+'</td><td title="'+esc(x.eventId)+'">'+esc(x.batchId||x.eventId||'—')+'</td><td>'+esc(x.affectedRows)+'</td><td><span class="'+(x.status==='SUCCESS'?'ok':'error')+'">'+esc(x.status)+'</span></td><td title="'+esc(x.details)+'" style="max-width:360px;white-space:normal">'+esc(auditDetails(x.details))+'</td></tr>').join(''):'<tr><td colspan="8" class="muted">Tidak ada audit event sesuai filter.</td></tr>';if(status)status.textContent=rows.length+' event ditampilkan · '+Number(r.total||0)+' cocok';}catch(e){const status=document.getElementById('auditStatus');if(status)status.textContent='Gagal dimuat';document.getElementById('auditRows').innerHTML='<tr><td colspan="8" class="error">'+esc(e.message||e)+'</td></tr>';}}
 function clearAuditFilters(){['auditActor','auditAction'].forEach(id=>document.getElementById(id).value='');document.getElementById('auditDataset').value='';document.getElementById('auditStatusFilter').value='';refreshAudit();}
-let dailyContract=null,dailyOffices=[],dailyCorrectionTarget=null,dailyDraftSubmissionId=null,dailyPermissions=[],dailyRole='',dailyEmail='';
+let dailyContract=null,dailyOffices=[],dailyCorrectionTarget=null,dailyDraftSubmissionId=null,dailyPermissions=[],dailyRole='',dailyEmail='',dailyPolicyReady=false;
 let dailyParsedSourceText='',dailyParsedSource=null,dailySourceEvidenceSaved=false,dailySourceReviewFacts=null,dailyIssuanceMapping=null;
 function dailyUuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});}
 function dailyServiceLabel(k){return k==='PASSPORT'?'Paspor':'Izin Tinggal';}
@@ -948,8 +948,10 @@ async function refreshDailyInput(){
  const notice=document.getElementById('dailyGateNotice'),workspace=document.getElementById('dailyWorkspace');
  const form=document.getElementById('dailyEntryForm'),draftBtn=document.getElementById('dailyDraftBtn'),submitBtn=document.getElementById('dailySubmitBtn');
  const setActionReady=ready=>{
-   [draftBtn,submitBtn].forEach(b=>{if(b)b.disabled=!ready;});
+   if(draftBtn)draftBtn.disabled=!(ready&&dailyPermissions.includes('daily.draft'));
+   if(submitBtn)submitBtn.disabled=!(ready&&dailyPermissions.includes('daily.submit'));
  };
+ dailyPolicyReady=false;
  const showNotice=(html,isError)=>{
    if(!notice)return;
    notice.style.display='block';
@@ -971,6 +973,7 @@ async function refreshDailyInput(){
      if(workspace)workspace.style.display='none';
      return;
    }
+   dailyPolicyReady=true;
    if(workspace)workspace.style.display='block';
    if(notice){
      if(p.ownerOverride&&p.activationMode==='OWNER_APPROVED_WITH_EXCEPTIONS'){
@@ -1001,8 +1004,9 @@ async function refreshDailyInput(){
    dailyLateEntryVisibility();
    try{
      const family=document.getElementById('dailyServiceFamily');
-     const c=await callWithTimeout('getDailyServiceContractV1',15000,family?family.value:'RESIDENCE_PERMIT');
-     if(!c||!Array.isArray(c.measures)||!c.measures.length)throw new Error('DAILY_SERVICE_CONTRACT_INVALID_RESPONSE');
+     const requestedFamily=family?family.value:'RESIDENCE_PERMIT';
+     const c=await callWithTimeout('getDailyServiceContractV1',15000,requestedFamily);
+     if(!c||!Array.isArray(c.measures)||!c.measures.length||c.enabled!==true||c.serviceFamily!==requestedFamily)throw new Error('DAILY_SERVICE_CONTRACT_INVALID_RESPONSE');
      dailyContract=c;dailyMeasureInputs();contractReady=true;
    }catch(e){
      dailyContract=null;
@@ -1035,11 +1039,12 @@ async function loadDailyContract(){
  if(measures)measures.innerHTML='<div class="muted">Memuat kontrak indikator...</div>';
  try{
   const contract=await callWithTimeout('getDailyServiceContractV1',15000,family);
-  if(!contract||!Array.isArray(contract.measures)||!contract.measures.length)throw new Error('DAILY_SERVICE_CONTRACT_INVALID_RESPONSE');
+  if(!contract||!Array.isArray(contract.measures)||!contract.measures.length||contract.enabled!==true||contract.serviceFamily!==family)throw new Error('DAILY_SERVICE_CONTRACT_INVALID_RESPONSE');
   dailyContract=contract;
   dailyMeasureInputs();
-  const ready=Array.isArray(dailyOffices)&&dailyOffices.length>0&&(dailyPermissions.includes('daily.draft')||dailyPermissions.includes('daily.submit'));
-  [draftBtn,submitBtn].forEach(b=>{if(b)b.disabled=!ready;});
+  const ready=dailyPolicyReady&&Array.isArray(dailyOffices)&&dailyOffices.length>0;
+  if(draftBtn)draftBtn.disabled=!(ready&&dailyPermissions.includes('daily.draft'));
+  if(submitBtn)submitBtn.disabled=!(ready&&dailyPermissions.includes('daily.submit'));
   const status=document.getElementById('dailyFormStatus');
   if(status)status.textContent='Kontrak '+family+' berhasil dimuat. '+(ready?'Input siap.':'Menunggu referensi kantor atau izin input.');
  }catch(e){
