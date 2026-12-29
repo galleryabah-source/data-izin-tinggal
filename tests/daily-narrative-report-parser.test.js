@@ -28,7 +28,7 @@ assert.equal(mismatch.reconciliation.arithmeticMatch,false);
 assert.equal(mismatch.warnings.length>0,true);
 
 const detailedSource=source.replace('TOTAL PENERBITAN : 42',
- 'Paspor Biasa 24 : 10\\n  Paspor Biasa 48 : 20\\n  Paspor Elektronik 48 : 7\\n  Paspor Elektronik Polikarbonat : 5\\n  TOTAL PENERBITAN : 42');
+ 'Paspor Biasa 24 : 10\n  Paspor Biasa 48 : 20\n  Paspor Elektronik 48 : 7\n  Paspor Elektronik Polikarbonat : 5\n  TOTAL PENERBITAN : 42');
 const detailed=parseDailyNarrativeReportV1(detailedSource);
 assert.equal(detailed.ok,true,JSON.stringify(detailed));
 assert.equal(detailed.sourceFacts.issuanceBiasa24,10);
