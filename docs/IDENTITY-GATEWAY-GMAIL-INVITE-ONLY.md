@@ -368,3 +368,24 @@ CI on commit `23372fc2b0b5a48778daf77cd29c04ce562c79a5`:
 - Production deployment: SKIPPED (pull request).
 
 This is a source-level root-cause correction. It does not yet prove the deployed production permission sheet has migrated or that browser navigation works at runtime. No production deployment or canonical dataset mutation was performed.
+
+### Centralized page activation and permission-aware route loading — 2026-12-29
+
+A navigation inventory confirmed all 14 desktop menu targets resolve to existing DOM elements. The remaining reliability gap was that page data loading was scattered across inline click handlers and the initial dashboard bootstrap. Several routes could reveal a page without deterministically invoking that page's data loader; mobile and desktop behavior also depended on duplicated inline handlers.
+
+Implemented in `gas/index.html`:
+- Added `loadBackOfficeRouteDataV1_` as the single route-to-loader map for Dashboard, GIS, Data Explorer, analytics, annual analytics, M-Paspor quota, Daily Input, registry, TV content, monitoring, Dataset Health, Backup & Recovery, and Audit.
+- Route loaders run only after a Gateway session exists and the current principal has the required permission.
+- Moved daily, annual analytics, TV content, health, backup, and audit loading out of duplicated inline click handlers into the central route loader.
+- Added route-level permission checks before revealing a target page.
+- Added bootstrap reauthorization for direct hash/deep links; users without the required permission are redirected to Dashboard.
+- Hid Governance/Monitoring and Backup & Recovery navigation for roles without `audit.read`, matching their server RPC permissions.
+
+Added source-level navigation contract assertions for all route loaders, pre-auth behavior, and deep-link authorization.
+
+CI on commit `ecda2689b1b5251fc9c81b88148d57a043c67ddb`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+Scope note: this confirms DOM target presence and source-level routing/authorization contracts. It is not a live browser runtime test, Apps Script deployment test, or proof that every backing data service is healthy.
