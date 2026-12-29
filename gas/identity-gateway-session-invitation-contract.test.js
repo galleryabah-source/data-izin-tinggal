@@ -15,7 +15,7 @@ assert.match(source,/actor\.role !== 'ADMIN' \|\| !actor\.permissions\.includes\
 assert.match(source,/const inviteableRoles = \['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'\]/);
 assert.match(source,/identityGatewayResolveSessionV1_\(actorSessionToken\)/);
 assert.match(source,/verifyGoogleIdTokenV1_\(idToken, nonce\)/);
-assert.match(source,/String\(row\[1\] \|\| ''\)\.trim\(\)\.toLowerCase\(\) !== identity\.email/);
+assert.match(source,/String\(invite\[1\] \|\| ''\)\.trim\(\)\.toLowerCase\(\) !== identity\.email/);
 assert.match(source,/SESSION_REVOKED/);
 assert.match(source,/SESSION_EXPIRED/);
 assert.match(source,/SESSION_USER_INACTIVE/);
