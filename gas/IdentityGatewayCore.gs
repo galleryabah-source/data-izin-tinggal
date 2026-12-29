@@ -117,44 +117,42 @@ function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
 }
 
 const IDENTITY_STORAGE_V1_ = Object.freeze({
-  PRODUCTION_URL_PROPERTY: 'INTAL_PRODUCTION_WEBAPP_URL',
-  UAT_URL_PROPERTY: 'INTAL_UAT_WEBAPP_URL',
+  PRODUCTION_SCRIPT_ID_PROPERTY: 'INTAL_PRODUCTION_SCRIPT_ID',
+  UAT_SCRIPT_ID_PROPERTY: 'INTAL_UAT_SCRIPT_ID',
   UAT_SPREADSHEET_PROPERTY: 'INTAL_UAT_SPREADSHEET_ID'
 });
 
 /**
- * Select identity storage only from the executing Apps Script deployment URL.
- * Never accept environment or spreadsheet identifiers from browser/RPC input.
- * Both deployment URLs must be configured explicitly; unknown context fails closed.
+ * Select identity storage by immutable Apps Script project identity.
+ * UAT must be a separate Apps Script project, not another deployment of
+ * the production project. No browser argument can select an environment.
  */
 function identityGatewayStorageContextV1_() {
   const props = PropertiesService.getScriptProperties();
-  const productionUrl = String(props.getProperty(IDENTITY_STORAGE_V1_.PRODUCTION_URL_PROPERTY) || '').trim();
-  const uatUrl = String(props.getProperty(IDENTITY_STORAGE_V1_.UAT_URL_PROPERTY) || '').trim();
+  const productionScriptId = String(props.getProperty(IDENTITY_STORAGE_V1_.PRODUCTION_SCRIPT_ID_PROPERTY) || '').trim();
+  const uatScriptId = String(props.getProperty(IDENTITY_STORAGE_V1_.UAT_SCRIPT_ID_PROPERTY) || '').trim();
   const uatSpreadsheetId = String(props.getProperty(IDENTITY_STORAGE_V1_.UAT_SPREADSHEET_PROPERTY) || '').trim();
-  let runtimeUrl = '';
+  let currentScriptId = '';
   try {
-    runtimeUrl = String(ScriptApp.getService().getUrl() || '').trim();
+    currentScriptId = String(ScriptApp.getScriptId() || '').trim();
   } catch (error) {
-    throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_UNAVAILABLE');
+    throw new Error('IDENTITY_SCRIPT_CONTEXT_UNAVAILABLE');
   }
-  if (!runtimeUrl) throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_UNAVAILABLE');
-  if (!productionUrl || !uatUrl) throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_NOT_CONFIGURED');
-  const normalize = value => { let normalized = String(value || '').trim().replace(/[?#].*$/, ''); while (normalized.endsWith('/')) normalized = normalized.slice(0, -1); return normalized; };
-  const current = normalize(runtimeUrl);
-  const production = normalize(productionUrl);
-  const uat = normalize(uatUrl);
-  if (!current || production === uat) throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_AMBIGUOUS');
-  if (current === uat) {
+  if (!currentScriptId) throw new Error('IDENTITY_SCRIPT_CONTEXT_UNAVAILABLE');
+  if (!productionScriptId || !uatScriptId) throw new Error('IDENTITY_SCRIPT_CONTEXT_NOT_CONFIGURED');
+  if (productionScriptId === uatScriptId) throw new Error('IDENTITY_SCRIPT_CONTEXT_AMBIGUOUS');
+  if (currentScriptId === uatScriptId) {
     const canonicalId = String(props.getProperty('SPREADSHEET_ID') || '').trim();
     if (!uatSpreadsheetId || !/^[a-zA-Z0-9_-]{20,}$/.test(uatSpreadsheetId) ||
         !canonicalId || uatSpreadsheetId === canonicalId) {
       throw new Error('IDENTITY_UAT_STORAGE_NOT_ISOLATED');
     }
-    return {environment:'UAT', spreadsheetId:uatSpreadsheetId};
+    return {environment:'UAT', spreadsheetId:uatSpreadsheetId, scriptId:currentScriptId};
   }
-  if (current === production) return {environment:'PRODUCTION', spreadsheetId:null};
-  throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_UNKNOWN');
+  if (currentScriptId === productionScriptId) {
+    return {environment:'PRODUCTION', spreadsheetId:null, scriptId:currentScriptId};
+  }
+  throw new Error('IDENTITY_SCRIPT_CONTEXT_UNKNOWN');
 }
 
 function identityGatewayGetStorageV1_() {
