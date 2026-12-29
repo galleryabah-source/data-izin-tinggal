@@ -175,3 +175,15 @@ Therefore:
 - Only after all protected endpoints are covered, remove direct legacy access and migrate UI clients. Preserve public TV methods as an explicit read-only allowlist.
 
 Additional token hardening: Google ID token verification now requires `iat` and non-empty `sub`, bounds token lifetime, checks issuer/audience/expiry/email verification, and validates nonce before session issuance. Session revocation revalidates the actor after acquiring the script lock. User lookup now fails closed if required USERS columns are absent.
+
+### Google Sign-In client configuration endpoint — 2026-12-29
+
+Added `getGoogleIdentityClientConfigV1()`, classified as `public_onboarding`. It returns only the OAuth Web Client ID (a public identifier), provider name, and an explicit configured flag. It never returns a client secret. The ID is read from Script Properties key `INTAL_GOOGLE_OAUTH_WEB_CLIENT_ID`; if absent, the response is `configured:false` and token verification fails closed.
+
+Contract tests cover public manifest classification and ensure the client configuration reader references only the public client ID property.
+
+**Frontend cutover remains NOT IMPLEMENTED.** `gas/index.html` still starts with legacy `getBootstrap/getDailyBootstrap` and direct `google.script.run` calls; there is no Google Identity Services button or session transport in the page. Do not set the rollout percentage to complete and do not activate this endpoint as a production authentication replacement until:
+- the OAuth Web Client ID is provisioned in Apps Script Script Properties and its authorized origins/redirect settings are reviewed;
+- the frontend sign-in, one-time invitation entry, session lifecycle and logout are implemented;
+- all protected RPC entrypoints are moved behind session-aware guards, with public TV explicitly allowlisted;
+- a migration path for existing ADMIN/OWNER accounts is approved and tested without allowing invitation-based ADMIN escalation.
