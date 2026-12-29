@@ -41,4 +41,8 @@ for (const [source, name] of cases) {
   if (!helper.includes('finalizationStarted=false;') || !helper.includes('finalizationStarted=true;') || !helper.includes('if(finalizationStarted)throw error;')) throw new Error(name + ': finalizer ownership must be tracked explicitly');
   if (helper.includes('_ROLLED_BACK|_RECONCILIATION_REQUIRED')) throw new Error(name + ': message-based finalizer ownership detection must not be used');
 }
+for (const [source,name] of cases) {
+  const helper=body(source,name+'Locked_');
+  if (!helper.includes("SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+(backupId||filename)")) throw new Error(name+': successful cleanup must expose the Drive ID or unique filename');
+}
 console.log('Snapshot creation serialization contract passed: all supported snapshot creators lock, reauthorize, and release in finally.');

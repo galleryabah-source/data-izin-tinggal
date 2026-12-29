@@ -135,7 +135,7 @@ function createPassportServiceSnapshotLocked_(){
     // Once finalization starts, its own failure path owns rollback/reconciliation.
     if(finalizationStarted)throw error;
     const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
-    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+(backupId||filename));
     throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename));
   }
 }
@@ -226,7 +226,7 @@ function createPassportServiceMonthly2025SnapshotLocked_(){
     // Once finalization starts, its own failure path owns rollback/reconciliation.
     if(finalizationStarted)throw error;
     const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
-    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+(backupId||filename));
     throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename));
   }
 }
