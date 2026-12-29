@@ -297,6 +297,7 @@ This remains a source-level browser contract. It does not replace browser runtim
 - The lookup calls `identityGatewayEnsureStorageV1_(false)`: public sign-in cannot create or migrate identity sheets as a side effect.
 - The nonce cache value is now the invitation digest, rather than a generic marker. During Google ID-token verification, the server recomputes the invitation digest and consumes the nonce only when the cache binding matches. A mismatched invitation does not consume the valid nonce; replay and expiry remain rejected.
 - The browser no longer requests a nonce at page load when no invitation token is present. It requests one only after a token is entered, and it passes the same token again during redemption.
+- When the invitation input changes, the browser clears any prior nonce and rendered Google button before requesting a replacement, preventing a stale sign-in control from racing the new invitation validation.
 - Added behavioral coverage for valid invitation binding, invalid/expired/redeemed/revoked/duplicate invitations, mismatch non-consumption, and one-time consumption; added browser and RPC argument contracts for the new flow.
 - CI #1420 passed for exact code/test head `0d938e35350802cfcdc22ef96b780f50dd27d367`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52523391976
 
