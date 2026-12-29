@@ -890,7 +890,8 @@ function dailySourceFactChanged(){
   facts[key]=el.value.trim()===''?null:(/^\d+$/.test(el.value)&&Number.isSafeInteger(Number(el.value))?Number(el.value):null);
  });
  dailySourceReviewFacts=facts;
- if(dailyIssuanceMapping&&dailyIssuanceMapping.productKey){
+ const breakdownHandled=dailyAutoMapIssuanceBreakdown();
+ if(!breakdownHandled&&dailyIssuanceMapping&&dailyIssuanceMapping.productKey){
   const issuance=facts.totalIssuance;
   const target=document.querySelector('[data-daily-measure="'+dailyIssuanceMapping.productKey+'"]');
   if(target&&Number.isSafeInteger(issuance)){target.value=String(issuance);dailyIssuanceMapping.quantity=issuance;updateDailyTotalPreview();}
@@ -900,11 +901,45 @@ function dailySourceFactChanged(){
  const status=document.getElementById('dailySourceStatus');
  if(status)status.textContent='Koreksi sumber belum tersimpan. Simpan Draft untuk merekam nilai koreksi dan audit.';
 }
+function dailyAutoMapIssuanceBreakdown(){
+ const keys=['issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'];
+ if(dailyIssuanceMapping&&dailyIssuanceMapping.productKey){const previous=document.querySelector('[data-daily-measure=\"'+dailyIssuanceMapping.productKey+'\"]');if(previous&&String(previous.value)===String(dailyIssuanceMapping.quantity))previous.value='';}
+ const measures={issuanceBiasa24:'biasa_24',issuanceBiasa48:'biasa_48',issuanceElektronik48:'elektronik_48',issuanceEPolikarbonat:'e_polikarbonat'};
+ const facts=dailySourceReviewFacts||{};
+ const any=keys.some(k=>facts[k]!==null&&facts[k]!==undefined);
+ const select=document.getElementById('dailyIssuanceProduct'),status=document.getElementById('dailyIssuanceMappingStatus');
+ if(!any)return false;
+ if(!keys.every(k=>Number.isSafeInteger(facts[k])&&facts[k]>=0)){
+  dailyIssuanceMapping=null;
+  if(select)select.disabled=true;
+  if(status)status.textContent='Rincian produk terdeteksi sebagian. Lengkapi empat kategori di atas (gunakan 0 bila tidak ada) agar dapat dipetakan otomatis.';
+  return true;
+ }
+ const sum=keys.reduce((n,k)=>n+facts[k],0);
+ if(sum!==facts.totalIssuance){
+  dailyIssuanceMapping=null;
+  if(select)select.disabled=true;
+  if(status)status.textContent='Jumlah rincian produk '+sum+' tidak sama dengan total penerbitan '+facts.totalIssuance+'. Koreksi angka sumber sebelum menyimpan.';
+  return true;
+ }
+ const productQuantities={};
+ keys.forEach(k=>{
+  const target=document.querySelector('[data-daily-measure="'+measures[k]+'"]');
+  if(target)target.value=String(facts[k]);
+  productQuantities[k]=facts[k];
+ });
+ dailyIssuanceMapping={productQuantities,quantity:sum,productKey:''};
+ if(select){select.value='';select.disabled=true;}
+ if(status)status.textContent='Rincian penerbitan empat produk berhasil dipetakan otomatis. Total '+sum+' cocok dengan laporan.';
+ updateDailyTotalPreview();
+ return true;
+}
 function dailyApplyIssuanceMapping(){
  const select=document.getElementById('dailyIssuanceProduct');
  const status=document.getElementById('dailyIssuanceMappingStatus');
  const productKey=select?select.value:'';
  const quantity=dailySourceReviewFacts?dailySourceReviewFacts.totalIssuance:null;
+ if(dailyAutoMapIssuanceBreakdown())return;
  if(dailyIssuanceMapping&&dailyIssuanceMapping.productKey!==productKey){
   const old=document.querySelector('[data-daily-measure="'+dailyIssuanceMapping.productKey+'"]');
   if(old&&String(old.value)===String(dailyIssuanceMapping.quantity))old.value='';
@@ -950,7 +985,7 @@ async function parseDailySourceUi(){
   if(office)document.getElementById('dailyOfficeKey').value=office.key;
   const f=r.sourceFacts||{};
   dailySourceReviewFacts=JSON.parse(JSON.stringify(f));dailyIssuanceMapping=null;
-  const sourceLabels={quotaMPaspor:'Kuota M-Paspor (referensi)',mPaspor:'M-Paspor',walkIn:'Walk-in',priorityHumanRights:'Prioritas / Ramah HAM',acceleration:'Percepatan',bapService:'Layanan BAP',totalApplications:'Total permohonan',totalIssuance:'Total penerbitan'};
+  const sourceLabels={quotaMPaspor:'Kuota M-Paspor (referensi)',mPaspor:'M-Paspor',walkIn:'Walk-in',priorityHumanRights:'Prioritas / Ramah HAM',acceleration:'Percepatan',bapService:'Layanan BAP',totalApplications:'Total permohonan',totalIssuance:'Total penerbitan',issuanceBiasa24:'Penerbitan Paspor Biasa 24',issuanceBiasa48:'Penerbitan Paspor Biasa 48',issuanceElektronik48:'Penerbitan Paspor Elektronik 48',issuanceEPolikarbonat:'Penerbitan Paspor Elektronik Polikarbonat'};
   const sourceKeys=Object.keys(sourceLabels);
   const warning=(r.warnings||[]).map(x=>'<li>'+esc(x)+'</li>').join('');
   const officeNote=office?'Kantor cocok dengan OFFICE_REFERENCE VERIFIED.':'Kantor belum cocok persis dengan daftar kantor VERIFIED; pilih kantor yang benar secara manual.';
@@ -970,12 +1005,13 @@ async function parseDailySourceUi(){
    <div class="muted" style="font-size:11px;margin-top:6px">Angka pelayanan tetap tersimpan sebagai data sumber terpisah. Pemetaan ini hanya mengisi indikator penerbitan produk.</div>
   </div>'+(warning?'<ul style="color:#9a6700;margin:8px 0">'+warning+'</ul>':'')+'</div>';
   updateDailySourceReconciliation();
+  dailyAutoMapIssuanceBreakdown();
   status.textContent='Berhasil dibaca. Koreksi angka sumber bila perlu, pilih kantor VERIFIED, lalu Simpan Draft.';
  }catch(e){dailyParsedSourceText='';dailyParsedSource=null;status.textContent=e.message||String(e);}
  finally{button.disabled=false;}
 }
 function dailyPayload(){const measures={};document.querySelectorAll('[data-daily-measure]').forEach(el=>{measures[el.dataset.dailyMeasure]=el.value;});return {submissionId:dailyDraftSubmissionId||dailyUuid(),serviceFamily:document.getElementById('dailyServiceFamily').value,operationalDate:document.getElementById('dailyOperationalDate').value,officeKey:document.getElementById('dailyOfficeKey').value,contractVersion:dailyContract.version,measures,lateEntryReason:document.getElementById('dailyLateEntryReason').value.trim()};}
-async function saveDailyDraftUi(){if(!dailyContract)return;const status=document.getElementById('dailyFormStatus');const invalidSource=[...document.querySelectorAll('[data-source-fact]')].some(el=>el.value.trim()!==''&&!/^\d+$/.test(el.value));if(invalidSource){status.textContent='Koreksi sumber harus berupa bilangan bulat non-negatif.';return;}if(dailyParsedSourceText&&dailySourceReviewFacts&&Number(dailySourceReviewFacts.totalIssuance)>0&&(!dailyIssuanceMapping||!dailyIssuanceMapping.productKey)){status.textContent='Pilih kategori produk Paspor untuk memetakan total penerbitan sebelum menyimpan draft.';return;}status.textContent='Menyimpan draft...';try{const p=dailyPayload();dailyDraftSubmissionId=p.submissionId;const r=await callWithTimeout('saveDailyDraft',30000,p,dailyParsedSourceText||'',dailySourceReviewFacts,dailyIssuanceMapping);dailySourceEvidenceSaved=Boolean(r.sourceEvidenceId);status.textContent='Draft tersimpan · '+r.recordId+(r.sourceEvidenceId?' · Bukti sumber tersimpan':'');await refreshDailyRows();}catch(e){status.textContent=e.message||String(e);}}
+async function saveDailyDraftUi(){if(!dailyContract)return;const status=document.getElementById('dailyFormStatus');const invalidSource=[...document.querySelectorAll('[data-source-fact]')].some(el=>el.value.trim()!==''&&!/^\d+$/.test(el.value));if(invalidSource){status.textContent='Koreksi sumber harus berupa bilangan bulat non-negatif.';return;}if(dailyParsedSourceText&&dailySourceReviewFacts&&Number(dailySourceReviewFacts.totalIssuance)>0&&!dailyIssuanceMapping){status.textContent='Pilih kategori produk Paspor untuk memetakan total penerbitan sebelum menyimpan draft.';return;}status.textContent='Menyimpan draft...';try{const p=dailyPayload();dailyDraftSubmissionId=p.submissionId;const r=await callWithTimeout('saveDailyDraft',30000,p,dailyParsedSourceText||'',dailySourceReviewFacts,dailyIssuanceMapping);dailySourceEvidenceSaved=Boolean(r.sourceEvidenceId);status.textContent='Draft tersimpan · '+r.recordId+(r.sourceEvidenceId?' · Bukti sumber tersimpan':'');await refreshDailyRows();}catch(e){status.textContent=e.message||String(e);}}
 async function submitDailyUi(){if(!dailyContract)return;if(dailyParsedSourceText&&!dailySourceEvidenceSaved){document.getElementById('dailyFormStatus').textContent='Simpan Draft terlebih dahulu agar teks sumber asli tercatat sebagai bukti.';return;}const status=document.getElementById('dailyFormStatus');status.textContent='Mengirim...';try{const p=dailyPayload();let r;if(dailyCorrectionTarget){r=await callWithTimeout('correctDailySubmission',30000,dailyCorrectionTarget,p,document.getElementById('dailyCorrectionReason').value.trim());}else{r=await callWithTimeout('submitDailyInput',30000,p);}status.textContent='Berhasil diajukan · '+r.status+' · '+r.recordId;dailyCorrectionTarget=null;dailyDraftSubmissionId=null;document.getElementById('dailyCorrectionReason').value='';resetDailyForm(false);await refreshDailyRows();}catch(e){status.textContent=e.message||String(e);}}
 function resetDailyForm(resetId=true){if(resetId)dailyDraftSubmissionId=null;dailyCorrectionTarget=null;dailyParsedSourceText='';dailyParsedSource=null;dailySourceReviewFacts=null;dailyIssuanceMapping=null;dailySourceEvidenceSaved=false;document.getElementById('dailySourcePaste').value='';document.getElementById('dailySourcePreview').innerHTML='';document.getElementById('dailySourceStatus').textContent='';document.getElementById('dailyEntryForm').reset();document.getElementById('dailyOperationalDate').value=dailyDateToday();document.getElementById('dailyLateEntryReason').value='';document.getElementById('dailyCorrectionReason').value='';document.getElementById('dailyDraftBtn').style.display='';document.getElementById('dailySubmitBtn').textContent='Ajukan Laporan';dailyLateEntryVisibility();if(dailyContract)dailyMeasureInputs();}
 async function refreshDailyRows(){const body=document.getElementById('dailyRows'),status=document.getElementById('dailyRowsStatus');if(!body)return;try{const r=await callWithTimeout('listDailySubmissions',20000,{status:document.getElementById('dailyStatusFilter').value});const rows=r.rows||[];status.textContent=rows.length+' laporan ditampilkan';body.innerHTML=rows.length?rows.map(x=>{const canReview=dailyPermissions.includes('daily.review'),canApprove=dailyPermissions.includes('daily.approve'),canCorrectApproved=dailyPermissions.includes('daily.correct')&&['ADMIN','SUPERVISOR'].includes(dailyRole),canCorrectRejected=dailyPermissions.includes('daily.correct')&&(['ADMIN','SUPERVISOR'].includes(dailyRole)||String(x.createdBy||'').toLowerCase()===dailyEmail),actions=(x.status==='SUBMITTED'&&canReview?((canApprove?'<button class="btn" data-daily-action="APPROVE" data-record-id="'+esc(x.recordId)+'">Setujui</button> ':'')+'<button class="btn" data-daily-action="REJECT" data-record-id="'+esc(x.recordId)+'">Tolak</button>'):'')+(x.status==='APPROVED'&&canCorrectApproved?'<button class="btn" data-daily-action="CORRECT" data-record-id="'+esc(x.recordId)+'">Koreksi</button>':'')+(x.status==='REJECTED'&&canCorrectRejected?'<button class="btn" data-daily-action="CORRECT" data-record-id="'+esc(x.recordId)+'">Perbaiki</button>':'')+(x.status==='APPROVED'&&dailyPermissions.includes('daily.void')?'<button class="btn" data-daily-action="VOID" data-record-id="'+esc(x.recordId)+'">Batalkan</button>':'');return '<tr><td>'+esc(x.operationalDate)+'</td><td>'+esc(x.officeName)+'</td><td>'+esc(dailyServiceLabel(x.serviceFamily))+'</td><td>'+(x.total===null?'—':Number(x.total).toLocaleString('id-ID'))+'</td><td>'+x.revision+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.submittedBy||x.createdBy)+'</td><td style="white-space:nowrap">'+actions+'</td></tr>';}).join(''):'<tr><td colspan="8" class="muted">Belum ada laporan.</td></tr>';body.querySelectorAll('[data-daily-action]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.recordId,action=b.dataset.dailyAction;if(action==='CORRECT')dailyCorrect(id);else if(action==='VOID')dailyVoid(id);else dailyReview(id,action);}));}catch(e){status.textContent=e.message||String(e);body.innerHTML='<tr><td colspan="8" class="error">'+esc(e.message||String(e))+'</td></tr>';}}

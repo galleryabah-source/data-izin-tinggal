@@ -61,8 +61,12 @@ function parseDailyNarrativeReportCoreV1_(rawText){
   ['priorityHumanRights',['Prioritas/Ramah HAM','Prioritas / Ramah HAM','Prioritas Ramah HAM']],
   ['acceleration',['Percepatan']],
   ['bapService',['Layanan BAP','BAP']],
-  ['totalApplications',['TOTAL PERMOHONAN','Total Permohonan']],
-  ['totalIssuance',['TOTAL PENERBITAN','Total Penerbitan']]
+  ['totalApplications',['TOTAL PERMOHONAN','Total Permohonan','Jumlah Permohonan']],
+  ['totalIssuance',['TOTAL PENERBITAN','Total Penerbitan','Jumlah Penerbitan']],
+  ['issuanceBiasa24',['Penerbitan Paspor Biasa 24','Paspor Biasa 24','Biasa 24']],
+  ['issuanceBiasa48',['Penerbitan Paspor Biasa 48','Paspor Biasa 48','Biasa 48']],
+  ['issuanceElektronik48',['Penerbitan Paspor Elektronik 48','Paspor Elektronik 48','Elektronik 48']],
+  ['issuanceEPolikarbonat',['Penerbitan Paspor Elektronik Polikarbonat','Paspor Elektronik Polikarbonat','E-Polikarbonat','Elektronik Polikarbonat']]
  ];
  const facts={},missing=[];
  fieldDefs.forEach(([key,aliases])=>{
@@ -71,13 +75,23 @@ function parseDailyNarrativeReportCoreV1_(rawText){
   else if(!found.valid){facts[key]=null;errors.push('Angka tidak valid untuk '+aliases[0]+'.');}
   else facts[key]=found.value;
  });
+ const issuanceKeys=['issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'];
+ const issuanceBreakdownComplete=issuanceKeys.every(k=>Number.isSafeInteger(facts[k]));
+ const issuanceBreakdownSum=issuanceBreakdownComplete?issuanceKeys.reduce((n,k)=>n+facts[k],0):null;
+ if(issuanceBreakdownComplete&&facts.totalIssuance===null){
+  facts.totalIssuance=issuanceBreakdownSum;
+  missing.splice(missing.indexOf('totalIssuance'),1);
+ }
+ if(issuanceBreakdownComplete&&facts.totalIssuance!==null&&issuanceBreakdownSum!==facts.totalIssuance)
+  warnings.push('Jumlah rincian penerbitan produk ('+issuanceBreakdownSum+') tidak sama dengan TOTAL PENERBITAN ('+facts.totalIssuance+'). Periksa sumber.');
  const channelKeys=['mPaspor','walkIn','priorityHumanRights','acceleration','bapService'];
  const channelComplete=channelKeys.every(k=>Number.isSafeInteger(facts[k]));
  const channelSum=channelComplete?channelKeys.reduce((sum,k)=>sum+facts[k],0):null;
  const arithmeticMatch=Number.isSafeInteger(facts.totalApplications)&&channelComplete&&channelSum===facts.totalApplications;
  if(channelComplete&&Number.isSafeInteger(facts.totalApplications)&&!arithmeticMatch)
   warnings.push('Jumlah kanal permohonan ('+channelSum+') tidak sama dengan TOTAL PERMOHONAN ('+facts.totalApplications+'). Periksa sumber.');
- if(missing.length)warnings.push('Sebagian indikator sumber tidak ditemukan: '+missing.join(', ')+'.');
+ const requiredMissing=missing.filter(k=>!['issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'].includes(k));
+ if(requiredMissing.length)warnings.push('Sebagian indikator sumber tidak ditemukan: '+requiredMissing.join(', ')+'.');
  if(facts.quotaMPaspor!==null&&facts.mPaspor!==null&&facts.mPaspor>facts.quotaMPaspor)
   warnings.push('M-Paspor melebihi kuota yang dilaporkan; perlu pemeriksaan.');
  const ok=errors.length===0&&!!officeName&&!!operationalDate;
@@ -85,7 +99,7 @@ function parseDailyNarrativeReportCoreV1_(rawText){
   ok,code:ok?'DAILY_REPORT_PARSED_REVIEW_REQUIRED':'DAILY_REPORT_PARSE_INCOMPLETE',
   serviceFamily:'PASSPORT',officeName,operationalDate,sourceFacts:facts,
   reconciliation:{channelSum,reportedApplications:facts.totalApplications,arithmeticMatch},
-  mapping:{status:'SERVICE_AND_ISSUANCE_SEPARATED',serviceActivityKeys:['mPaspor','walkIn','priorityHumanRights','acceleration','bapService','totalApplications'],issuance:{sourceKey:'totalIssuance',targetFamily:'PASSPORT',targetMeasures:['biasa_24','biasa_48','elektronik_48','e_polikarbonat'],requiresOperatorProductConfirmation:true},reason:'Kanal permohonan/pelayanan disimpan sebagai aktivitas layanan. Total penerbitan dipetakan terpisah ke satu kategori produk Paspor setelah petugas memilih dan mengonfirmasi jenis produk.'},
+  mapping:{status:'SERVICE_AND_ISSUANCE_SEPARATED',serviceActivityKeys:['mPaspor','walkIn','priorityHumanRights','acceleration','bapService','totalApplications'],issuance:{sourceKey:'totalIssuance',productSourceKeys:issuanceKeys,targetFamily:'PASSPORT',targetMeasures:['biasa_24','biasa_48','elektronik_48','e_polikarbonat'],breakdownComplete:issuanceBreakdownComplete,breakdownSum:issuanceBreakdownSum,requiresOperatorProductConfirmation:!issuanceBreakdownComplete},reason:'Kanal permohonan/pelayanan disimpan sebagai aktivitas layanan. Total penerbitan dipetakan terpisah ke satu kategori produk Paspor setelah petugas memilih dan mengonfirmasi jenis produk.'},
   missingFields:missing,errors,warnings,reviewRequired:true,autoCommit:false,
   parserVersion:'daily-narrative-v1',sourceLength:source.length
  };
