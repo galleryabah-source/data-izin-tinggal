@@ -276,6 +276,7 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   // Static registry generated from the reviewed RPC manifest. Every handler
   // is still authorized against its own manifest policy before invocation.
   const handlers = Object.freeze({
+    adminCreateInvitationV1:function(email,displayName,role){return adminCreateInvitationV1_(sessionToken,email,displayName,role);},
     identityGatewayLogoutV1:function(){return identityGatewayLogoutV1_(sessionToken);},
     identityGatewayLogoutV1:function(){return identityGatewayLogoutV1_(sessionToken);},
     getGoogleIdentityClientConfigV1:function(){if(typeof getGoogleIdentityClientConfigV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getGoogleIdentityClientConfigV1.apply(null,arguments);},
@@ -399,6 +400,15 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   } finally {
     INTAL_RPC_IDENTITY_CONTEXT_V1_ = previousContext;
   }
+}
+
+function adminCreateInvitationV1(email, displayName, role) {
+  getCurrentUser_();
+  throw new Error('RPC_REQUIRES_GATEWAY_DISPATCH');
+}
+
+function adminCreateInvitationV1_(sessionToken, email, displayName, role) {
+  return identityGatewayCreateInvitationV1_(sessionToken,email,displayName,role);
 }
 
 function identityGatewayLogoutV1() {
