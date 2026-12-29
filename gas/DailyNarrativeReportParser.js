@@ -90,7 +90,8 @@ function parseDailyNarrativeReportCoreV1_(rawText){
  const arithmeticMatch=Number.isSafeInteger(facts.totalApplications)&&channelComplete&&channelSum===facts.totalApplications;
  if(channelComplete&&Number.isSafeInteger(facts.totalApplications)&&!arithmeticMatch)
   warnings.push('Jumlah kanal permohonan ('+channelSum+') tidak sama dengan TOTAL PERMOHONAN ('+facts.totalApplications+'). Periksa sumber.');
- if(missing.length)warnings.push('Sebagian indikator sumber tidak ditemukan: '+missing.join(', ')+'.');
+ const requiredMissing=missing.filter(k=>!['issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'].includes(k));
+ if(requiredMissing.length)warnings.push('Sebagian indikator sumber tidak ditemukan: '+requiredMissing.join(', ')+'.');
  if(facts.quotaMPaspor!==null&&facts.mPaspor!==null&&facts.mPaspor>facts.quotaMPaspor)
   warnings.push('M-Paspor melebihi kuota yang dilaporkan; perlu pemeriksaan.');
  const ok=errors.length===0&&!!officeName&&!!operationalDate;
