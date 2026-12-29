@@ -132,24 +132,26 @@ The 87 protected functions below are the mandatory cutover inventory. The migrat
 
 | Permission | Protected RPCs |
 |---|---|
-| `audit.read` | `listAuditEventsAdmin`, `getBackupRecoveryCenterV1`, `getBackupSnapshotReconciliationPreviewV1`, `verifyBackupRecoverySnapshotV1`, `verifyResidencePermitSnapshot`, `getDatasetHealthCenterV1`, `verifyDatasetRegistryIntegrityV1`, `verifyPassportServiceMonthly`, `verifyPassportServiceMonthly2026Ytd`, `verifyPassportServiceExportV1`, `verifyPassportServiceSnapshot`, `verifyPassportServiceMonthly2025`, `verifyPassportServiceMonthly2025Snapshot`, `verifyPassportYearOverYearForensic`, `getProductionEvidenceCenterV1`, `verifyDatasetIntegrityV1`, `verifyResidencePermitMonthlyIntegrity`, `verifyResidencePermitExportV1` |
+| Permission | Protected RPCs |
+|---|---|
+| `audit.read` | `listAuditEventsAdmin`, `getBackupRecoveryCenterV1`, `getBackupSnapshotReconciliationPreviewV1`, `verifyBackupRecoverySnapshotV1`, `verifyResidencePermitSnapshot`, `getDatasetHealthCenterV1`, `verifyDatasetRegistryIntegrityV1`, `verifyPassportServiceMonthly`, `verifyPassportServiceMonthly2026Ytd`, `verifyPassportServiceExportV1`, `verifyPassportServiceSnapshot`, `verifyPassportServiceMonthly2025`, `verifyPassportServiceMonthly2025Snapshot`, `verifyPassportYearOverYearForensic`, `listPeriodClosures`, `getProductionEvidenceCenterV1`, `verifyDatasetIntegrityV1`, `verifyResidencePermitMonthlyIntegrity`, `verifyResidencePermitExportV1`, `runDashboardRegressionSmokeV1`, `runProductionSmokeTestV1` |
 | `admin.users` | `adminCreateUser` |
-| `admin.config` | `setBackupFolder`, `getBackupConfig`, `provisionKanwilStagingFromConfiguredId`, `verifyKanwilStorageTargetsV1`, `listRunningTextsAdmin`, `saveRunningText`, `deleteRunningText`, `provisionDailyInputStorageV1`, `ensureOfficeReferenceSheet`, `seedOfficeReferenceDraft`, `prepareOfficeReferenceDraftMetadata`, `previewOfficeReferenceGeocoding`, `verifyOfficeReferenceCoordinatesV1`, `repairPassportServiceMonthly2025DerivedTotal` |
-| `backoffice.access` | `getKanwilEntryStatus`, `getKanwilWorkspaceDataV1`, `listKanwilApplications`, `saveKanwilApplication`, `saveKanwilImportBatch`, `reviewKanwilApplication`, `resolveKanwilDuplicateV1`, `cancelKanwilIncompleteEntriesV1`, `permanentlyDeleteKanwilUatSampleV1`, `reviseKanwilApplication`, `reconcileKanwilBatch`, `inspectKanwilRecovery`, `commitKanwilApplication`, `getMpasporQuotaDashboard` |
+| `admin.config` | `setBackupFolder`, `getBackupConfig`, `createResidencePermitSnapshot`, `provisionKanwilStagingFromConfiguredId`, `verifyKanwilStorageTargetsV1`, `listRunningTextsAdmin`, `saveRunningText`, `deleteRunningText`, `provisionDailyInputStorageV1`, `ensureOfficeReferenceSheet`, `seedOfficeReferenceDraft`, `prepareOfficeReferenceDraftMetadata`, `previewOfficeReferenceGeocoding`, `verifyOfficeReferenceCoordinatesV1`, `createPassportServiceSnapshot`, `createPassportServiceMonthly2025Snapshot`, `closePeriod`, `reopenPeriod` |
+| `backoffice.access` | `getBootstrap`, `getKanwilEntryStatus`, `getKanwilWorkspaceDataV1`, `listKanwilApplications`, `saveKanwilApplication`, `saveKanwilImportBatch`, `reviewKanwilApplication`, `resolveKanwilDuplicateV1`, `cancelKanwilIncompleteEntriesV1`, `permanentlyDeleteKanwilUatSampleV1`, `reviseKanwilApplication`, `reconcileKanwilBatch`, `inspectKanwilRecovery`, `commitKanwilApplication`, `getMpasporQuotaDashboard` |
 | `daily.read` | `getDailyBootstrap`, `getDailyInputPolicyV1`, `parseDailyNarrativeReportV1`, `getDailyServiceContractV1`, `listDailyInputOffices`, `listDailySubmissions` |
 | `daily.draft` | `saveDailyDraft` |
 | `daily.submit` | `submitDailyInput` |
 | `daily.review` | `reviewDailySubmission` |
 | `daily.correct` | `correctDailySubmission` |
 | `daily.void` | `voidDailySubmission`, `reopenDailySubmission` |
-| `dashboard.read` | `getBootstrap`, `getActiveRunningTexts`, `getDashboardSummary`, `getResidencePermitDashboard`, `getPassportDashboard`, `getCrossServiceReporting` |
+| `dashboard.read` | `getActiveRunningTexts`, `getDashboardSummary`, `getResidencePermitDashboard`, `getPassportDashboard`, `getCrossServiceReporting`, `getPassportYearOverYearAnalytics` |
 | `map.read` | `getPassportMap`, `getResidencePermitMap`, `getOfficeReferenceStatus` |
 | `dataset.export` | `exportResidencePermitMonthly`, `exportPassportServiceMonthly` |
 | `dataset.read` | `getResidencePermitDrilldown`, `getPassportDrilldown`, `listDatasets` |
-| `dataset.import` | `previewImport`, `commitImport` |
-| `(see source manifest)` | `createResidencePermitSnapshot`, `createPassportServiceSnapshot`, `createPassportServiceMonthly2025Snapshot`, `getPassportYearOverYearAnalytics`, `listPeriodClosures`, `closePeriod`, `reopenPeriod`, `listGoogleSourceSheets`, `previewGoogleSourceImport`, `commitGoogleSourceImport`, `runDashboardRegressionSmokeV1`, `runProductionSmokeTestV1` |
+| `dataset.import` | `previewImport`, `commitImport`, `listGoogleSourceSheets`, `previewGoogleSourceImport`, `commitGoogleSourceImport` |
+| `dataset.write` | `repairPassportServiceMonthly2025DerivedTotal` |
 
-**Review note:** The last row is intentionally flagged for a source-manifest reconciliation before cutover. The RPC manifest is the source of truth for exact permission assignments; do not infer missing permissions from function names. CI must fail if any protected endpoint is omitted from the session migration inventory.
+**Review note:** This table is reconciled against the current source manifest. The RPC manifest remains the source of truth for permission assignments; do not infer permissions from function names. CI must fail if any protected endpoint is omitted from the session migration inventory.
 
 ### Cutover invariants
 
