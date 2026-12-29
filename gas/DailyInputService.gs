@@ -49,8 +49,6 @@ function dailyStagingId_(){
 }
 function dailyStagingReadinessV1_(){
   try {
-    // Re-authorize after acquiring the lock; readiness checks remain read-only.
-    requirePermission_('admin.config');
     const id=dailyStagingId_();
     const canonicalId=String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')||'').trim();
     if(!id||id===canonicalId) return {ready:false,reason:'DAILY_AND_CANONICAL_IDS_MATCH'};
@@ -88,6 +86,8 @@ function provisionDailyInputStorageV1(){
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    // Re-authorize after acquiring the lock; readiness checks remain read-only.
+    requirePermission_('admin.config');
     const id=dailyStagingId_();
     const canonicalId=String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')||'').trim();
     if(!canonicalId||id===canonicalId)throw new Error('DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL');
