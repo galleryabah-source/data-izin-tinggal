@@ -27,6 +27,13 @@ function sheet(name){const x=sheets[name];if(!x)return null;return {
 };}
 const context={
  Date,Math,Object,String,Number,Error,JSON,
+ PropertiesService:{getScriptProperties:()=>({getProperty:key=>({
+  INTAL_PRODUCTION_WEBAPP_URL:'https://script.google.com/macros/s/PROD_DEPLOYMENT/exec',
+  INTAL_UAT_WEBAPP_URL:'https://script.google.com/macros/s/UAT_DEPLOYMENT/exec',
+  INTAL_UAT_SPREADSHEET_ID:'synthetic-spreadsheet-id-1234567890',
+  SPREADSHEET_ID:'canonical-spreadsheet-id-1234567890'
+ }[key]||null)})},
+ ScriptApp:{getService:()=>({getUrl:()=>'https://script.google.com/macros/s/PROD_DEPLOYMENT/exec'})},
  SHEETS:{USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
  getDb_:()=>({getSheetByName:sheet}),
  getRolePermissions_:()=>{throw new Error('LEGACY_PERMISSION_MIGRATION_MUST_NOT_RUN');},
