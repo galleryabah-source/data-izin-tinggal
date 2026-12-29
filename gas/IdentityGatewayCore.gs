@@ -16,6 +16,13 @@ const IDENTITY_GATEWAY_V1_ = Object.freeze({
  * Public onboarding endpoints. They accept only a one-time invitation flow;
  * they do not expose general user/session administration.
  */
+function getGoogleIdentityClientConfigV1() {
+  const clientId = String(PropertiesService.getScriptProperties()
+    .getProperty(IDENTITY_GATEWAY_V1_.CLIENT_ID_PROPERTY) || '').trim();
+  // OAuth Web Client ID is a public identifier, never a client secret.
+  return {configured:!!clientId, clientId:clientId || null, provider:'google'};
+}
+
 function beginGoogleIdentitySignInV1() {
   return issueGoogleIdentityNonceV1_();
 }
