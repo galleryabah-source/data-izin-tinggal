@@ -280,3 +280,21 @@ CI on code commit `e7c4696f7ee5d3d69483a77d8ec46a1e24cfe3e6`:
 - Production deployment: SKIPPED (pull request)
 
 Runtime OAuth configuration, actual Gmail delivery, browser login, and end-to-end module verification remain outstanding. Do not merge or deploy until those runtime checks and release approvals are completed.
+
+### Fail-closed browser RPC cutover hardening — 2026-12-29
+
+A source audit found that the shared browser `call()` wrapper still had a legacy arbitrary-name `google.script.run[fn]` fallback when no Gateway session existed. This meant protected RPCs could still be attempted directly before login, relying on individual legacy server guards rather than the intended invitation-only Gateway boundary.
+
+Removed that fallback. The browser now permits no-session direct calls only through an explicit allowlist of:
+- Google identity onboarding / invitation redemption endpoints;
+- stateless daily payload validation;
+- public read-only INTAL TV endpoints.
+
+Every other no-session RPC rejects locally with `GATEWAY_SESSION_REQUIRED`. With a session, calls use only `identityGatewayDispatchRpcV1`. The separate public TV runtime remains available through the read-only allowlist.
+
+CI on code commit `0c281bdc66bc2ce58c336a380a511cbf8695b596`:
+- RPC Security Contract: PASS
+- Google Apps Script validation: PASS
+- Production deployment: SKIPPED (pull request)
+
+This closes the browser-side legacy fallback but does not yet prove the Google OAuth client configuration or Apps Script runtime. End-to-end login and all module routes still require isolated runtime verification.
