@@ -184,7 +184,7 @@ const positiveUtilities={
 };
 const positiveFactory=new Function(
   'requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities',
-  'LockService','DriveApp','PropertiesService',
+  'LockService','DriveApp','PropertiesService','identityGatewayOpenBusinessSpreadsheetByIdV1_',
   backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;'
 );
 const positiveFn=positiveFactory(
@@ -196,7 +196,8 @@ const positiveFn=positiveFactory(
   positiveUtilities,
   {getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
   {getFileById:id=>({getParents:()=>{let done=false;return {hasNext:()=>!done,next:()=>{done=true;return {getId:()=> 'folder-positive'};}};}})},
-  {getScriptProperties:()=>({getProperty:key=>key==='BACKUP_FOLDER_ID'?'folder-positive':''})}
+  {getScriptProperties:()=>({getProperty:key=>key==='BACKUP_FOLDER_ID'?'folder-positive':''})},
+  id=>{assert.equal(id,'snapshot-positive');return positiveSnapshot;}
 );
 const positiveResult=positiveFn('RESIDENCE_PERMIT_SERVICE_MONTHLY','snapshot-positive');
 assert.equal(positiveResult.valid,true,'matching live source, snapshot, manifest, schema, audit, and folder evidence validates');
@@ -268,7 +269,7 @@ function runPositivePassportFixture(datasetKey,rowSeparator,snapshotId){
   };
   const passportFactory=new Function(
     'requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities',
-    'LockService','DriveApp','PropertiesService','getActiveDatasetContract_',
+    'LockService','DriveApp','PropertiesService','getActiveDatasetContract_','identityGatewayOpenBusinessSpreadsheetByIdV1_',
     backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;'
   );
   const reader=passportFactory(
@@ -280,7 +281,8 @@ function runPositivePassportFixture(datasetKey,rowSeparator,snapshotId){
       hasNext:()=>!done,next:()=>{done=true;return {getId:()=> 'folder-positive'};}
     };}})},
     {getScriptProperties:()=>({getProperty:key=>key==='BACKUP_FOLDER_ID'?'folder-positive':''})},
-    key=>{assert.equal(key,datasetKey);return contract;}
+    key=>{assert.equal(key,datasetKey);return contract;},
+    id=>{assert.equal(id,snapshotId);return snap;}
   );
   const result=reader(datasetKey,snapshotId);
   assert.equal(result.valid,true,datasetKey+' matching live evidence validates');
