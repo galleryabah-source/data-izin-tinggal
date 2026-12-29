@@ -334,6 +334,7 @@ function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts,source
  const allowedProducts=DAILY_SERVICE_CONTRACTS_V1.PASSPORT.measures;
  if(issuanceQuantity!==null&&issuanceQuantity>0){
   if(!allowedProducts.includes(productKey))throw new Error('DAILY_SOURCE_ISSUANCE_PRODUCT_REQUIRED');
+  if(!Number.isSafeInteger(Number(sourceMapping.quantity))||Number(sourceMapping.quantity)!==issuanceQuantity)throw new Error('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH');
   if(p.serviceFamily!=='PASSPORT')throw new Error('DAILY_SOURCE_ISSUANCE_FAMILY_INVALID');
   if(!Object.prototype.hasOwnProperty.call(p.measures,productKey)||Number(p.measures[productKey])!==issuanceQuantity)
    throw new Error('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH');
