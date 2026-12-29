@@ -497,7 +497,25 @@ function getGatewaySessionV1(){try{return String(window.sessionStorage.getItem(I
 function setGatewaySessionV1(sessionToken){try{const token=String(sessionToken||'').trim();if(!token)throw new Error('SESSION_INVALID');window.sessionStorage.setItem(INTAL_GATEWAY_SESSION_KEY_V1,token);return true;}catch(e){throw new Error('GATEWAY_SESSION_STORAGE_UNAVAILABLE');}}
 function clearGatewaySessionV1(){try{window.sessionStorage.removeItem(INTAL_GATEWAY_SESSION_KEY_V1);}catch(e){}}
 function callGatewayV1(fn,...args){const token=getGatewaySessionV1();if(!token)return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'));return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(e)).identityGatewayDispatchRpcV1(token,fn,args));}
-function call(fn,...args){const token=getGatewaySessionV1();if(token)return callGatewayV1(fn,...args);return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(e))[fn](...args));}
+const INTAL_GATEWAY_PUBLIC_RPC_V1=Object.freeze(new Set([
+  'getGoogleIdentityClientConfigV1','beginGoogleIdentitySignInV1','redeemGoogleInvitationV1',
+  'validateDailyInputPayloadV1',
+  'getPublicTvMpasporQuota','getPublicTvResidenceDashboard','getPublicTvPassportDashboard',
+  'getPublicTvResidenceMap','getPublicTvPassportMap','getPublicTvRunningTexts',
+  'getPublicTvAnalyticalRunningTexts','getPublicTvPassportYoYContext',
+  'getPublicTvPassportServiceYoYContext','getPublicTvPassportOfficeYoYContext',
+  'getPublicTvServicePoints'
+]));
+function callPublicRpcV1(fn,...args){
+  if(!INTAL_GATEWAY_PUBLIC_RPC_V1.has(String(fn)))return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'));
+  return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(e))[fn](...args));
+}
+function call(fn,...args){
+  const token=getGatewaySessionV1();
+  if(token)return callGatewayV1(fn,...args);
+  if(INTAL_GATEWAY_PUBLIC_RPC_V1.has(String(fn)))return callPublicRpcV1(fn,...args);
+  return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'));
+}
 let INTAL_GATEWAY_NONCE_V1='';
 let INTAL_GATEWAY_LOGIN_BUSY_V1=false;
 function gatewayLoginStatusV1(message,isError){const el=document.getElementById('gatewayLoginStatus');if(!el)return;el.textContent=String(message||'');el.classList.toggle('error',!!isError);}
