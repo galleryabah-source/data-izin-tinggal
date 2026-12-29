@@ -2,8 +2,7 @@
  * Phase 9 — Daily operational input v1.
  * Owner-approved exception activation release: PR #443; Gate 9.1 remains visible as BLOCKED when exception mode is used.
  * Strictly isolated from canonical monthly datasets/import/registry paths.
- * Activation remains prohibited until Gate 9.1 is formally PASS and a separately reviewed release opens the code guard.
- * CONFIG overrides are never accepted as substitutes for Gate 9.1 approval.
+ * Activation uses the owner-approved exception mode where configured; Gate 9.1 remains visibly BLOCKED.
  * No code path may silently coerce missing measures to zero.
  */
 const DAILY_SERVICE_CONTRACTS_V1 = Object.freeze({
@@ -31,6 +30,10 @@ const DAILY_INPUT_HEADERS_V1 = Object.freeze([
   'submitted_by','submitted_at','reviewed_by','reviewed_at','decision_reason',
   'correction_reason','payload_hash','late_entry_reason'
 ]);
+const DAILY_INPUT_SOURCE_HEADERS_V1=Object.freeze([
+ 'source_id','record_id','submission_id','source_type','parser_version','raw_text','parsed_json',
+ 'source_sha256','created_by','created_at'
+]);
 function dailyConfig_(){
   const sh=getDb_().getSheetByName(SHEETS.CONFIG), rows=sh?sh.getDataRange().getValues().slice(1):[];
   const result={};
@@ -57,6 +60,7 @@ function dailyStagingReadinessV1_(){
     if(!ss||String(ss.getId())!==id) return {ready:false,reason:'DAILY_SPREADSHEET_IDENTITY_MISMATCH'};
     const ledgerHeaders=DAILY_INPUT_HEADERS_V1.slice();
     const auditHeaders=['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'];
+    const sourceHeaders=DAILY_INPUT_SOURCE_HEADERS_V1.slice();
     const checkSchema=(name,headers,missingReason,mismatchReason)=>{
       const sh=ss.getSheetByName(name);
       if(!sh||sh.getLastRow()===0||sh.getLastColumn()===0) throw new Error(missingReason);
@@ -68,12 +72,13 @@ function dailyStagingReadinessV1_(){
     };
     checkSchema('DAILY_INPUT_LEDGER',ledgerHeaders,'DAILY_LEDGER_MISSING','DAILY_LEDGER_SCHEMA_MISMATCH');
     checkSchema('DAILY_INPUT_AUDIT',auditHeaders,'DAILY_AUDIT_MISSING','DAILY_AUDIT_SCHEMA_MISMATCH');
-    return {ready:true,reason:null,spreadsheetId:id,ledgerReady:true,auditReady:true};
+    checkSchema('DAILY_INPUT_SOURCE',sourceHeaders,'DAILY_SOURCE_MISSING','DAILY_SOURCE_SCHEMA_MISMATCH');
+    return {ready:true,reason:null,spreadsheetId:id,ledgerReady:true,auditReady:true,sourceReady:true};
   } catch(e) {
     const message=String(e&&e.message||e);
     const known=[
-      'DAILY_LEDGER_SCHEMA_MISMATCH','DAILY_AUDIT_SCHEMA_MISMATCH',
-      'DAILY_LEDGER_MISSING','DAILY_AUDIT_MISSING','DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL','DAILY_SPREADSHEET_IDENTITY_MISMATCH'
+      'DAILY_LEDGER_SCHEMA_MISMATCH','DAILY_AUDIT_SCHEMA_MISMATCH','DAILY_SOURCE_SCHEMA_MISMATCH',
+      'DAILY_LEDGER_MISSING','DAILY_AUDIT_MISSING','DAILY_SOURCE_MISSING','DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL','DAILY_SPREADSHEET_IDENTITY_MISMATCH'
     ];
     const matched=known.find(code=>message.indexOf(code)>=0);
     const reason=matched||(/DAILY_CANONICAL_SPREADSHEET_NOT_CONFIGURED/.test(message)?'CANONICAL_SPREADSHEET_ID_MISSING':
@@ -95,7 +100,8 @@ function provisionDailyInputStorageV1(){
     const ss=SpreadsheetApp.openById(id);
     const schemas=[
       {name:'DAILY_INPUT_LEDGER',headers:DAILY_INPUT_HEADERS_V1.slice(),reason:'DAILY_LEDGER_SCHEMA_MISMATCH'},
-      {name:'DAILY_INPUT_AUDIT',headers:['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'],reason:'DAILY_AUDIT_SCHEMA_MISMATCH'}
+      {name:'DAILY_INPUT_AUDIT',headers:['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'],reason:'DAILY_AUDIT_SCHEMA_MISMATCH'},
+      {name:'DAILY_INPUT_SOURCE',headers:DAILY_INPUT_SOURCE_HEADERS_V1.slice(),reason:'DAILY_SOURCE_SCHEMA_MISMATCH'}
     ];
     schemas.forEach(spec=>{
       let sh=ss.getSheetByName(spec.name);
