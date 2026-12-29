@@ -427,3 +427,25 @@ CI on code head 04ce9f10f50ab9b8f80f6d5519c899c9ec4f0df3:
 - Production deployment: SKIPPED (pull request).
 
 This is a source parse check, not browser DOM/runtime execution. Personal Gmail runtime UAT remains blocked pending the isolated identity-storage provider described in IDENTITY-GATEWAY-PERSONAL-GMAIL-UAT-PLAN.md. No production deployment or canonical data mutation occurred.
+
+### Invitation email compensation fail-closed hardening — 2026-12-29
+
+Source audit found that the email-delivery failure path attempted to revoke the undelivered invitation, but a lock acquisition error, missing storage tab, ambiguous digest match, or sheet write error could escape before the code reported a clear compensation-required state. In that case an invitation whose token was never delivered could remain pending until expiry.
+
+The failure path now:
+- Acquires the Script Lock before inspecting the invitation row.
+- Requires exactly one matching invitation digest.
+- Refuses to mutate an already-redeemed invitation.
+- Revokes an unredeemed invitation idempotently.
+- Returns INVITATION_EMAIL_DELIVERY_COMPENSATION_REQUIRED if the compensation operation cannot be proven complete.
+- Returns INVITATION_EMAIL_DELIVERY_FAILED only after revocation is confirmed.
+- Releases the lock best-effort without masking the primary compensation outcome.
+
+The invitation contract test now asserts these fail-closed conditions.
+
+CI on implementation head 6c9598fc3d95eae2244112c0f208a4d37f7fa4b0:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+This remains source-level verification. It does not establish live Gmail delivery, Apps Script LockService behavior, or isolated runtime UAT. Production remains unchanged.
