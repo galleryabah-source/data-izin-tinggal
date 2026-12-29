@@ -39,6 +39,7 @@ const context={
   'getDailyBootstrap':{access:'protected',permission:'daily.read'},
   'adminCreateUser':{access:'protected',permission:'admin.users'},
   'getPublicTvPassportDashboard':{access:'public_read_only',permission:null},
+  'getGoogleIdentityClientConfigV1':{access:'public_onboarding',permission:null},
   'beginGoogleIdentitySignInV1':{access:'public_onboarding',permission:null},
   'redeemGoogleInvitationV1':{access:'public_onboarding',permission:null},
   'validateDailyInputPayloadV1':{access:'stateless_validation',permission:null},
@@ -56,6 +57,7 @@ assert.equal(resolved.email,'operator@gmail.com');
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getDailyBootstrap').permission",context),'daily.read');
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'adminCreateUser')",context),/FORBIDDEN/);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getPublicTvPassportDashboard').publicAccess",context),true);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getGoogleIdentityClientConfigV1').publicAccess",context),true);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'beginGoogleIdentitySignInV1').publicAccess",context),true);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'redeemGoogleInvitationV1').publicAccess",context),true);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'validateDailyInputPayloadV1').publicAccess",context),true);
