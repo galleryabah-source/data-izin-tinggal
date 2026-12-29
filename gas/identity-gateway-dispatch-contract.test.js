@@ -106,5 +106,8 @@ for (const method of ['adminCreateUser(','adminCreateInvitationV1(','commitImpor
 assert(publicQuotaBody.includes('offices:d.offices.map('), 'Public M-Paspor quota exposes an explicit office projection');
 assert(publicQuotaBody.includes('markers'), 'Public M-Paspor quota returns its explicit marker projection');
 assert.equal(publicQuotaBody.includes('return d;'), false, 'Public M-Paspor quota must not return the internal dashboard object');
+assert.equal(publicQuotaBody.includes('office_key:'), false, 'Public M-Paspor markers must not expose internal office keys');
+assert.equal(publicQuotaBody.includes('source_url:'), false, 'Public M-Paspor markers must not expose internal source metadata');
+assert(publicQuotaBody.includes('address:String(r[ri.address]||\'\')'), 'Public M-Paspor markers retain the public office address needed for map context');
 
 console.log('Identity Gateway dispatch and public read-only boundary contract: PASS');
