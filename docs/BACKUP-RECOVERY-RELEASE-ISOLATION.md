@@ -511,3 +511,14 @@ The first test attempt exposed a newline escaping defect in the new harness; the
 ## Audit identity conflict rejection — 2026-12-29
 
 Legacy audit compatibility now distinguishes a legitimate logical UUID `batch_id` from an identity conflict. If a non-UUID batch ID disagrees with `details.backupSpreadsheetId` / `snapshotSpreadsheetId`, the row is excluded from correlation and counted in `identityMismatchCount`. This prevents malformed or contradictory audit details from silently attaching an event to another Drive artifact. The reconciliation response surfaces the mismatch count. No historical audit rows are modified.
+
+
+## CI result — audit identity conflict rejection — 2026-12-29
+
+The reconciliation audit index now rejects a row when a non-UUID `batch_id` conflicts with the Drive identity in event details. Legitimate legacy logical UUID batch IDs remain compatible. The reconciliation summary exposes `identityMismatchCount`.
+
+Code/test head `9791630a02b69122268e3a0caa6fd69b747e1b19`:
+- RPC Security Contract run [52420328203](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52420328203): **success**.
+- Deploy Google Apps Script run [52420328198](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52420328198): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
+
+The preceding attempt at code/test head `e8d2f709317f85a1204f62fb9f9f7af6cddcdc2f` failed because the isolated contract harness did not inject the canonical UUID validator dependency. The harness was corrected; the latest full CI is green. No production data or historical audit rows were changed.
