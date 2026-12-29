@@ -548,3 +548,14 @@ Snapshot filenames now include the logical snapshot UUID, making the Drive title
 ## Runtime UAT extension — unknown-handle cleanup — 2026-12-29
 
 Added BR-UAT-17 to inject the failure mode where spreadsheet creation may leave a Drive file but no usable handle/ID is returned. The test verifies exact unique-name lookup, single-match cleanup, zero-match handling, duplicate-match fail-closed behavior, and non-deletion of ambiguous files. This case remains NOT RUN until isolated UAT resources are supplied and approved.
+
+
+## CI result — unknown-handle artifact compensation — 2026-12-29
+
+The three supported snapshot creators now include the unique logical UUID in the Drive filename and execute `SpreadsheetApp.create(filename)` inside the compensation guard. When no usable Drive ID is available, cleanup searches the exact unique title and only trashes a single match. Missing or ambiguous matches fail closed. The error surfaces the Drive ID when known or the exact unique filename when not.
+
+Code/test head `c641c83aa0cabb70eb3f11718cf55a5096b38b1e`:
+- RPC Security Contract run [52421192967](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52421192967): **success**.
+- Deploy Google Apps Script run [52421192887](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52421192887): full validation and `npm test` **success**; production deploy job **skipped** for pull-request event.
+
+Earlier CI attempts exposed outdated source assertions and a newline escape defect in the new test harness; both were corrected before the successful runs. This is source-level/contract evidence only. Apps Script Drive search, permissions, and actual orphan cleanup remain unverified until BR-UAT-17 executes in isolated UAT. No production files or canonical data were changed.
