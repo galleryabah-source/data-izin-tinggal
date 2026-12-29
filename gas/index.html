@@ -496,7 +496,15 @@ const INTAL_GATEWAY_SESSION_KEY_V1='INTAL_GATEWAY_SESSION_V1';
 function getGatewaySessionV1(){try{return String(window.sessionStorage.getItem(INTAL_GATEWAY_SESSION_KEY_V1)||'');}catch(e){return '';}}
 function setGatewaySessionV1(sessionToken){try{const token=String(sessionToken||'').trim();if(!token)throw new Error('SESSION_INVALID');window.sessionStorage.setItem(INTAL_GATEWAY_SESSION_KEY_V1,token);return true;}catch(e){throw new Error('GATEWAY_SESSION_STORAGE_UNAVAILABLE');}}
 function clearGatewaySessionV1(){try{window.sessionStorage.removeItem(INTAL_GATEWAY_SESSION_KEY_V1);}catch(e){}}
-function callGatewayV1(fn,...args){const token=getGatewaySessionV1();if(!token)return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'));return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(e)).identityGatewayDispatchRpcV1(token,fn,args));}
+const INTAL_GATEWAY_SESSION_CHANNEL_V1='intal-gateway-session-events-v1';
+function isTerminalGatewaySessionErrorV1(error){return /SESSION_(INVALID|REVOKED|EXPIRED|IDLE_EXPIRED|USER_INACTIVE|ACTIVITY_INVALID)/.test(String(error&&error.message||error||''));}
+function broadcastGatewaySessionEndedV1(reason){
+  try{if(typeof BroadcastChannel!=='function')return;const channel=new BroadcastChannel(INTAL_GATEWAY_SESSION_CHANNEL_V1);channel.postMessage({type:'session-ended',reason:String(reason||'ended')});channel.close();}catch(e){}
+}
+(function listenGatewaySessionEndedV1(){
+  try{if(typeof BroadcastChannel!=='function')return;const channel=new BroadcastChannel(INTAL_GATEWAY_SESSION_CHANNEL_V1);channel.onmessage=event=>{if(event&&event.data&&event.data.type==='session-ended'){clearGatewaySessionV1();window.location.reload();}};}catch(e){}
+})();
+function callGatewayV1(fn,...args){const token=getGatewaySessionV1();if(!token)return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'));return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>{if(isTerminalGatewaySessionErrorV1(e)){clearGatewaySessionV1();broadcastGatewaySessionEndedV1('server-session-invalid');window.location.reload();}reject(e);}).identityGatewayDispatchRpcV1(token,fn,args));}
 const INTAL_GATEWAY_PUBLIC_RPC_V1=Object.freeze(new Set([
   'getGoogleIdentityClientConfigV1','beginGoogleIdentitySignInV1','redeemGoogleInvitationV1',
   'validateDailyInputPayloadV1',
@@ -589,7 +597,7 @@ async function logoutGatewayV1(){
     if(getGatewaySessionV1())await callGatewayV1('identityGatewayLogoutV1');
   }catch(error){
     const message=String(error&&error.message?error.message:error||'');
-    if(!/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/.test(message)){
+    if(!isTerminalGatewaySessionErrorV1(message)){
       gatewayLoginStatusV1('Logout server gagal: '+message,true);
       if(button)button.disabled=false;
       return;
@@ -1498,7 +1506,7 @@ async function boot(){
     }
   }catch(e){
     const raw=String(e&&e.message?e.message:e||'');
-    if(getGatewaySessionV1()&&/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/.test(raw)){
+    if(getGatewaySessionV1()&&/SESSION_(INVALID|REVOKED|EXPIRED|IDLE_EXPIRED|ACTIVITY_INVALID|USER_INACTIVE)/.test(raw)){
       clearGatewaySessionV1();
       initGatewayLoginV1();
       gatewayLoginStatusV1('Session berakhir atau dicabut. Silakan masuk kembali dengan undangan yang masih berlaku.',true);
