@@ -60,6 +60,12 @@ const authSource=fs.readFileSync(require('node:path').join(__dirname,'Auth.gs'),
 const auditSource=fs.readFileSync(require('node:path').join(__dirname,'AuditService.gs'),'utf8');
 assert.match(authSource,/identityStorage = typeof identityGatewayGetStorageV1_ === 'function' \? identityGatewayGetStorageV1_\(\) : getDb_\(\)/,
  'Gateway admin user writes must use the selected identity store');
+assert.match(authSource,/storageContext\.environment === 'UAT'\) return;/,
+ 'Legacy permission migrations must be skipped in UAT');
+assert.match(authSource,/identityGatewayReadRolePermissionsV1_\(normalized\)/,
+ 'Role permission reads must delegate to the deployment-bound identity store');
+assert.match(authSource,/const ss=typeof identityGatewayGetStorageV1_ === 'function' \? identityGatewayGetStorageV1_\(\) : getDb_\(\)/,
+ 'Admin bootstrap must use the deployment-bound identity store');
 assert.match(auditSource,/identityGatewayGetStorageV1_\(\)/,
  'Gateway audit events must use the selected identity store');
 assert.ok(auditSource.includes("typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_()"),
