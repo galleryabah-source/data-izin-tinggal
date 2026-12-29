@@ -56,8 +56,11 @@ assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolve
 assert.ok(revokeInviteBody.includes("currentActor.permissions.includes('admin.users')"), 'Invitation revocation rechecks admin permission');
 const createInviteBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayRedeemInvitationV1_'));
 assert.ok(createInviteBody.includes("currentActor.userId,now.toISOString()"), 'Invitation records the actor revalidated inside the lock');
-assert.ok(createInviteBody.includes('const compensationLock = LockService.getScriptLock()'), 'Email failure compensation is serialized with redemption');
-assert.ok(createInviteBody.includes('!matches[0].row[7] && !matches[0].row[8]'), 'Email failure compensation never revokes redeemed or already-revoked invitation');
+assert.ok(createInviteBody.includes('compensationLock = LockService.getScriptLock()'), 'Email failure compensation acquires the script lock before inspecting invitation state');
+assert.ok(createInviteBody.includes("if (matches.length !== 1) throw new Error('INVITATION_COMPENSATION_TARGET_AMBIGUOUS')"), 'Email failure compensation requires exactly one matching invitation digest');
+assert.ok(createInviteBody.includes('if (matches[0].row[7]) throw new Error(\'INVITATION_ALREADY_REDEEMED\')'), 'Email failure compensation never revokes an already-redeemed invitation');
+assert.ok(createInviteBody.includes("throw new Error('INVITATION_EMAIL_DELIVERY_COMPENSATION_REQUIRED')"), 'Failed or ambiguous email compensation returns an explicit fail-closed error');
+assert.ok(createInviteBody.includes("throw new Error('INVITATION_EMAIL_DELIVERY_FAILED')"), 'Confirmed compensation reports the original email delivery failure');
 
 const clientConfigBody = source.slice(source.indexOf('function getGoogleIdentityClientConfigV1'), source.indexOf('function beginGoogleIdentitySignInV1'));
 assert.ok(clientConfigBody.includes("getProperty(IDENTITY_GATEWAY_V1_.CLIENT_ID_PROPERTY)"), 'OAuth client configuration is read from Script Properties');
