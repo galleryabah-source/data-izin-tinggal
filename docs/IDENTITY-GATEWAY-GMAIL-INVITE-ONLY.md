@@ -88,3 +88,40 @@ Consequences:
 8. Bootstrap the first ADMIN through a one-time editor-only procedure; never expose bootstrap as a public RPC.
 
 No identity gateway code has been enabled by this audit update. This section records the verified migration gap so subsequent implementation does not overstate readiness.
+
+### Transport and authorization boundary — additional blocking finding
+
+The current browser helper is:
+
+```javascript
+function call(fn,...args){
+  return new Promise((resolve,reject)=>
+    google.script.run.withSuccessHandler(resolve)
+      .withFailureHandler(e=>reject(e))[fn](...args)
+  );
+}
+```
+
+This invokes each Apps Script function directly. A browser-only wrapper or hidden menu is not an authorization boundary: callers can invoke exposed Apps Script functions without using the helper.
+
+A safe session migration must not rely on a mutable global "current user" variable set by one RPC and read by a later RPC. Separate Apps Script executions can run concurrently and must not share authentication state. The session credential must be carried with each protected operation and validated inside that same server execution.
+
+Before implementation is approved, choose and test one explicit transport pattern:
+- pass a session credential as an explicit argument to a single gateway dispatcher, with an immutable server-side allowlist mapping to protected operations; OR
+- pass a session credential as an explicit argument to every protected RPC and validate it at the start of that function.
+
+In either pattern:
+- direct calls to the old protected RPCs must fail closed after cutover;
+- dispatch must reject names absent from the manifest and reject public/read-only functions for writes;
+- argument binding must be schema-aware (do not accept arbitrary function names or use `eval`);
+- each protected call must resolve the session, check active user status, current role/permission, expiry, and revocation in the same execution;
+- no email, role, permission list, or user ID supplied by the browser is authoritative;
+- session tokens must never be written to logs, audit details, URLs, or localStorage;
+- use a short-lived in-memory browser token only where feasible, and reauthenticate after reload if secure persistence is not available;
+- rotate/revoke sessions after invitation redemption, account disablement, or role changes.
+
+### Deployment dependency
+
+Google OAuth Web Client ID must be configured as a Script Property or deployment-managed configuration and its exact audience must be checked server-side. No client ID is currently verified in this repository. Do not enable personal-Gmail login until this value and the production OAuth consent configuration are supplied and reviewed. Do not use a client secret in browser code.
+
+This is an architecture gate, not a completed implementation. The current PR remains a source-level navigation and shell correction; it does not yet implement the personal-Gmail Identity Gateway.
