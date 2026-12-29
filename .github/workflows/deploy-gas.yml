@@ -114,6 +114,8 @@ jobs:
           mkdir -p ../artifacts
           versions="$(clasp versions)"
           deployments="$(clasp deployments)"
+          # Preserve the full immutable-version inventory with preflight evidence.
+          printf '%s\n' "$versions" > ../artifacts/versions-before.txt
           printf '%s\n' "$deployments" > ../artifacts/deployments-before.txt
           deployment_line="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' ../artifacts/deployments-before.txt)"
           match_count="$(printf '%s\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
