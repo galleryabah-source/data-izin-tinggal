@@ -77,7 +77,7 @@ function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
   if (issuer !== 'https://accounts.google.com' && issuer !== 'accounts.google.com') {
     throw new Error('GOOGLE_ID_TOKEN_ISSUER_INVALID');
   }
-  if (!expiresAt || expiresAt <= now || (issuedAt && issuedAt > now + 60)) {
+  if (!expiresAt || !issuedAt || expiresAt <= now || issuedAt > now + 60 || issuedAt > expiresAt || (expiresAt - issuedAt) > 7200) {
     throw new Error('GOOGLE_ID_TOKEN_EXPIRED_OR_NOT_YET_VALID');
   }
   if (!emailVerified || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -133,9 +133,12 @@ function identityGatewayEnsureStorageV1_(createIfMissing) {
 
 function identityGatewayFindUserByEmailV1_(email) {
   const sh = getDb_().getSheetByName(SHEETS.USERS);
+  if (!sh) throw new Error('USERS_SCHEMA_INVALID');
   const values = sh.getDataRange().getValues();
   if (!values.length) throw new Error('USERS_SCHEMA_INVALID');
   const headers = values[0].map(String);
+  const required = ['user_id','email','display_name','role','status'];
+  if (required.some(column => headers.indexOf(column) < 0)) throw new Error('USERS_SCHEMA_INVALID');
   const emailIndex = headers.indexOf('email');
   const statusIndex = headers.indexOf('status');
   const matches = values.slice(1).filter(row => String(row[emailIndex] || '').trim().toLowerCase() === email);
@@ -253,6 +256,7 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
     identityGatewayEnsureStorageV1_();
     const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
     const values = sh.getDataRange().getValues();
@@ -260,8 +264,8 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
     values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
     if (matches.length !== 1) throw new Error('SESSION_INVALID');
     const target = matches[0];
-    const isSelf = String(target.row[1]) === actor.userId;
-    const isAdmin = actor.role === 'ADMIN' && actor.permissions.includes('admin.users');
+    const isSelf = String(target.row[1]) === currentActor.userId;
+    const isAdmin = currentActor.role === 'ADMIN' && currentActor.permissions.includes('admin.users');
     if (!isSelf && !isAdmin) throw new Error('SESSION_REVOKE_FORBIDDEN');
     if (target.row[6]) return {ok:true,alreadyRevoked:true,revokedAt:String(target.row[6])};
     const now = new Date().toISOString();
