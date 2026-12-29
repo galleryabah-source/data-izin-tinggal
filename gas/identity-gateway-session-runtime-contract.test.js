@@ -27,7 +27,7 @@ function sheet(name){const x=sheets[name];if(!x)return null;return {
 };}
 const context={
  Date,Math,Object,String,Number,Error,JSON,
- SHEETS:{USERS:'USERS'},
+ SHEETS:{USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
  getDb_:()=>({getSheetByName:sheet}),
  getRolePermissions_:()=>{throw new Error('LEGACY_PERMISSION_MIGRATION_MUST_NOT_RUN');},
  Utilities:{
