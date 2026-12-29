@@ -45,7 +45,7 @@ function getRolePermissions_(role){
   const assigned=v.slice(1).filter(r=>String(r[0]).trim().toUpperCase()===normalized).map(r=>String(r[1]).trim());
   return Array.from(new Set(assigned));
 }
-// Server-only context set by a future static RPC dispatcher after validating
+// Server-only context set by the static RPC dispatcher after validating
 // the opaque Identity Gateway session. Browser arguments cannot set this value.
 if (typeof INTAL_RPC_IDENTITY_CONTEXT_V1_ === 'undefined') INTAL_RPC_IDENTITY_CONTEXT_V1_ = null;
 function getCurrentUser_(){
