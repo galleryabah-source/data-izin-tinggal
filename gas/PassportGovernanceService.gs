@@ -116,10 +116,10 @@ function createPassportServiceSnapshotLocked_(){
   const datasetKey='PASSPORT_SERVICE_MONTHLY',d=getActiveDatasetContract_(datasetKey),source=getDb_(),values=d.sheet.getDataRange().getValues();
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
-  const filename='BACKUP_PASSPORT_SERVICE_MONTHLY_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
-  const backup=SpreadsheetApp.create(filename);
-  let backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
+  const filename='BACKUP_PASSPORT_SERVICE_MONTHLY_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss')+'_'+snapshotId;
+  let backup=null,backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
   try{
+  backup=SpreadsheetApp.create(filename);
   backupId=backup.getId();
   dataSheet=backup.getSheets()[0];
   dataSheet.setName('PASSPORT_SERVICE_MONTHLY');
@@ -134,7 +134,7 @@ function createPassportServiceSnapshotLocked_(){
     const message=String(error&&error.message||error);
     // Once finalization starts, its own failure path owns rollback/reconciliation.
     if(finalizationStarted)throw error;
-    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
     if(rolledBack)throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
     throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId);
   }
@@ -203,10 +203,10 @@ function createPassportServiceMonthly2025SnapshotLocked_(){
   const datasetKey='PASSPORT_SERVICE_MONTHLY_2025',d=getActiveDatasetContract_(datasetKey),source=getDb_(),values=d.sheet.getDataRange().getValues();
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\\n'),checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
-  const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
-  const backup=SpreadsheetApp.create(filename);
-  let backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
+  const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss')+'_'+snapshotId;
+  let backup=null,backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
   try{
+  backup=SpreadsheetApp.create(filename);
   backupId=backup.getId();
   dataSheet=backup.getSheets()[0];
   dataSheet.setName(datasetKey);
@@ -225,7 +225,7 @@ function createPassportServiceMonthly2025SnapshotLocked_(){
     const message=String(error&&error.message||error);
     // Once finalization starts, its own failure path owns rollback/reconciliation.
     if(finalizationStarted)throw error;
-    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
     if(rolledBack)throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
     throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId);
   }

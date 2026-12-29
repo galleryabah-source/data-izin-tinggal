@@ -538,3 +538,8 @@ Code/test head `251cf81957c761db937445d8cb3149533adae70d`:
 - Deploy Google Apps Script run [52420490182](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52420490182): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
 
 No production deployment, historical audit rewrite, or canonical dataset mutation occurred.
+
+
+## Unknown-handle artifact compensation — 2026-12-29
+
+Snapshot filenames now include the logical snapshot UUID, making the Drive title unique per creation attempt. `SpreadsheetApp.create(filename)` is inside the guarded try block. If a creation call returns no usable Drive ID, cleanup performs an exact Drive title search and trashes an artifact only when exactly one non-trashed match exists. Zero matches or multiple matches fail closed and surface reconciliation-required status; ambiguous files are never deleted. Known Drive IDs continue to use direct ID cleanup first. This is source/contract hardening only; actual Apps Script Drive search and permission behavior remains a required runtime UAT case.

@@ -143,15 +143,30 @@ function setSnapshotManifestStatusV1_(manifest,status){
   manifest.getRange(matches[0],2).setValue(status);
   SpreadsheetApp.flush();
 }
+function trashSnapshotArtifactByUniqueNameV1_(filename){
+  const name=String(filename||'').trim();
+  if(!name)return false;
+  try{
+    const escaped=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    const files=DriveApp.searchFiles("title = '"+escaped+"' and trashed = false");
+    if(!files.hasNext())return false;
+    const file=files.next();
+    if(files.hasNext())return false;
+    file.setTrashed(true);
+    SpreadsheetApp.flush();
+    return true;
+  }catch(cleanupError){return false;}
+}
 function trashSnapshotArtifactV1_(backupId){
   try{DriveApp.getFileById(backupId).setTrashed(true);SpreadsheetApp.flush();return true;}
   catch(cleanupError){return false;}
 }
 function invalidateSnapshotArtifactV1_(p,status,action,details){
-  const x=p||{},backupId=String(x.backupId||'').trim();
+  const x=p||{},backupId=String(x.backupId||'').trim(),filename=String(x.filename||(details&&details.filename)||'').trim();
   try{setSnapshotManifestStatusV1_(x.manifest,status);}catch(markerError){}
-  try{appendAudit_(action,x.datasetKey,backupId,x.rowCount,'FAILED',JSON.stringify(Object.assign({},details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId})));}catch(auditError){}
-  return trashSnapshotArtifactV1_(backupId);
+  try{appendAudit_(action,x.datasetKey,backupId,x.rowCount,'FAILED',JSON.stringify(Object.assign({},details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId,filename})));}catch(auditError){}
+  if(backupId&&trashSnapshotArtifactV1_(backupId))return true;
+  return trashSnapshotArtifactByUniqueNameV1_(filename);
 }
 function finalizeSnapshotCreationV1_(p){
   const x=p||{},backupId=String(x.backupId||'').trim();
@@ -262,10 +277,10 @@ function createResidencePermitSnapshotLocked_(){
   const normalized=values.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
   const csv=normalized.map(r=>r.map(csvEscapeBackup_).join(',')).join('\n');
   const checksum=sha256Hex_(csv),rowCount=Math.max(0,values.length-1),snapshotId=Utilities.getUuid(),timestamp=nowIso_();
-  const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss');
-  const backup=SpreadsheetApp.create(filename);
-  let backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
+  const filename='BACKUP_'+datasetKey+'_'+Utilities.formatDate(new Date(),APP.TZ,'yyyyMMdd_HHmmss')+'_'+snapshotId;
+  let backup=null,backupId='',dataSheet=null,manifest=null,finalizationStarted=false;
   try{
+  backup=SpreadsheetApp.create(filename);
   backupId=backup.getId();
   dataSheet=backup.getSheets()[0];
   dataSheet.setName(datasetKey);
@@ -288,7 +303,7 @@ function createResidencePermitSnapshotLocked_(){
     const message=String(error&&error.message||error);
     // Once finalization starts, its own failure path owns rollback/reconciliation.
     if(finalizationStarted)throw error;
-    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
+    const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
     if(rolledBack)throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
     throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+backupId);
   }
