@@ -221,3 +221,16 @@ The storage isolation contract now evaluates the actual `getDb_()` implementatio
 - No canonical spreadsheet open occurs during the denied operation.
 
 This central barrier is not a substitute for auditing every direct `SpreadsheetApp.openById()` call. Any business service that bypasses `getDb_()` must remain excluded from the UAT project source bundle or receive an equivalent environment guard. Production `getDb_()` behavior is unchanged.
+
+### Central storage barrier contract verification — 2026-12-29
+
+The first CI attempt exposed a test-harness extraction-regex issue, not a runtime implementation failure. The contract test was corrected to extract the multiline `getDb_()` function from `Config.gs` and execute it in the UAT VM context.
+
+CI on code head `c31bc036d296b0b953b9823297c31c3c0435d72e`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deploy job: SKIPPED (pull request).
+
+The test now proves that identity-only UAT's identity provider opens the synthetic spreadsheet while the real `getDb_()` helper throws `IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED` and does not open canonical storage.
+
+Scope qualification: this protects business handlers that use `getDb_()`. A complete source inventory of all direct `SpreadsheetApp.openById()` and `getActiveSpreadsheet()` calls in every business module has not yet been completed. Those bypasses must be audited before deploying the full application bundle to the UAT project. Until then, keep UAT deployment source restricted to the identity-only bundle.
