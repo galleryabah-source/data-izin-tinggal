@@ -86,3 +86,6 @@ for(const [route,loader] of Object.entries({
 assert(routeLoader.includes("if(!getGatewaySessionV1())return;"),'route loaders never run before Gateway authentication');
 assert(html.includes("loadBackOfficeRouteDataV1_(targetId);"),'route activation invokes the centralized data loader');
 assert(html.includes("[data-target=\"governanceSection\"],[data-target=\"backupRecoverySection\"]"),'audit-only menu entries are permission-gated together with audit and health');
+
+assert(html.includes("if(getGatewaySessionV1()&&requiredPermission&&!dailyPermissions.includes(requiredPermission))"),'authenticated navigation rejects routes before revealing unauthorized page content');
+assert(html.includes("if(activeRoutePermission&&!dailyPermissions.includes(activeRoutePermission))"),'direct hash/deep-link routes are re-authorized during bootstrap');
