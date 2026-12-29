@@ -118,6 +118,18 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     if (v.tahun !== undefined && allowYear && !['2025','2026'].includes(String(v.tahun))) fail();
     if (v.metric !== undefined) str(v.metric,1,64,false);
   };
+  const publicTvFilters = (v) => {
+    obj(v,['periode','kantor_imigrasi','metric'],1024,true);
+    if (!v) return;
+    if (v.periode !== undefined && v.periode !== '') period(v.periode);
+    if (v.kantor_imigrasi !== undefined) str(v.kantor_imigrasi,0,200,false);
+    if (v.metric !== undefined) str(v.metric,1,64,false);
+  };
+  const publicTvOfficeYoyFilters = (v) => {
+    obj(v,['kantor_imigrasi','periodEnd'],512,false);
+    str(v.kantor_imigrasi,1,200,false);
+    if (v.periodEnd !== undefined && v.periodEnd !== '') period(v.periodEnd);
+  };
   const drilldownFilters = (v) => {
     obj(v,['periode','kantor_imigrasi','search','sortBy','sortDir','page','pageSize'],4096,true);
     if (!v) return;
@@ -153,23 +165,26 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     case 'previewOfficeReferenceGeocoding':
       exact(0); return;
     case 'getResidencePermitDashboard':
-    case 'getPassportDashboard':
-    case 'getPassportMap':
     case 'getResidencePermitMap':
     case 'getCrossServiceReporting':
+      exact(1); dashboardFilters(args[0],false); return;
+    case 'getPassportDashboard':
+    case 'getPassportMap':
+      exact(1); dashboardFilters(args[0],true); return;
     case 'getPublicTvResidenceDashboard':
     case 'getPublicTvPassportDashboard':
     case 'getPublicTvResidenceMap':
     case 'getPublicTvPassportMap':
+      exact(1); publicTvFilters(args[0]); return;
     case 'getPublicTvPassportOfficeYoYContext':
-      exact(1); dashboardFilters(args[0],['getPassportDashboard','getPassportMap','getPublicTvPassportOfficeYoYContext'].includes(rpcName)); return;
+      exact(1); publicTvOfficeYoyFilters(args[0]); return;
     case 'getResidencePermitDrilldown':
     case 'getPassportDrilldown':
       exact(1); drilldownFilters(args[0]); return;
     case 'exportResidencePermitMonthly':
     case 'exportPassportServiceMonthly':
     case 'verifyPassportServiceExportV1':
-      exact(1); exportFilters(args[0]); return;
+      if (args.length > 1) fail(); exportFilters(args[0]); return;
     case 'listDatasets':
     case 'listPeriodClosures':
     case 'getPublicTvRunningTexts':
