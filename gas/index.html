@@ -200,6 +200,7 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
   <div class="mobile-menu-section">
     <div class="mobile-menu-section-title">OPERASIONAL</div>
     <a class="mobile-menu-link" href="#adminSection" data-target="adminSection" onclick="mobileNavigate(event,'adminSection')"><span class="menu-icon">⇩</span><span>Import Data</span></a>
+    <a class="mobile-menu-link" href="#dailyInputSection" data-target="dailyInputSection" onclick="mobileNavigate(event,'dailyInputSection');refreshDailyInput()"><span class="menu-icon">✎</span><span>Input Harian Izin Tinggal &amp; Paspor</span></a>
     <a class="mobile-menu-link" href="#registrySection" data-target="registrySection" onclick="mobileNavigate(event,'registrySection')"><span class="menu-icon">⚙</span><span>Administrasi</span></a>
     <a class="mobile-menu-link admin-only" style="display:none" href="#tvContentSection" data-target="tvContentSection" onclick="mobileNavigate(event,'tvContentSection');refreshRunningTexts()"><span class="menu-icon">▸</span><span>Konten TV</span></a>
   </div>
@@ -1025,7 +1026,29 @@ async function refreshDailyInput(){
    const status=document.getElementById('dailyFormStatus');if(status)status.textContent='Policy belum terverifikasi: '+message;
  }
 }
-async function loadDailyContract(){try{dailyContract=await callWithTimeout('getDailyServiceContractV1',15000,document.getElementById('dailyServiceFamily').value);dailyMeasureInputs();}catch(e){document.getElementById('dailyFormStatus').textContent=e.message||String(e);}}
+async function loadDailyContract(){
+ const family=document.getElementById('dailyServiceFamily').value;
+ const draftBtn=document.getElementById('dailyDraftBtn'),submitBtn=document.getElementById('dailySubmitBtn');
+ [draftBtn,submitBtn].forEach(b=>{if(b)b.disabled=true;});
+ dailyContract=null;
+ const measures=document.getElementById('dailyMeasures');
+ if(measures)measures.innerHTML='<div class="muted">Memuat kontrak indikator...</div>';
+ try{
+  const contract=await callWithTimeout('getDailyServiceContractV1',15000,family);
+  if(!contract||!Array.isArray(contract.measures)||!contract.measures.length)throw new Error('DAILY_SERVICE_CONTRACT_INVALID_RESPONSE');
+  dailyContract=contract;
+  dailyMeasureInputs();
+  const ready=Array.isArray(dailyOffices)&&dailyOffices.length>0&&(dailyPermissions.includes('daily.draft')||dailyPermissions.includes('daily.submit'));
+  [draftBtn,submitBtn].forEach(b=>{if(b)b.disabled=!ready;});
+  const status=document.getElementById('dailyFormStatus');
+  if(status)status.textContent='Kontrak '+family+' berhasil dimuat. '+(ready?'Input siap.':'Menunggu referensi kantor atau izin input.');
+ }catch(e){
+  dailyContract=null;
+  if(measures)measures.innerHTML='<div class="error">Kontrak indikator gagal dimuat. Simpan dan pengajuan dinonaktifkan.</div>';
+  const status=document.getElementById('dailyFormStatus');
+  if(status)status.textContent='Kontrak indikator gagal dimuat: '+(e&&e.message||e);
+ }
+}
 
 function dailySourceTextChanged(){
  dailyParsedSourceText='';dailyParsedSource=null;dailySourceEvidenceSaved=false;dailySourceReviewFacts=null;dailyIssuanceMapping=null;
