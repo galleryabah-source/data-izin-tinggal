@@ -559,3 +559,8 @@ Code/test head `c641c83aa0cabb70eb3f11718cf55a5096b38b1e`:
 - Deploy Google Apps Script run [52421192887](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52421192887): full validation and `npm test` **success**; production deploy job **skipped** for pull-request event.
 
 Earlier CI attempts exposed outdated source assertions and a newline escape defect in the new test harness; both were corrected before the successful runs. This is source-level/contract evidence only. Apps Script Drive search, permissions, and actual orphan cleanup remain unverified until BR-UAT-17 executes in isolated UAT. No production files or canonical data were changed.
+
+
+## Compensation evidence completeness — 2026-12-29
+
+Rollback/cleanup is no longer reported as fully successful merely because the Drive artifact was trashed. The compensation result now records three independent outcomes: manifest invalidation, failure-audit persistence, and artifact cleanup. The caller reports a completed rollback only when all applicable outcomes succeed. If the file was removed but the failure audit or manifest marker could not be persisted, the operation is reported as reconciliation-required rather than a clean rollback. This closes the prior false-positive "rolled back" outcome when audit persistence silently failed.

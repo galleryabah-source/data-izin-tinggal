@@ -163,10 +163,15 @@ function trashSnapshotArtifactV1_(backupId){
 }
 function invalidateSnapshotArtifactV1_(p,status,action,details){
   const x=p||{},backupId=String(x.backupId||'').trim(),filename=String(x.filename||(details&&details.filename)||'').trim();
-  try{setSnapshotManifestStatusV1_(x.manifest,status);}catch(markerError){}
-  try{appendAudit_(action,x.datasetKey,backupId,x.rowCount,'FAILED',JSON.stringify(Object.assign({},details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId,filename})));}catch(auditError){}
-  if(backupId&&trashSnapshotArtifactV1_(backupId))return true;
-  return trashSnapshotArtifactByUniqueNameV1_(filename);
+  let manifestMarked=!x.manifest,auditRecorded=false,cleanupSucceeded=false;
+  if(x.manifest){try{setSnapshotManifestStatusV1_(x.manifest,status);manifestMarked=true;}catch(markerError){}}
+  try{appendAudit_(action,x.datasetKey,backupId,x.rowCount,'FAILED',JSON.stringify(Object.assign({},details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId,filename})));auditRecorded=true;}catch(auditError){}
+  if(backupId)cleanupSucceeded=trashSnapshotArtifactV1_(backupId);
+  if(!cleanupSucceeded)cleanupSucceeded=trashSnapshotArtifactByUniqueNameV1_(filename);
+  return {manifestMarked,auditRecorded,cleanupSucceeded,complete:manifestMarked&&auditRecorded&&cleanupSucceeded};
+}
+function snapshotRollbackCompletedV1_(result){
+  return Boolean(result&&result.complete===true);
 }
 function finalizeSnapshotCreationV1_(p){
   const x=p||{},backupId=String(x.backupId||'').trim();
@@ -175,28 +180,28 @@ function finalizeSnapshotCreationV1_(p){
     appendAudit_('BACKUP_SNAPSHOT_CREATE',x.datasetKey,backupId,x.rowCount,'PENDING_FINALIZATION',JSON.stringify(Object.assign({},x.details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId})));
   }catch(auditError){
     const rolledBack=invalidateSnapshotArtifactV1_(x,'AUDIT_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_FINALIZE',{reason:'CREATE_AUDIT_FAILED'});
-    if(rolledBack)throw new Error('SNAPSHOT_AUDIT_FAILED_ROLLED_BACK');
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_AUDIT_FAILED_ROLLED_BACK');
     throw new Error('SNAPSHOT_AUDIT_FAILED_RECONCILIATION_REQUIRED:'+backupId);
   }
   try{
     setSnapshotManifestStatusV1_(x.manifest,'FINALIZING');
   }catch(finalizeError){
     const rolledBack=invalidateSnapshotArtifactV1_(x,'FINALIZATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_FINALIZE',{reason:'MANIFEST_FINALIZING_FAILED'});
-    if(rolledBack)throw new Error('SNAPSHOT_FINALIZE_FAILED_ROLLED_BACK');
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_FINALIZE_FAILED_ROLLED_BACK');
     throw new Error('SNAPSHOT_FINALIZE_FAILED_RECONCILIATION_REQUIRED:'+backupId);
   }
   try{
     appendAudit_('BACKUP_SNAPSHOT_FINALIZE',x.datasetKey,backupId,x.rowCount,'SUCCESS',JSON.stringify(Object.assign({},x.details||{},{snapshotId:String(x.snapshotId||''),backupSpreadsheetId:backupId})));
   }catch(finalAuditError){
     const rolledBack=invalidateSnapshotArtifactV1_(x,'FINAL_AUDIT_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_FINALIZE',{reason:'FINAL_AUDIT_FAILED'});
-    if(rolledBack)throw new Error('SNAPSHOT_FINAL_AUDIT_FAILED_ROLLED_BACK');
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_FINAL_AUDIT_FAILED_ROLLED_BACK');
     throw new Error('SNAPSHOT_FINAL_AUDIT_FAILED_RECONCILIATION_REQUIRED:'+backupId);
   }
   try{
     setSnapshotManifestStatusV1_(x.manifest,'COMPLETE');
   }catch(completeError){
     const rolledBack=invalidateSnapshotArtifactV1_(x,'FINALIZATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_FINALIZE',{reason:'MANIFEST_COMPLETE_FAILED'});
-    if(rolledBack)throw new Error('SNAPSHOT_FINALIZE_FAILED_ROLLED_BACK');
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_FINALIZE_FAILED_ROLLED_BACK');
     throw new Error('SNAPSHOT_FINALIZE_FAILED_RECONCILIATION_REQUIRED:'+backupId);
   }
 }
@@ -304,7 +309,7 @@ function createResidencePermitSnapshotLocked_(){
     // Once finalization starts, its own failure path owns rollback/reconciliation.
     if(finalizationStarted)throw error;
     const rolledBack=invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount},'CREATION_FAILED_RECONCILIATION_REQUIRED','BACKUP_SNAPSHOT_CREATE',{reason:'PRE_FINALIZATION_FAILED',error:message});
-    if(rolledBack)throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
+    if(snapshotRollbackCompletedV1_(rolledBack))throw new Error('SNAPSHOT_CREATION_FAILED_ROLLED_BACK:'+backupId);
     throw new Error('SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename));
   }
 }

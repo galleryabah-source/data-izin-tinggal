@@ -68,4 +68,23 @@ for(const [src,name] of [
   assert(creator.includes("SNAPSHOT_CREATION_FAILED_RECONCILIATION_REQUIRED:'+(backupId||filename)"),name+': failure returns artifact ID or exact unique filename');
 }
 
+
+function invalidationHarness(options={}){
+ const events=[];
+ const api=new Function('setSnapshotManifestStatusV1_','appendAudit_','trashSnapshotArtifactV1_','trashSnapshotArtifactByUniqueNameV1_',body('invalidateSnapshotArtifactV1_')+'\\nreturn invalidateSnapshotArtifactV1_;')(
+  ()=>{events.push('manifest');if(options.failManifest)throw new Error('MANIFEST_FAIL');},
+  ()=>{events.push('audit');if(options.failAudit)throw new Error('AUDIT_FAIL');},
+  ()=>{events.push('trashById');return options.failTrash===true?false:true;},
+  ()=>{events.push('trashByName');return options.nameTrash===true;}
+ );
+ return {run:()=>api({manifest:{},backupId:'snapshot-1',filename:'unique-name'},'FAILED','CREATE',{reason:'test'}),events};
+}
+const full=invalidationHarness();
+assert.equal(full.run().complete,true,'rollback is complete only when manifest, audit, and cleanup succeed');
+for(const options of [{failManifest:true},{failAudit:true},{failTrash:true,nameTrash:false}]){
+ assert.equal(invalidationHarness(options).run().complete,false,'partial compensation must require reconciliation');
+}
+const fallback=invalidationHarness({failTrash:true,nameTrash:true});
+assert.equal(fallback.run().complete,true,'unique-name cleanup can complete after direct-ID cleanup fails');
+
 console.log('Snapshot artifact cleanup contract passed.');
