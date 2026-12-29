@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const ui=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
+const tv=ui.slice(ui.indexOf('async function tvRefresh(){'),ui.indexOf('function tvStartClock()',ui.indexOf('async function tvRefresh(){')));
+assert(tv.includes('tvRefreshMap(serviceKey).catch'),'TV GIS failure is isolated from TV dashboard data');
+assert(tv.indexOf('tvSetStatus(true')<tv.indexOf('tvRefreshMap(serviceKey).catch'),'TV data is marked online before optional GIS refresh');
+const boot=ui.slice(ui.indexOf('async function boot(){'),ui.indexOf('\n(function(){',ui.indexOf('async function boot(){')));
+assert(boot.includes('refreshRunningTexts().catch'),'running text failure is isolated');
+assert(boot.includes('refreshAudit().catch'),'audit failure is isolated');
+assert(boot.includes('refreshDatasetHealth().catch'),'dataset health failure is isolated');
+assert(boot.includes('refreshDashboard().catch'),'dashboard loader failure is visible');
+assert(!boot.includes('await refreshRunningTexts()'),'boot does not block on running text');
+assert(!boot.includes('await refreshAudit()'),'boot does not block on audit');
+assert(!boot.includes('await refreshDatasetHealth()'),'boot does not block on dataset health');
+console.log('Module runtime isolation contract: PASS');
