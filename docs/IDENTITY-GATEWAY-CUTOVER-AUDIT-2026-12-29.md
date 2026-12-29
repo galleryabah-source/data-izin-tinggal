@@ -94,3 +94,37 @@ Required closure:
 Current decision: **HOLD — DO NOT DECLARE PERSONAL-GMAIL AUTHENTICATION PRODUCTION-READY.**
 
 The next implementation slice should close G1 (per-RPC argument schemas and negative tests), while the environment owner prepares the isolated UAT prerequisites for G2 and G3. No production deployment or production data mutation is authorized by this audit.
+
+
+---
+
+## Addendum — 2026-12-29: RPC contract coverage and runtime boundary review
+
+Reviewed branch: `audit/identity-gateway-cutover-gates-2026-12-29`
+Reviewed head: `82198ff6cc58c3dc7cc94b3d2c2efa8831c0d0ce`
+
+### G1 implementation update
+
+- Added explicit argument validation for dashboard, GIS, drilldown, reporting, export, dataset integrity, period closing/reopening, passport governance, office reference, identity bootstrap, and public TV RPC groups.
+- Argument validator now rejects any RPC that reaches its default branch without a registered contract (fail-closed).
+- Added a manifest coverage test: all 107 dispatchable manifest RPC names must appear in the argument contract switch. The web entrypoint and dispatcher entrypoint are excluded; the UAT-only probe is explicitly contracted but not dispatchable.
+- CI run #1344 for head `82198ff6cc58c3dc7cc94b3d2c2efa8831c0d0ce` passed the RPC manifest and guard contract job.
+
+G1 status: **IMPLEMENTED; CI CONTRACT JOB PASS; CALLSITE/SEMANTIC REVIEW STILL OPEN.**
+The coverage test proves presence of a contract case, not that every contract exactly matches all runtime callsites or backend semantics. Continue targeted callsite review before closing G1.
+
+### Runtime boundary observations
+
+- Dispatcher order is: static handler lookup, argument array/length bound, environment assertion, manifest authorization, argument contract validation, trusted context assignment, handler invocation.
+- Browser protected calls use the gateway when a session token is present. Without a session, the browser helper permits only the explicit public RPC set.
+- The public allowlist is checked against manifest access categories by the dispatch contract test.
+- Session resolution enforces server-side revocation, absolute expiry, active-user status, and current role-permission lookup on each protected request.
+- Source inspection confirms an eight-hour absolute session lifetime. An idle timeout is not implemented or evidenced in the reviewed source.
+- The public TV methods still require endpoint-by-endpoint read-only/output-minimization tests. Manifest parity alone is not a mutation-safety proof.
+
+### Remaining gates
+
+- G2 remains blocked on sanitized OAuth configuration, production/UAT project separation, isolated UAT storage, and actual Gmail sign-in/invitation delivery evidence.
+- G3 remains open for idle-timeout decision and UAT verification of expiry, revocation, disabled-user, role-change, reload, multi-tab, logout, and unavailable session storage.
+- G4 remains open for endpoint-by-endpoint public no-mutation tests and output minimization.
+- Production remains **HOLD**. No production Script Properties, deployment, canonical dataset, or production user data were changed by this source audit.
