@@ -137,7 +137,7 @@ jobs:
           cp "$RUNNER_TEMP/deployments-before.txt" ../artifacts/deployments-before.txt
           deployment_after="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' ../artifacts/deployments-after.txt)"
           deployment_after_count="$(printf '%s\n' "$deployment_after" | awk 'NF { n++ } END { print n+0 }')"
-          deployed_version="$(printf '%s\\n' "$deployment_after" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\\1/p')"
+          deployed_version="$(printf '%s\n' "$deployment_after" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\1/p')"
           if [ "$deployment_after_count" -ne 1 ] || [ "$deployed_version" != "$TARGET_VERSION" ]; then
             echo "::error::Post-rollback deployment mapping does not uniquely show the configured deployment ID at the requested version."
             cat ../artifacts/deployments-after.txt
