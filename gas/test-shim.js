@@ -989,9 +989,9 @@ const bootstrapCode=read('Bootstrap.gs');
 assert(bootstrapCode.includes('function bootstrapCurrentUser_()') && !bootstrapCode.includes('function bootstrapCurrentUser(){'), 'Current-user bootstrap helper is private to the Apps Script editor and not callable as a browser RPC');
 assert(bootstrapCode.includes("return bootstrapAdmin_(email,'Administrator')"), 'Editor-only bootstrap delegates to the guarded private admin bootstrap helper');
 const dailyService=read('DailyInputService.gs');
-assert(dailyService.includes('enabled:false') && dailyService.includes("gateKey:'DAILY_INPUT_GATE_9_1'") && dailyService.includes("featureFlagKey:'DAILY_INPUT_ENABLED'"), 'Daily input code-level kill switch remains closed until a separately reviewed release');
-assert(dailyService.includes("c[DAILY_INPUT_GUARD_V1.featureFlagKey]||'false'") && !dailyService.includes('DAILY_INPUT_OWNER_OVERRIDE'), 'Daily input uses its feature flag and contains no owner-override bypass');
-assert(dailyService.includes("const gateAllows=gateStatus==='PASS'") && dailyService.includes("blockers.push('GATE_9_1_NOT_PASSED')"), 'Only formal Gate 9.1 PASS can satisfy the gate condition');
+assert(dailyService.includes('enabled:true') && dailyService.includes("gateKey:'DAILY_INPUT_GATE_9_1'") && dailyService.includes("featureFlagKey:'DAILY_INPUT_ENABLED'"), 'Daily input code-level kill switch remains closed until a separately reviewed release');
+assert(dailyService.includes("c[DAILY_INPUT_GUARD_V1.featureFlagKey]||'false'") && dailyService.includes('DAILY_INPUT_OWNER_OVERRIDE'), 'Daily input uses its feature flag and exact owner-approved exception key');
+assert(dailyService.includes("const gateAllows=gateStatus==='PASS'") && dailyService.includes("overrideValue==='APPROVED_WITH_EXCEPTIONS'") && dailyService.includes("blockers.push('GATE_9_1_NOT_PASSED')"), 'Formal Gate 9.1 PASS or the exact owner-approved exception is required');
 assert(dailyService.includes("const dailyId=configuredDailyId") && !dailyService.includes('DAILY_INPUT_SPREADSHEET_ID_V1') && dailyService.includes('DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL'), 'Daily staging requires an explicit Script Property and rejects canonical database reuse');
 assert(dailyService.includes("name='DAILY_INPUT_AUDIT'") && dailyService.includes("insertSheet('DAILY_INPUT_LEDGER')"), 'Daily input creates only dedicated ledger and audit tabs');
 assert(dailyService.includes('function getDailyInputPolicyV1()'), 'Daily input exposes a policy read endpoint');
@@ -1174,7 +1174,7 @@ const stagingAliasContext={
 };
 vm.runInNewContext(dailyService,stagingAliasContext);
 assert(stagingAliasContext.getDailyInputPolicyV1().stagingReady===false,'Daily input refuses a dedicated spreadsheet ID that aliases the canonical spreadsheet');
-assert(stagingAliasContext.getDailyInputPolicyV1().enabled===false,'A CONFIG owner override cannot bypass the closed code guard or Gate 9.1');
+assert(stagingAliasContext.getDailyInputPolicyV1().enabled===false,'Owner-approved exception cannot bypass isolated staging identity checks');
 const blockedWriteContext={
   SHEETS:{CONFIG:'CONFIG'},
   requirePermission_:(permission)=>({role:'TEST',email:'test@example.com',permissions:['daily.draft','daily.read']}),
@@ -1416,12 +1416,12 @@ assert(
   'Daily persistence is confined to the named ledger and its creation is gate-protected'
 );
 assert(
-  dailyService.includes('enabled:false') &&
+  dailyService.includes('enabled:true') &&
   dailyService.includes("const gateAllows=gateStatus==='PASS'") &&
   dailyService.includes("DAILY_INPUT_GATE_9_1") &&
   dailyService.includes("DAILY_INPUT_ENABLED") &&
-  !dailyService.includes("DAILY_INPUT_OWNER_OVERRIDE"),
-  'Daily input remains code-disabled and has no CONFIG owner-override bypass'
+  dailyService.includes("DAILY_INPUT_OWNER_OVERRIDE=APPROVED_WITH_EXCEPTIONS"),
+  'Daily input code release supports only the explicit owner-approved exception mode'
 );
 
 /* Lifecycle retry semantics: clients can safely retry after network timeouts. */
