@@ -12,6 +12,18 @@ const IDENTITY_GATEWAY_V1_ = Object.freeze({
   TOKENINFO_URL: 'https://oauth2.googleapis.com/tokeninfo'
 });
 
+/**
+ * Public onboarding endpoints. They accept only a one-time invitation flow;
+ * they do not expose general user/session administration.
+ */
+function beginGoogleIdentitySignInV1() {
+  return issueGoogleIdentityNonceV1_();
+}
+
+function redeemGoogleInvitationV1(invitationToken, idToken, nonce) {
+  return identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce);
+}
+
 function identityGatewayDigestV1_(value) {
   const bytes = Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256,
