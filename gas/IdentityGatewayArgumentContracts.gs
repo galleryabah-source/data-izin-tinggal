@@ -75,7 +75,59 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     str(v.submissionId,16,80,false);
     if (v.sourceReason !== undefined) str(v.sourceReason,0,250,false);
   };
+
+  const adminEmail = (v) => {
+    str(v,3,254,false);
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(v)) fail();
+  };
+  const auditFilters = (v) => {
+    obj(v,['actor','action','datasetKey','status','from','to','limit'],2048,true);
+    if (!v) return;
+    ['actor','action','datasetKey','status','from','to'].forEach(k => {
+      if (v[k] !== undefined && v[k] !== null) str(v[k],0,k==='actor'?254:64,false);
+    });
+    if (v.limit !== undefined && (!Number.isSafeInteger(v.limit) || v.limit < 1 || v.limit > 200)) fail();
+    ['from','to'].forEach(k => {
+      if (v[k] && !/^\\d{4}-\\d{2}-\\d{2}$/.test(v[k])) fail();
+    });
+  };
+  const runningTextPayload = (v) => {
+    obj(v,['contentId','content','status','priority','startAt','endAt'],4096,false);
+    str(v.content,1,1000,false);
+    if (v.contentId !== undefined && v.contentId !== null) str(v.contentId,1,80,false);
+    if (v.status !== undefined && !['ACTIVE','INACTIVE'].includes(String(v.status).toUpperCase())) fail();
+    if (v.priority !== undefined && (!Number.isSafeInteger(v.priority) || v.priority < 0)) fail();
+    ['startAt','endAt'].forEach(k => {
+      if (v[k] !== undefined && v[k] !== null) str(v[k],0,64,false);
+    });
+  };
   switch (rpcName) {
+
+    case 'adminCreateUser':
+      exact(3); adminEmail(args[0]); str(args[1],1,120,false);
+      if (!['ADMIN','SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(String(args[2]).toUpperCase())) fail();
+      return;
+    case 'adminCreateInvitationV1':
+      exact(3); adminEmail(args[0]); str(args[1],1,120,false);
+      if (!['ADMIN','SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(String(args[2]).toUpperCase())) fail();
+      return;
+    case 'listAuditEventsAdmin':
+      if (args.length > 1) fail(); auditFilters(args[0]); return;
+    case 'getBackupRecoveryCenterV1':
+    case 'getBackupConfig':
+    case 'createResidencePermitSnapshot':
+    case 'listRunningTextsAdmin':
+    case 'getActiveRunningTexts':
+      exact(0); return;
+    case 'setBackupFolder':
+      exact(1); str(args[0],1,256,false); return;
+    case 'verifyResidencePermitSnapshot':
+      exact(1); str(args[0],20,120,false);
+      if (!/^[A-Za-z0-9_-]{20,120}$/.test(args[0])) fail(); return;
+    case 'saveRunningText':
+      exact(1); runningTextPayload(args[0]); return;
+    case 'deleteRunningText':
+      exact(1); str(args[0],1,80,false); return;
     case 'getKanwilEntryStatus':
     case 'verifyKanwilStorageTargetsV1':
     case 'provisionKanwilStagingFromConfiguredId':
