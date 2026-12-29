@@ -234,3 +234,30 @@ CI on code head `c31bc036d296b0b953b9823297c31c3c0435d72e`:
 The test now proves that identity-only UAT's identity provider opens the synthetic spreadsheet while the real `getDb_()` helper throws `IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED` and does not open canonical storage.
 
 Scope qualification: this protects business handlers that use `getDb_()`. A complete source inventory of all direct `SpreadsheetApp.openById()` and `getActiveSpreadsheet()` calls in every business module has not yet been completed. Those bypasses must be audited before deploying the full application bundle to the UAT project. Until then, keep UAT deployment source restricted to the identity-only bundle.
+
+### Guarded direct spreadsheet access across business services — 2026-12-29
+
+The source audit found direct `SpreadsheetApp.openById()` calls outside `getDb_()`. These existed in Daily Input staging, Kanwil persistence/staging, Google source connector, Backup/Recovery, Passport snapshot verification, and `setupApp_()`.
+
+A central helper was added:
+- `identityGatewayAssertBusinessStorageAllowedV1_()`
+- `identityGatewayOpenBusinessSpreadsheetByIdV1_(spreadsheetId)`
+
+The audited service files now route direct business spreadsheet opens through the helper:
+- `DailyInputService.gs`
+- `KanwilPersistenceService.gs`
+- `KanwilStagingService.gs`
+- `SourceConnectorService.gs`
+- `BackupService.gs`
+- `BackupRecoveryService.gs`
+- `PassportGovernanceService.gs`
+- `Code.gs` (including a guard before `setupApp_()` can use active spreadsheet fallback)
+
+The storage contract test inventories these modules and rejects remaining direct `SpreadsheetApp.openById()` calls. Existing runtime contract fixtures were updated to inject the guarded opener.
+
+CI on code head `9515cda36ecd9259cde9d84d167ddb8086aad9bf`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation / repository test suite: PASS.
+- Production deploy job: SKIPPED (pull request).
+
+Scope qualification: this is not yet proof that every executable function in the full application is safe for the identity-only UAT project. The project still needs a deliberately restricted source bundle, and a complete repository-wide scan for alternative APIs such as Advanced Sheets API, Drive file access, and any remaining direct spreadsheet access outside the inventoried modules remains a release gate. Keep the UAT project identity-only; do not deploy the full business bundle there until those paths are explicitly guarded.
