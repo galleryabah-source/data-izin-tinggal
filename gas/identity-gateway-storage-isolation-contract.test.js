@@ -61,6 +61,6 @@ assert.match(authSource,/identityStorage = typeof identityGatewayGetStorageV1_ =
  'Gateway admin user writes must use the selected identity store');
 assert.match(auditSource,/identityGatewayGetStorageV1_\(\)/,
  'Gateway audit events must use the selected identity store');
-assert.doesNotMatch(auditSource,/function appendAudit_\\([^\\n]*getDb_\\(\\)\\.getSheetByName/,
- 'Audit append must not write directly to canonical storage in gateway context');
+assert.ok(auditSource.includes("typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_()"),
+ 'Audit append must use the selected identity store in gateway context');
 console.log('Identity storage isolation contract passed.');
