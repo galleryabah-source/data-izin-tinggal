@@ -692,6 +692,18 @@ function loadBackOfficeRouteDataV1_(targetId){
 }
 function navigateTo(event,targetId){
   if(event)event.preventDefault();
+  const routePermissionMap={
+    dashboard:'dashboard.read',mapSection:'map.read',drilldownSection:'dataset.read',
+    analytics:'dashboard.read',annualAnalyticsSection:'dashboard.read',mpasporQuotaSection:'backoffice.access',
+    dailyInputSection:'daily.read',registrySection:'dataset.read',tvContentSection:'admin.config',
+    governanceSection:'audit.read',healthSection:'audit.read',backupRecoverySection:'audit.read',auditSection:'audit.read'
+  };
+  const requiredPermission=routePermissionMap[targetId];
+  if(getGatewaySessionV1()&&requiredPermission&&!dailyPermissions.includes(requiredPermission)){
+    const status=document.getElementById('bootStatus');
+    if(status)status.textContent='Akses halaman ditolak: permission '+requiredPermission+' tidak tersedia.';
+    return false;
+  }
   const target=document.getElementById(targetId);
   if(!target){
     const status=document.getElementById('bootStatus');
@@ -1416,6 +1428,17 @@ async function boot(){
       setBackOfficePage('dailyInputSection');
       await refreshDailyInput();
       return;
+    }
+    const activeRoute=window.location.hash.replace(/^#/,'')||'dashboard';
+    const activeRoutePermission={
+      dashboard:'dashboard.read',mapSection:'map.read',drilldownSection:'dataset.read',
+      analytics:'dashboard.read',annualAnalyticsSection:'dashboard.read',mpasporQuotaSection:'backoffice.access',
+      dailyInputSection:'daily.read',registrySection:'dataset.read',tvContentSection:'admin.config',
+      governanceSection:'audit.read',healthSection:'audit.read',backupRecoverySection:'audit.read',auditSection:'audit.read'
+    }[activeRoute];
+    if(activeRoutePermission&&!dailyPermissions.includes(activeRoutePermission)){
+      showBootStatus('Akses halaman '+activeRoute+' ditolak. Dialihkan ke Dashboard.',true);
+      navigateTo(null,'dashboard');
     }
     // Permission-gated modules are revealed synchronously. Their data loaders
     // are independent so one optional service cannot abort the entire workspace.
