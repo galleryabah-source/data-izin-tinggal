@@ -57,6 +57,10 @@ context.getBootstrap=()=>({user:vm.runInContext('requireBackOfficeAccess_()',con
 context.getDailyBootstrap=()=>({user:vm.runInContext("requirePermission_('daily.read')",context)});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'Auth.gs'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8'),context);
+const gatewayCoreSource=fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8');
+assert.equal((gatewayCoreSource.match(/identityGatewayLogoutV1:function\(\)/g)||[]).length,1,'logout handler is registered exactly once in the static dispatcher');
+assert(gatewayCoreSource.includes("if (!handler) throw new Error('RPC_DISPATCH_NOT_IMPLEMENTED');"),'dispatcher rejects any handler not present in the static registry');
+
 const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
 assert.equal(resolved.userId,'user-1');
 assert.equal(resolved.email,'operator@gmail.com');
