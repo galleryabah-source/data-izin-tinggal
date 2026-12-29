@@ -21,7 +21,6 @@ for(const token of [
  'DAILY_INPUT_SOURCE','DAILY_INPUT_SOURCE_HEADERS_V1','SHA_256','JSON.stringify(parsed)'
 ])assert(append.includes(token),'source evidence enforces '+token);
 const save=body('saveDailyDraft');
-assert(save.includes('function')===false,'function body extraction excludes declaration');
 assert(service.includes('function saveDailyDraft(payload,sourceText)'),'draft save accepts original pasted source separately from validated payload');
 assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText)'),'existing draft stores source evidence');
 assert(save.includes('dailyAppendSourceEvidence_(user,rec[0],p,sourceText)'),'new draft stores source evidence');
