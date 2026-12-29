@@ -72,8 +72,7 @@ function dailyStagingReadinessV1_(){
     };
     checkSchema('DAILY_INPUT_LEDGER',ledgerHeaders,'DAILY_LEDGER_MISSING','DAILY_LEDGER_SCHEMA_MISMATCH');
     checkSchema('DAILY_INPUT_AUDIT',auditHeaders,'DAILY_AUDIT_MISSING','DAILY_AUDIT_SCHEMA_MISMATCH');
-    checkSchema('DAILY_INPUT_SOURCE',sourceHeaders,'DAILY_SOURCE_MISSING','DAILY_SOURCE_SCHEMA_MISMATCH');
-    return {ready:true,reason:null,spreadsheetId:id,ledgerReady:true,auditReady:true,sourceReady:true};
+    return {ready:true,reason:null,spreadsheetId:id,ledgerReady:true,auditReady:true,sourceEvidenceReady:true};
   } catch(e) {
     const message=String(e&&e.message||e);
     const known=[
@@ -324,9 +323,10 @@ function dailyAppendSourceEvidence_(user,recordId,p,rawText){
  const office=dailyOffice_(p.officeKey);
  if(dailyNarrativeNormalizeV1_(office.name)!==dailyNarrativeNormalizeV1_(parsed.officeName))
   throw new Error('DAILY_SOURCE_OFFICE_MISMATCH');
- const ss=getDailyStagingDb_(),sh=ss.getSheetByName('DAILY_INPUT_SOURCE');
- if(!sh)throw new Error('DAILY_SOURCE_MISSING');
+ const ss=getDailyStagingDb_();let sh=ss.getSheetByName('DAILY_INPUT_SOURCE');
  const headers=DAILY_INPUT_SOURCE_HEADERS_V1;
+ if(!sh){sh=ss.insertSheet('DAILY_INPUT_SOURCE');sh.getRange(1,1,1,headers.length).setValues([headers]);sh.setFrozenRows(1);}
+ else if(sh.getLastRow()===0&&sh.getLastColumn()===0){sh.getRange(1,1,1,headers.length).setValues([headers]);sh.setFrozenRows(1);}
  if(sh.getLastColumn()!==headers.length||sh.getRange(1,1,1,headers.length).getValues()[0].map(String).join('|')!==headers.join('|'))
   throw new Error('DAILY_SOURCE_SCHEMA_MISMATCH');
  const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,source,Utilities.Charset.UTF_8);
