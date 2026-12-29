@@ -136,3 +136,14 @@ The coverage test proves presence of a contract case, not that every contract ex
 - CI run #1345 passed after the public read-only boundary test was added.
 - Callsite review found a concrete mismatch in the running-text create form: the browser sends `contentId: ''` for a new record, while the initial contract required a non-empty ID when the field was present. The contract now accepts an empty ID for create operations; the backend remains responsible for generating/validating the record identity. A regression case covers the exact browser payload.
 - The running-text callsite fix is on the current audit branch and awaits its own CI run.
+
+## 2026-12-29 follow-up — CI recovery and session lifecycle inspection
+
+- CI run #1351 passed for commit `f349995716307d0aad4b84941b68933ecd9f94b0`.
+- CI run #1352 passed for the current audit head `aa26db9bbb99b6afb40a6d699b8854600a853476`. The public read-only boundary test now uses explicit method-name checks rather than fragile regular expressions.
+- The PR remains Draft. This CI result validates the configured RPC manifest/guard contract workflow only; it is not evidence of OAuth provider configuration, deployed Apps Script behavior, UAT acceptance, or production readiness.
+- Session storage already declares `last_seen_at`, and session issuance plus invitation redemption initialize it to the issue timestamp.
+- Runtime inspection confirms `identityGatewayResolveSessionV1_` currently checks revocation, absolute expiry, and active-user identity, but does not read or refresh `last_seen_at`. Therefore idle timeout is **not implemented**; the presence of the column must not be represented as an idle-timeout control.
+- Do not add a naive `last_seen_at` write inside session resolution: session resolution is called from revocation while the script lock is held, and a nested lock/write path could create contention or deadlock. A safe implementation needs an explicit timeout policy, a throttled/serialized touch design, and tests for concurrent requests, expiry boundaries, and legacy blank timestamps.
+- G3 remains open. A proposed idle policy and backward-compatibility treatment must be reviewed before implementation. No session schema or production setting was changed in this follow-up.
+- No production deployment, production Script Properties change, or canonical dataset mutation was performed.
