@@ -52,7 +52,7 @@ assert(body.includes('if(filesVisited>=maxFilesToVisit){truncated=true;break;}')
 assert(body.includes('filesVisited++'),'reconciliation scan reports the number of visited Drive files');
 const previewApi=new Function(
   'requirePermission_','backupConfig_','DriveApp','buildBackupSnapshotAuditCorrelationIndexV1_','SpreadsheetApp','assessBackupSnapshotManifestV1_','evaluateBackupSnapshotAuditLifecycleV1_','nowIso_',
-  body+'\\nreturn getBackupSnapshotReconciliationPreviewV1;'
+  body+'\nreturn getBackupSnapshotReconciliationPreviewV1;'
 )(
   ()=>({email:'uat@example.invalid'}),
   ()=>({folderId:'uat-folder'}),
