@@ -8,6 +8,9 @@ const crypto = require('node:crypto');
 const cache = new Map();
 let claims = {};
 let fetchStatus = 200;
+let fetchThrows = false;
+let responseThrows = false;
+let claimsTextOverride = null;
 const context = {
   Date,
   Object,
@@ -31,10 +34,13 @@ const context = {
     base64EncodeWebSafe: bytes => Buffer.from(bytes).toString('base64url'),
     getUuid: (() => { let i=0; return () => 'uuid-'+(++i); })()
   },
-  UrlFetchApp: { fetch: () => ({
-    getResponseCode: () => fetchStatus,
-    getContentText: () => JSON.stringify(claims)
-  }) }
+  UrlFetchApp: { fetch: () => {
+    if(fetchThrows)throw new Error('private transport detail');
+    return {
+      getResponseCode: () => {if(responseThrows)throw new Error('private response detail');return fetchStatus;},
+      getContentText: () => claimsTextOverride===null?JSON.stringify(claims):claimsTextOverride
+    };
+  } }
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8'),context);
@@ -85,4 +91,30 @@ assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_('+JSON.stringify('x'
 fetchStatus = 401;
 const invalidTokenNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
 assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_("bad-token", '+JSON.stringify(invalidTokenNonce)+')',context),/GOOGLE_ID_TOKEN_INVALID/);
+
+fetchThrows = true;
+const transportFailureNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
+assert.throws(
+  () => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(transportFailureNonce)+')',context),
+  error => error.message === 'GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE' && !error.message.includes('private')
+);
+assert.equal(cache.get('INTAL_GID_NONCE_V1_'+vm.runInContext('identityGatewayDigestV1_('+JSON.stringify(transportFailureNonce)+')',context)),'1',
+  'A transient tokeninfo transport failure does not consume the one-time nonce');
+fetchThrows = false;
+
+responseThrows = true;
+const responseFailureNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
+assert.throws(
+  () => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(responseFailureNonce)+')',context),
+  /GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE/
+);
+responseThrows = false;
+
+claimsTextOverride = '<html>upstream error</html>';
+const malformedClaimsNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
+assert.throws(
+  () => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(malformedClaimsNonce)+')',context),
+  /GOOGLE_ID_TOKEN_CLAIMS_INVALID/
+);
+claimsTextOverride = null;
 console.log('Identity Gateway token verification contract passed.');
