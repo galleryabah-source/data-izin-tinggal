@@ -125,8 +125,15 @@ for(const [name,policy] of Object.entries(manifest)){
   if(policy.access==='self_scope')assert(/\bgetCurrentUser_\s*\(/.test(executableCode),'Self-scope RPC resolves current principal: '+name);
   if(policy.access==='uat_protected'){
     assert(/\brequireWorkspaceIdentityUatPrincipalV1_\s*\(/.test(executableCode)||/\bresolveWorkspaceIdentityUatPrincipalV1_\s*\(/.test(executableCode),'UAT RPC resolves Workspace identity independently: '+name);
-    assert(/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(code),'UAT RPC uses dedicated UAT storage property: '+name);
-    assert(/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(code),'UAT RPC uses dedicated UAT domain property: '+name);
+    const workspaceUatSource=sources.get('WorkspaceIdentityUat.gs')||'';
+    const identityStorageSource=sources.get('IdentityGatewayCore.gs')||'';
+    assert(/identityGatewayStorageContextV1_\s*\(/.test(code)&&
+      /UAT_SPREADSHEET_PROPERTY:\s*'INTAL_UAT_SPREADSHEET_ID'/.test(identityStorageSource),
+      'UAT RPC uses the trusted identity storage context: '+name);
+    assert(/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(workspaceUatSource),
+      'UAT RPC uses the dedicated Workspace domain policy: '+name);
+    assert(!/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(workspaceUatSource),
+      'UAT RPC does not use a divergent spreadsheet selector: '+name);
     assert(!/\b(?:getDb_|getCurrentUser_|requirePermission_|commitImport|adminCreateUser|saveRunningText|deleteRunningText|closePeriod|reopenPeriod|setupApp_)\s*\(/.test(executableCode),'UAT RPC does not reach canonical auth or mutation services: '+name);
     assert(!/\.(?:appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/.test(executableCode),'UAT RPC has no write operations: '+name);
   }
