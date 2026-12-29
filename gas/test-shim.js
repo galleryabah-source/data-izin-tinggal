@@ -1968,7 +1968,12 @@ assert(publicTvSafeMap.markers[0].total===9&&publicTvSafeMap.markers[0].latitude
 
 /* Kanwil service entry route and review-only boundary. */
 const kanwilRouteSource=read('Code.gs');
-assert(kanwilRouteSource.includes("else if(view==='kanwil')requireBackOfficeAccess_()"),'Kanwil entry route requires authenticated back-office access');
+const kanwilDoGetStart=kanwilRouteSource.indexOf('function doGet(e){');
+const kanwilDoGetEnd=kanwilRouteSource.indexOf('function setupApp_()',kanwilDoGetStart);
+const kanwilDoGet=kanwilRouteSource.slice(kanwilDoGetStart,kanwilDoGetEnd);
+assert(kanwilDoGet.includes("resolvedView==='kanwil'?'KanwilEntry'")&&!kanwilDoGet.includes('requireBackOfficeAccess_()'),'Kanwil entry shell renders before personal-Gmail authentication');
+const kanwilPersistence=read('KanwilPersistenceService.gs');
+assert(kanwilPersistence.includes('function saveKanwilApplication(payload){\\n  const user=requireBackOfficeAccess_()')&&kanwilPersistence.includes('function listKanwilApplications(filters){\\n  requireBackOfficeAccess_()'),'Kanwil data RPCs remain protected by server-side back-office authorization');
 assert(kanwilRouteSource.includes("view==='kanwil'?'KanwilEntry'"),'Kanwil entry route serves the dedicated Kanwil workspace');
 const kanwilNavSource=read('index.html');
 assert(kanwilNavSource.includes('href="<?= WEB_APP_URL ?>?view=kanwil" target="_top"')&&kanwilNavSource.includes('Input Layanan Kanwil'),'Back-office navigation exposes the Kanwil entry workspace through the canonical same-tab route');
