@@ -71,8 +71,8 @@ Never use real employee accounts, production user records, production invitation
 | PG-UAT-14 | Direct protected RPC without Gateway context | Rejected |
 | PG-UAT-15 | Permission removed | Next protected call denied |
 | PG-UAT-16 | Role-specific navigation | Only permitted pages visible and accessible |
-| PG-UAT-17 | Daily Input lifecycle | Read, draft, submit, review, correction and history behave according to role |
-| PG-UAT-18 | Import / Dashboard / GIS / INTAL TV | Data loads and route navigation remains stable |
+| PG-UAT-17 | Daily Input navigation/read-only | Page opens and permitted read-only data renders; do not save, submit, review, correct or mutate canonical business data in identity-only UAT |
+| PG-UAT-18 | Import / Dashboard / GIS / INTAL TV | Verify route and read-only rendering only; no import, backup, or business-data writes in identity-only UAT |
 | PG-UAT-19 | Logout | Session revoked; browser credential cleared; back navigation does not restore access |
 | PG-UAT-20 | Storage isolation | Every UAT mutation confined to synthetic spreadsheet; canonical production checksums and row counts unchanged |
 
@@ -150,3 +150,23 @@ Added contract assertions for the Auth and AuditService storage paths. CI on sou
 - Production deployment: SKIPPED (pull request).
 
 This is still source-level verification. No runtime UAT, Gmail invitation, production deployment, merge, or canonical spreadsheet mutation has occurred.
+
+### Legacy Auth permission and bootstrap paths — 2026-12-29
+
+A further audit found remaining direct canonical-storage references in legacy `Auth.gs`:
+- `ensureDailyPermissionMigration_()` and `ensureBackOfficePermissionMigration_()` now resolve the trusted storage context and return without migration when the context is UAT.
+- In Gateway deployments, `getRolePermissions_()` delegates to `identityGatewayReadRolePermissionsV1_()`, which reads the selected store. The legacy direct canonical fallback remains only for a non-Gateway compatibility environment.
+- `bootstrapAdmin_()` now resolves the selected identity store through the provider when available.
+- Existing ADMIN user creation already uses the selected identity storage provider.
+- Storage isolation contract tests cover UAT migration skip, role-permission delegation, and admin bootstrap routing.
+
+CI on implementation head `5637b5b9638c84dad9c090e337078be11fd86d4a`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+### UAT scope limitation — business data
+
+The identity storage provider isolates USERS, PERMISSIONS, IDENTITY_INVITATIONS, IDENTITY_SESSIONS, and identity audit access. It does not automatically redirect the application's canonical business-data services (daily input ledgers, import datasets, backups, and reporting) to a synthetic business database.
+
+Therefore, identity-only UAT may verify navigation and read-only page rendering, but must not execute daily-input save/submit/review/correction, imports, backup creation, or any business-data mutation. Those workflows require a separate synthetic business-data environment or a specifically approved, reversible fixture plan. Do not treat identity-storage isolation as full application-data isolation.
