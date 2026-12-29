@@ -365,7 +365,6 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
 function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   const token = String(invitationToken || '');
   if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
-  // Verify signed Google identity and consume nonce before taking the data lock.
   const identity = verifyGoogleIdTokenV1_(idToken, nonce);
   const digest = identityGatewayDigestV1_(token);
   const rawSessionToken = identityGatewayRandomTokenV1_();
@@ -374,43 +373,76 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   lock.waitLock(30000);
   let sessionExpiresAt = '';
   let sessionUser = null;
+  let userSheet = null, sessionSheet = null, inviteSheet = null;
+  let createdUserRow = 0, sessionRow = 0, priorUserValues = null;
   try {
     identityGatewayEnsureStorageV1_();
     const db = getDb_();
-    const invites = db.getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
-    const values = invites.getDataRange().getValues();
+    inviteSheet = db.getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const inviteValues = inviteSheet.getDataRange().getValues();
     const matches = [];
-    values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
+    inviteValues.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
     if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
-    const match = matches[0], row = match.row, now = new Date();
-    if (row[7] || row[8]) throw new Error('INVITATION_ALREADY_USED_OR_REVOKED');
-    const expiresAt = Date.parse(String(row[6] || ''));
+    const match = matches[0], invite = match.row, now = new Date();
+    if (invite[7] || invite[8]) throw new Error('INVITATION_ALREADY_USED_OR_REVOKED');
+    const expiresAt = Date.parse(String(invite[6] || ''));
     if (!Number.isFinite(expiresAt) || expiresAt <= now.getTime()) throw new Error('INVITATION_EXPIRED');
-    if (String(row[1] || '').trim().toLowerCase() !== identity.email) throw new Error('INVITATION_EMAIL_MISMATCH');
-    const role = String(row[2] || '').toUpperCase();
+    if (String(invite[1] || '').trim().toLowerCase() !== identity.email) throw new Error('INVITATION_EMAIL_MISMATCH');
+    const role = String(invite[2] || '').toUpperCase();
     if (!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(role)) throw new Error('INVITATION_ROLE_NOT_ALLOWED');
     const existing = identityGatewayFindUserByEmailV1_(identity.email);
     if (existing && existing.status === 'ACTIVE') throw new Error('USER_EMAIL_ALREADY_ACTIVE');
-    const users = db.getSheetByName(SHEETS.USERS);
-    if (!users) throw new Error('USERS_SCHEMA_INVALID');
+    userSheet = db.getSheetByName(SHEETS.USERS);
+    if (!userSheet) throw new Error('USERS_SCHEMA_INVALID');
+    const userValues = userSheet.getDataRange().getValues();
+    if (!userValues.length) throw new Error('USERS_SCHEMA_INVALID');
+    const headers = userValues[0].map(String);
+    const required = ['user_id','email','display_name','role','status','created_at','updated_at'];
+    if (required.some(column => headers.indexOf(column) < 0)) throw new Error('USERS_SCHEMA_INVALID');
     const userId = existing ? existing.userId : Utilities.getUuid();
     if (existing) {
-      const rows = users.getDataRange().getValues(), headers = rows[0].map(String);
-      const rowIndex = rows.findIndex((r,i) => i > 0 && String(r[headers.indexOf('user_id')]) === userId) + 1;
-      if (rowIndex < 2) throw new Error('USER_RECORD_NOT_FOUND');
-      users.getRange(rowIndex,headers.indexOf('display_name')+1).setValue(String(row[3] || identity.email));
-      users.getRange(rowIndex,headers.indexOf('role')+1).setValue(role);
-      users.getRange(rowIndex,headers.indexOf('status')+1).setValue('ACTIVE');
-      if (headers.includes('updated_at')) users.getRange(rowIndex,headers.indexOf('updated_at')+1).setValue(now.toISOString());
+      const matchIndex = userValues.findIndex((row,index) => index > 0 && String(row[headers.indexOf('user_id')]) === userId);
+      if (matchIndex < 1) throw new Error('USER_RECORD_NOT_FOUND');
+      createdUserRow = matchIndex + 1;
+      priorUserValues = userValues[matchIndex].slice();
+      const updated = priorUserValues.slice();
+      updated[headers.indexOf('display_name')] = String(invite[3] || identity.email);
+      updated[headers.indexOf('role')] = role;
+      updated[headers.indexOf('status')] = 'ACTIVE';
+      updated[headers.indexOf('updated_at')] = now.toISOString();
+      userSheet.getRange(createdUserRow,1,1,headers.length).setValues([updated]);
     } else {
-      users.appendRow([userId,identity.email,String(row[3] || identity.email),role,'ACTIVE','','',now.toISOString(),now.toISOString()]);
+      const newRow = headers.map(column => ({
+        user_id:userId,email:identity.email,display_name:String(invite[3] || identity.email),
+        role,status:'ACTIVE',password_hash:'',salt:'',
+        created_at:now.toISOString(),updated_at:now.toISOString()
+      })[column] !== undefined ? ({
+        user_id:userId,email:identity.email,display_name:String(invite[3] || identity.email),
+        role,status:'ACTIVE',password_hash:'',salt:'',
+        created_at:now.toISOString(),updated_at:now.toISOString()
+      })[column] : '');
+      userSheet.appendRow(newRow);
+      createdUserRow = userSheet.getLastRow();
     }
     sessionExpiresAt = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000).toISOString();
-    const sessions = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
-    sessions.appendRow([sessionDigest,userId,identity.email,identity.subject,now.toISOString(),sessionExpiresAt,'',now.toISOString()]);
-    // Mark invitation redeemed last: a failed session write leaves the invitation retryable.
-    invites.getRange(match.index,8).setValue(now.toISOString());
-    sessionUser = {userId,email:identity.email,displayName:String(row[3] || identity.email),role};
+    sessionSheet = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    sessionSheet.appendRow([sessionDigest,userId,identity.email,identity.subject,now.toISOString(),sessionExpiresAt,'',now.toISOString()]);
+    sessionRow = sessionSheet.getLastRow();
+    inviteSheet.getRange(match.index,8).setValue(now.toISOString());
+    sessionUser = {userId,email:identity.email,displayName:String(invite[3] || identity.email),role};
+  } catch (error) {
+    let compensationFailed = false;
+    try {
+      if (sessionRow && sessionSheet) sessionSheet.deleteRow(sessionRow);
+      if (createdUserRow && userSheet) {
+        if (priorUserValues) userSheet.getRange(createdUserRow,1,1,priorUserValues.length).setValues([priorUserValues]);
+        else userSheet.deleteRow(createdUserRow);
+      }
+    } catch (compensationError) {
+      compensationFailed = true;
+    }
+    if (compensationFailed) throw new Error('INVITATION_REDEMPTION_COMPENSATION_REQUIRED');
+    throw error;
   } finally {
     lock.releaseLock();
   }
