@@ -8,7 +8,7 @@ const DAILY_NARRATIVE_MONTHS_V1=Object.freeze({
 });
 function dailyNarrativeCleanV1_(text){
  return String(text==null?'':text)
-  .replace(/\\\\?\r?\n/g,'\n').replace(/\\\\/g,'\n')
+  .replace(/\\\r?\n/g,'\n').replace(/\\/g,'\n')
   .replace(/&#x20;/gi,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&')
   .replace(/\u00a0/g,' ').replace(/[\t ]+/g,' ')
   .replace(/\r/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
@@ -21,14 +21,13 @@ function dailyNarrativeFindNumberV1_(lines,labels){
  const aliases=labels.map(dailyNarrativeNormalizeV1_);
  for(const line of lines){
   const clean=line.replace(/^\s*[+•-]\s*/,'').trim();
-  const colon=clean.match(/^(.{2,100}?)\s*[:=]\s*([0-9][0-9.,]*)\s*$/);
-  if(!colon)continue;
-  const label=dailyNarrativeNormalizeV1_(colon[1]);
-  if(!aliases.includes(label))continue;
-  const raw=colon[2].replace(/[.,](?=\d{3}(?:\D|$))/g,'');
-  if(!/^\d+$/.test(raw))return {found:true,valid:false,raw:colon[2]};
+  const match=clean.match(/^(.{2,100}?)\s*[:=]\s*([0-9][0-9.,]*)\s*$/);
+  if(!match)continue;
+  if(!aliases.includes(dailyNarrativeNormalizeV1_(match[1])))continue;
+  const raw=match[2].replace(/[.,](?=\d{3}(?:\D|$))/g,'');
+  if(!/^\d+$/.test(raw))return {found:true,valid:false,raw:match[2]};
   const value=Number(raw);
-  return {found:true,valid:Number.isSafeInteger(value)&&value>=0,value,raw:colon[2]};
+  return {found:true,valid:Number.isSafeInteger(value)&&value>=0,value,raw:match[2]};
  }
  return {found:false,valid:false,value:null};
 }
@@ -48,7 +47,7 @@ function parseDailyNarrativeReportV1(rawText){
   else errors.push('Tanggal operasional tidak valid.');
  }else errors.push('Tanggal laporan tidak ditemukan.');
  let officeName=null;
- const officeMatch=text.match(/pada\\s+(?:kantor\\s+)?(kantor\\s+imigrasi\\s+.+?)(?=\\s+pada\\s+hari\\b|[,.\\n])/i);
+ const officeMatch=text.match(/pada\s+(?:kantor\s+)?(kantor\s+imigrasi\s+.+?)(?=\s+pada\s+hari\b|[,.])/i);
  if(officeMatch)officeName=officeMatch[1].replace(/[,.]+$/,'').trim();
  if(!officeName){
   const fallback=lines.find(x=>/kantor imigrasi/i.test(x)&&!/kuota|permohonan|penerbitan/i.test(x));
@@ -65,7 +64,7 @@ function parseDailyNarrativeReportV1(rawText){
   ['totalApplications',['TOTAL PERMOHONAN','Total Permohonan']],
   ['totalIssuance',['TOTAL PENERBITAN','Total Penerbitan']]
  ];
- const facts={};const missing=[];
+ const facts={},missing=[];
  fieldDefs.forEach(([key,aliases])=>{
   const found=dailyNarrativeFindNumberV1_(lines,aliases);
   if(!found.found){facts[key]=null;missing.push(key);}
