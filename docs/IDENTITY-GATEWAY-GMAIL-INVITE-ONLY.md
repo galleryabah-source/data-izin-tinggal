@@ -248,3 +248,20 @@ Latest tested code commit: `d1fc13b4b2fb5c941603439ee98a4ba6cc2201c5`.
 - Production deployment job: SKIPPED because this was a pull request.
 
 This does not mean the app has completed the personal-Gmail invite-only migration: the Google Sign-In and invitation UI is not yet wired, legacy direct RPC remains the no-session fallback, and no production deployment was performed.
+
+### Google Sign-In UI, invitation redemption, and server logout — 2026-12-29
+
+Added the Google Identity Services client script and a pre-authentication login gate in `gas/index.html`. The user enters the one-time invitation token, completes Google Sign-In, and the client sends the credential plus server-issued nonce to `redeemGoogleInvitationV1`. A successful redemption stores the opaque session token in tab-scoped `sessionStorage`, then starts the existing workspace bootstrap through the Gateway dispatcher.
+
+The login gate is bypassed for the separate public INTAL TV runtime. The back-office workspace is not bootstrapped until a Gateway session exists. Expired, revoked, invalid, or inactive sessions clear the browser token and return to the login gate.
+
+Logout now calls the self-scoped `identityGatewayLogoutV1` dispatcher endpoint. The dispatcher passes its authenticated session token to the internal revocation routine, which marks that exact session revoked under Script Lock before browser state is cleared. If server revocation fails for a reason other than an already-invalid/expired session, the client keeps the token and reports the failure rather than pretending logout succeeded.
+
+**Deployment prerequisite:** Script Property `INTAL_GOOGLE_OAUTH_WEB_CLIENT_ID` must contain the OAuth 2.0 Web application client ID. Do not put a client secret in Apps Script HTML or browser code. The OAuth client must be configured for the actual Apps Script web-app browser origin. No secret or client ID was added to source control.
+
+CI on code commit `5f836237f6402514a9edb98ad7b2fbe2cafabe0a`:
+- RPC Security Contract: PASS
+- Google Apps Script validation: PASS
+- Production deployment: SKIPPED (pull request)
+
+This verifies source contracts only. Real Google Sign-In, OAuth origin configuration, invitation email delivery, and Apps Script runtime behavior still require isolated runtime verification before production cutover.
