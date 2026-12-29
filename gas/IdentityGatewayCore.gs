@@ -286,7 +286,7 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
         'Jika Anda tidak mengharapkan undangan ini, abaikan email ini atau hubungi administrator INTAL.',
         '',
         'Jangan teruskan token ini kepada orang lain.'
-      ].join('\\n')
+      ].join('\n')
     });
   } catch (error) {
     const digestToRevoke = identityGatewayDigestV1_(rawToken);
