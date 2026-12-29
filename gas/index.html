@@ -200,6 +200,7 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
   <div class="mobile-menu-section">
     <div class="mobile-menu-section-title">OPERASIONAL</div>
     <a class="mobile-menu-link" href="#adminSection" data-target="adminSection" onclick="mobileNavigate(event,'adminSection')"><span class="menu-icon">⇩</span><span>Import Data</span></a>
+    <a class="mobile-menu-link" href="#dailyInputSection" data-target="dailyInputSection" onclick="mobileNavigate(event,'dailyInputSection');refreshDailyInput()"><span class="menu-icon">✎</span><span>Input Harian Izin Tinggal &amp; Paspor</span></a>
     <a class="mobile-menu-link" href="#registrySection" data-target="registrySection" onclick="mobileNavigate(event,'registrySection')"><span class="menu-icon">⚙</span><span>Administrasi</span></a>
     <a class="mobile-menu-link admin-only" style="display:none" href="#tvContentSection" data-target="tvContentSection" onclick="mobileNavigate(event,'tvContentSection');refreshRunningTexts()"><span class="menu-icon">▸</span><span>Konten TV</span></a>
   </div>
@@ -411,7 +412,7 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
 <script>
 const TV_MODE=/[?&]view=tv(?:&|$)/.test(String(window.location.search||''));
 const TV_SERVICES=['RESIDENCE_PERMIT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY'];
-let tvServiceIndex=0,tvRefreshTimer=null,tvRotationTimer=null,tvMapInstance=null,tvMapLayer=null;
+let tvServiceIndex=0,tvRefreshTimer=null,tvRotationTimer=null,tvMapInstance=null,tvMapLayer=null ,tvRefreshSequence=0;
 function tvServiceLabel(key){return key==='PASSPORT_SERVICE_MONTHLY'?'PASPOR':'IZIN TINGGAL';}
 function tvNow(){return new Date().toLocaleTimeString('id-ID',{hour12:false});}
 function tvFormat(value){return Number(value||0).toLocaleString('id-ID');}
@@ -420,8 +421,39 @@ function tvRenderTrend(rows){if(!rows||!rows.length)return '<div class="tv-error
 function tvRenderRanking(rows){if(!rows||!rows.length)return '<div class="tv-error">Tidak ada ranking.</div>';const top=rows.slice(0,8),max=Math.max(...top.map(x=>Number(x.total)||0),1);return top.map((x,i)=>'<div class="tv-rank-row"><div class="tv-rank-num">'+String(i+1).padStart(2,'0')+'</div><div class="tv-rank-name">'+esc(x.kantor_imigrasi)+'</div><div class="tv-rank-value">'+tvFormat(x.total)+'</div><div class="tv-rank-track"><div class="tv-rank-fill" style="width:'+Math.max(2,Math.round(Number(x.total)/max*100))+'%"></div></div></div>').join('');}
 function tvRenderServices(rows){if(!rows||!rows.length)return '<div class="tv-error">Tidak ada service metric.</div>';return rows.slice(0,8).map(x=>'<div class="tv-service-chip"><div class="tv-service-name">'+esc(label(x.key))+'</div><div class="tv-service-value">'+tvFormat(x.total)+'</div></div>').join('');}
 function tvInitMap(){if(tvMapInstance)return;if(typeof L==='undefined')throw new Error('GIS_LIBRARY_LOADING');tvMapInstance=L.map('tvMap',{zoomControl:false,attributionControl:true}).setView([-6.9,107.6],8);L.control.zoom({position:'bottomright'}).addTo(tvMapInstance);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(tvMapInstance);tvMapLayer=L.layerGroup().addTo(tvMapInstance);}
-async function tvRefreshMap(serviceKey){try{if(typeof L==='undefined'){document.getElementById('tvMapMetric').textContent='GIS LOADING';setTimeout(()=>tvRefreshMap(serviceKey),1000);return null;}tvInitMap();const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportMap':'getResidencePermitMap';const r=await callWithTimeout(fn,20000,{metric:'total'});tvMapLayer.clearLayers();const bounds=[];(r.markers||[]).forEach(m=>{const marker=L.marker([m.latitude,m.longitude]).addTo(tvMapLayer);marker.bindPopup('<b>'+esc(m.kantor_imigrasi)+'</b><br>Total layanan: <b>'+tvFormat(m.total)+'</b><br>Rows: '+m.rows);bounds.push([m.latitude,m.longitude]);});if(bounds.length)tvMapInstance.fitBounds(bounds,{padding:[25,25],maxZoom:10});document.getElementById('tvMapMetric').textContent='TOTAL';return r;}catch(e){document.getElementById('tvMapMetric').textContent='MAP ERROR';throw e;}}
-async function tvRefresh(){const serviceKey=TV_SERVICES[tvServiceIndex];const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportDashboard':'getResidencePermitDashboard';try{document.getElementById('tvService').textContent=tvServiceLabel(serviceKey);const r=await callWithTimeout(fn,20000,{});document.getElementById('tvGrandTotal').textContent=tvFormat(r.grandTotal);document.getElementById('tvRows').textContent=tvFormat(r.rowCount);document.getElementById('tvPeriods').textContent=tvFormat((r.filters&&r.filters.availablePeriods||[]).length);document.getElementById('tvOffices').textContent=tvFormat((r.filters&&r.filters.availableOffices||[]).length);document.getElementById('tvRanking').innerHTML=tvRenderRanking(r.offices);document.getElementById('tvTrend').innerHTML=tvRenderTrend(r.monthly);document.getElementById('tvServices').innerHTML=tvRenderServices(r.services);const map=await tvRefreshMap(serviceKey);const verifiedAt=tvNow();tvSetStatus(true,'LIVE SYSTEM · ONLINE','LAST READ · '+tvServiceLabel(serviceKey)+' · '+verifiedAt);document.getElementById('tvTicker').innerHTML='<span>'+esc('INTAL · '+tvServiceLabel(serviceKey)+' · '+tvFormat(r.grandTotal)+' layanan · '+tvFormat(r.rowCount)+' record canonical · '+tvFormat((r.filters&&r.filters.availablePeriods||[]).length)+' periode · '+tvFormat((r.filters&&r.filters.availableOffices||[]).length)+' kantor · data sumber bulanan · bukan real-time · GIS read-only · last verified read '+verifiedAt)+'</span>';}catch(e){tvSetStatus(false,'LIVE SYSTEM · ATTENTION','LAST READ · read failed');document.getElementById('tvTicker').innerHTML='<span class="tv-error">INTAL · TV DATA READ ERROR · '+esc(e.message||String(e))+'</span>';}}
+async function tvRefreshMap(serviceKey,sequence){try{if(sequence!==tvRefreshSequence)return null;if(typeof L==='undefined'){document.getElementById('tvMapMetric').textContent='GIS LOADING';setTimeout(()=>tvRefreshMap(serviceKey,sequence),1000);return null;}tvInitMap();const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportMap':'getResidencePermitMap';const r=await callWithTimeout(fn,20000,{metric:'total'});if(sequence!==tvRefreshSequence)return null;tvMapLayer.clearLayers();const bounds=[];(r.markers||[]).forEach(m=>{const marker=L.marker([m.latitude,m.longitude]).addTo(tvMapLayer);marker.bindPopup('<b>'+esc(m.kantor_imigrasi)+'</b><br>Total layanan: <b>'+tvFormat(m.total)+'</b><br>Rows: '+m.rows);bounds.push([m.latitude,m.longitude]);});if(bounds.length)tvMapInstance.fitBounds(bounds,{padding:[25,25],maxZoom:10});document.getElementById('tvMapMetric').textContent='TOTAL';return r;}catch(e){if(sequence!==tvRefreshSequence)return null;document.getElementById('tvMapMetric').textContent='MAP ERROR';throw e;}}
+async function tvRefresh(){
+  const sequence=++tvRefreshSequence;
+  const serviceKey=TV_SERVICES[tvServiceIndex],fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportDashboard':'getResidencePermitDashboard';
+  const ticker=document.getElementById('tvTicker');
+  try{
+    document.getElementById('tvService').textContent=tvServiceLabel(serviceKey);
+    const r=await callWithTimeout(fn,20000,{});
+    if(sequence!==tvRefreshSequence)return;
+    if(!r||typeof r!=='object')throw new Error('TV_DASHBOARD_EMPTY_RESPONSE');
+    document.getElementById('tvGrandTotal').textContent=tvFormat(r.grandTotal);
+    document.getElementById('tvRows').textContent=tvFormat(r.rowCount);
+    document.getElementById('tvPeriods').textContent=tvFormat((r.filters&&r.filters.availablePeriods||[]).length);
+    document.getElementById('tvOffices').textContent=tvFormat((r.filters&&r.filters.availableOffices||[]).length);
+    document.getElementById('tvRanking').innerHTML=tvRenderRanking(r.offices||[]);
+    document.getElementById('tvTrend').innerHTML=tvRenderTrend(r.monthly||[]);
+    document.getElementById('tvServices').innerHTML=tvRenderServices(r.services||[]);
+    const verifiedAt=tvNow();
+    tvSetStatus(true,'LIVE SYSTEM · ONLINE','LAST READ · '+tvServiceLabel(serviceKey)+' · '+verifiedAt);
+    if(ticker)ticker.innerHTML='<span>'+esc('INTAL · '+tvServiceLabel(serviceKey)+' · '+tvFormat(r.grandTotal)+' layanan · '+tvFormat(r.rowCount)+' record canonical · '+tvFormat((r.filters&&r.filters.availablePeriods||[]).length)+' periode · '+tvFormat((r.filters&&r.filters.availableOffices||[]).length)+' kantor · canonical monthly data · GIS read-only · last read '+verifiedAt)+'</span>';
+    // GIS is an optional visualization; never invalidate successfully loaded KPIs.
+    tvRefreshMap(serviceKey,sequence).catch(e=>{
+      if(sequence!==tvRefreshSequence)return;
+      const metric=document.getElementById('tvMapMetric');if(metric)metric.textContent='MAP ERROR';
+      const map=document.getElementById('tvMap');if(map)map.innerHTML='<div class="tv-error" style="padding:18px">GIS tidak tersedia: '+esc(e&&e.message||e)+'</div>';
+    });
+  }catch(e){
+    if(sequence!==tvRefreshSequence)return;
+    tvSetStatus(false,'LIVE SYSTEM · ATTENTION','LAST READ · dashboard read failed');
+    if(ticker)ticker.innerHTML='<span class="tv-error">INTAL · TV DASHBOARD RPC ERROR · '+esc(e&&e.message||String(e))+'</span>';
+    ['tvGrandTotal','tvRows','tvPeriods','tvOffices'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='ERROR';});
+  }
+}
 function tvStartClock(){const tick=()=>{const el=document.getElementById('tvClock');if(el)el.textContent=tvNow();};tick();setInterval(tick,1000);}
 const WEB_APP_URL='<?= ScriptApp.getService().getUrl() ?>';
 function openTv(event){if(event)event.preventDefault();window.top.location.href=WEB_APP_URL+'?view=tv';}
@@ -469,10 +501,19 @@ function setLoading(active,message){document.querySelectorAll('.filterbar button
     return;
   }
   const target=document.getElementById(targetId);
-  if(target&&target.parentElement===main){
-    target.classList.remove('page-view-hidden');
-    target.style.removeProperty('display');
+  if(target){
+    // Reveal the complete ancestor chain. Some workspaces (notably analytics,
+    // GIS and future nested modules) are not direct children of <main>.
+    let node=target;
+    while(node&&node!==main){
+      node.classList.remove('page-view-hidden');
+      node.style.removeProperty('display');
+      node=node.parentElement;
+    }
+    if(node!==main)throw new Error('NAVIGATION_TARGET_OUTSIDE_WORKSPACE:'+targetId);
+    return true;
   }
+  return false;
 }
 function toggleMobileNav(){const el=document.getElementById('mobileNavBackdrop');if(el)el.classList.toggle('open');}
 function closeMobileNav(){const el=document.getElementById('mobileNavBackdrop');if(el)el.classList.remove('open');}
@@ -480,12 +521,27 @@ function mobileNavigate(event,targetId){if(event)event.preventDefault();closeMob
 function navigateTo(event,targetId){
   if(event)event.preventDefault();
   const target=document.getElementById(targetId);
-  if(!target)return;
-  document.querySelectorAll('.nav-item[data-target]').forEach(el=>el.classList.toggle('active',el.dataset.target===targetId));
-  setBackOfficePage(targetId);
-  history.replaceState(null,'','#'+targetId);
-  window.scrollTo({top:0,behavior:'smooth'});
-  if(targetId==='mpasporQuotaSection') refreshMpasporQuota();
+  if(!target){
+    const status=document.getElementById('bootStatus');
+    if(status)status.textContent='Halaman tidak ditemukan: '+String(targetId);
+    return false;
+  }
+  try{
+    const shown=setBackOfficePage(targetId);
+    if(shown===false)throw new Error('NAVIGATION_TARGET_NOT_REVEALED:'+targetId);
+    document.querySelectorAll('.nav-item[data-target]').forEach(el=>el.classList.toggle('active',el.dataset.target===targetId));
+    document.querySelectorAll('.mobile-nav-item[data-mobile-target]').forEach(el=>el.classList.toggle('active',el.dataset.mobileTarget===targetId));
+    // History APIs can be restricted in Apps Script's embedded webview; routing
+    // must still work when URL state cannot be updated.
+    try{history.replaceState(null,'','#'+targetId);}catch(historyError){try{window.location.hash=targetId;}catch(hashError){}}
+    try{window.scrollTo({top:0,behavior:'smooth'});}catch(scrollError){}
+    if(targetId==='mpasporQuotaSection')refreshMpasporQuota();
+    return true;
+  }catch(error){
+    const status=document.getElementById('bootStatus');
+    if(status)status.textContent='Navigasi gagal ('+String(targetId)+'): '+String(error&&error.message||error);
+    return false;
+  }
 }
 function initSidebarNavigation(){
   const items=[...document.querySelectorAll('.nav-item[data-target]')];
@@ -908,7 +964,7 @@ function formatAuditDate(v){if(!v)return '—';const d=new Date(v);return Number
 function auditDetails(v){const s=String(v||'');return s.length>220?s.slice(0,220)+'…':s;}
 async function refreshAudit(){try{const status=document.getElementById('auditStatus');if(status)status.textContent='Memuat...';const r=await callWithTimeout('listAuditEventsAdmin',15000,{actor:document.getElementById('auditActor').value,action:document.getElementById('auditAction').value,datasetKey:document.getElementById('auditDataset').value,status:document.getElementById('auditStatusFilter').value,limit:100});const rows=r.rows||[];document.getElementById('auditCount').textContent=Number(r.total||0).toLocaleString('id-ID');document.getElementById('auditLatest').textContent=rows.length?formatAuditDate(rows[0].timestamp):'—';document.getElementById('auditLatestStatus').innerHTML=rows.length?'<span class="'+(rows[0].status==='SUCCESS'?'ok':'error')+'">'+esc(rows[0].status)+'</span>':'—';document.getElementById('auditRows').innerHTML=rows.length?rows.map(x=>'<tr><td>'+esc(formatAuditDate(x.timestamp))+'</td><td>'+esc(x.actor)+'</td><td><b>'+esc(x.action)+'</b></td><td>'+esc(x.datasetKey||'—')+'</td><td title="'+esc(x.eventId)+'">'+esc(x.batchId||x.eventId||'—')+'</td><td>'+esc(x.affectedRows)+'</td><td><span class="'+(x.status==='SUCCESS'?'ok':'error')+'">'+esc(x.status)+'</span></td><td title="'+esc(x.details)+'" style="max-width:360px;white-space:normal">'+esc(auditDetails(x.details))+'</td></tr>').join(''):'<tr><td colspan="8" class="muted">Tidak ada audit event sesuai filter.</td></tr>';if(status)status.textContent=rows.length+' event ditampilkan · '+Number(r.total||0)+' cocok';}catch(e){const status=document.getElementById('auditStatus');if(status)status.textContent='Gagal dimuat';document.getElementById('auditRows').innerHTML='<tr><td colspan="8" class="error">'+esc(e.message||e)+'</td></tr>';}}
 function clearAuditFilters(){['auditActor','auditAction'].forEach(id=>document.getElementById(id).value='');document.getElementById('auditDataset').value='';document.getElementById('auditStatusFilter').value='';refreshAudit();}
-let dailyContract=null,dailyOffices=[],dailyCorrectionTarget=null,dailyDraftSubmissionId=null,dailyPermissions=[],dailyRole='',dailyEmail='';
+let dailyContract=null,dailyOffices=[],dailyCorrectionTarget=null,dailyDraftSubmissionId=null,dailyPermissions=[],dailyRole='',dailyEmail='',dailyPolicyReady=false;
 let dailyParsedSourceText='',dailyParsedSource=null,dailySourceEvidenceSaved=false,dailySourceReviewFacts=null,dailyIssuanceMapping=null;
 function dailyUuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});}
 function dailyServiceLabel(k){return k==='PASSPORT'?'Paspor':'Izin Tinggal';}
@@ -916,15 +972,116 @@ function dailyDateToday(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:
 function dailyLateEntryVisibility(){const d=document.getElementById('dailyOperationalDate'),w=document.getElementById('dailyLateEntryWrap');if(d&&w)w.style.display=d.value&&d.value<dailyDateToday()?'block':'none';}
 function dailyMeasureInputs(){const wrap=document.getElementById('dailyMeasures');if(!wrap||!dailyContract)return;wrap.innerHTML=dailyContract.measures.map(m=>'<label style="font-size:12px;font-weight:700;color:#344054">'+esc(m.label)+'<input type="number" min="0" step="1" inputmode="numeric" data-daily-measure="'+esc(m.key)+'" placeholder="0" style="display:block;width:100%;padding:10px;margin-top:5px;border:1px solid #d0d5dd;border-radius:8px" oninput="updateDailyTotalPreview()"></label>').join('');updateDailyTotalPreview();}
 function updateDailyTotalPreview(){const inputs=[...document.querySelectorAll('[data-daily-measure]')],sum=inputs.reduce((n,x)=>n+(x.value.trim()!==''&&/^\d+$/.test(x.value)?Number(x.value):0),0),complete=inputs.every(x=>x.value.trim()!==''&&/^\d+$/.test(x.value)&&Number.isSafeInteger(Number(x.value)));const el=document.getElementById('dailyTotalPreview');if(el)el.textContent=complete&&Number.isSafeInteger(sum)?sum.toLocaleString('id-ID')+' (indikatif)':'Belum lengkap';}
-async function refreshDailyInput(){const notice=document.getElementById('dailyGateNotice'),workspace=document.getElementById('dailyWorkspace');try{const p=await callWithTimeout('getDailyInputPolicyV1',15000);if(!p.enabled){const blockers=Array.isArray(p.blockers)?p.blockers:[];const labels={CANONICAL_SPREADSHEET_ID_MISSING:'ID spreadsheet kanonis belum dikonfigurasi.',DAILY_SPREADSHEET_ID_MISSING:'ID spreadsheet input harian belum dikonfigurasi.',DAILY_AND_CANONICAL_IDS_MATCH:'Spreadsheet input harian tidak boleh sama dengan spreadsheet kanonis.',DAILY_SPREADSHEET_ACCESS_FAILED:'Spreadsheet input harian tidak dapat dibuka oleh akun Apps Script.',DAILY_STAGING_NOT_READY:'Penyimpanan input harian belum siap.',DAILY_INPUT_FEATURE_FLAG_DISABLED:'Fitur input harian dinonaktifkan oleh konfigurasi.',GATE_9_1_BLOCKED_WITHOUT_OWNER_OVERRIDE:'Gate 9.1 belum PASS dan persetujuan pengecualian pemilik tidak terdeteksi.',GATE_9_1_NOT_PASSED:'Gate 9.1 belum PASS. Aktivasi dengan pengecualian memerlukan baris CONFIG DAILY_INPUT_OWNER_OVERRIDE=APPROVED_WITH_EXCEPTIONS.',DAILY_INPUT_OWNER_OVERRIDE_INVALID:'Nilai persetujuan pengecualian tidak valid; gunakan APPROVED_WITH_EXCEPTIONS secara persis.',CODE_GUARD_DISABLED:'Pengaman fitur dinonaktifkan.'};const details=blockers.length?'<ul style="margin:8px 0 0;padding-left:20px">'+blockers.map(k=>'<li><b>'+esc(k)+'</b> — '+esc(labels[k]||'Pemeriksaan ini belum lolos.')+'</li>').join('')+'</ul>':'<p style="margin:8px 0 0">Backend menyatakan fitur belum aktif tetapi tidak mengembalikan kode penyebab. Muat ulang setelah memeriksa log Apps Script.</p>';if(notice)notice.innerHTML='<b>Input harian belum dapat digunakan.</b><br>Gate 9.1: <b>'+esc(p.gateStatus||'BLOCKED')+'</b> · Fitur: <b>'+(p.featureEnabled?'aktif':'nonaktif')+'</b> · Staging: <b>'+(p.stagingReady?'siap':'belum siap')+'</b><br><b>Diagnosis runtime:</b>'+details+'<div style="margin-top:8px;color:#667085;font-size:12px">Mode aktivasi: '+esc(p.activationMode||'—')+' · Sumber persetujuan: '+esc(p.ownerOverrideSource||'—')+' · Alasan staging: '+esc(p.stagingReason||'—')+'</div>';if(workspace)workspace.style.display='none';return;}if(notice){if(p.ownerOverride&&p.activationMode==='OWNER_APPROVED_WITH_EXCEPTIONS'){notice.style.display='block';notice.innerHTML='<b>Input harian aktif dengan persetujuan pemilik dan pengecualian terdokumentasi.</b><br>Gate 9.1 tetap: <b>'+esc(p.gateStatus||'BLOCKED')+'</b> · Mode: <b>OWNER_APPROVED_WITH_EXCEPTIONS</b><br>Keputusan definisi indikator dan kebijakan workflow yang belum selesai tetap menjadi daftar tindak lanjut.';}else notice.style.display='none';}if(workspace)workspace.style.display='block';const dailyForm=document.getElementById('dailyEntryForm');if(dailyForm)dailyForm.style.display=(dailyPermissions.includes('daily.draft')||dailyPermissions.includes('daily.submit'))?'':'none';document.getElementById('dailyPolicyNote').textContent='Zona waktu '+p.timezone+' · basis hitung: layanan selesai atau dokumen terbit · tanggal lampau wajib alasan dan audit.'+(p.ownerOverride?' · AKTIF DENGAN PENGECUALIAN PEMILIK; Gate 9.1 tetap BLOCKED.':'');dailyOffices=await callWithTimeout('listDailyInputOffices',15000);const sel=document.getElementById('dailyOfficeKey'),old=sel.value;sel.innerHTML='<option value="">Pilih kantor VERIFIED...</option>'+dailyOffices.map(o=>'<option value="'+esc(o.key)+'">'+esc(o.name)+'</option>').join('');if(dailyOffices.some(o=>o.key===old))sel.value=old;const date=document.getElementById('dailyOperationalDate');if(!date.value)date.value=dailyDateToday();date.addEventListener('change',dailyLateEntryVisibility);dailyLateEntryVisibility();await loadDailyContract();await refreshDailyRows();}catch(e){
- const message=String(e&&e.message||e||'Kesalahan tidak diketahui');
- if(notice){notice.style.display='block';notice.innerHTML='<b>Input harian belum berhasil dimuat.</b><br>'+esc(message)+'<div style="margin-top:8px">Sesi aplikasi tetap aktif. Periksa otorisasi Google Apps Script atau koneksi layanan, lalu tekan <b>Muat Ulang</b>.</div>';}
- // Keep the destination visible during transient RPC/OAuth failures.
- if(workspace)workspace.style.display='block';
- const form=document.getElementById('dailyEntryForm');if(form)form.style.display='none';
- const status=document.getElementById('dailyFormStatus');if(status)status.textContent='Input harian belum siap: '+message;
- }}
-async function loadDailyContract(){try{dailyContract=await callWithTimeout('getDailyServiceContractV1',15000,document.getElementById('dailyServiceFamily').value);dailyMeasureInputs();}catch(e){document.getElementById('dailyFormStatus').textContent=e.message||String(e);}}
+async function refreshDailyInput(){
+ const notice=document.getElementById('dailyGateNotice'),workspace=document.getElementById('dailyWorkspace');
+ const form=document.getElementById('dailyEntryForm'),draftBtn=document.getElementById('dailyDraftBtn'),submitBtn=document.getElementById('dailySubmitBtn');
+ const setActionReady=ready=>{
+   if(draftBtn)draftBtn.disabled=!(ready&&dailyPermissions.includes('daily.draft'));
+   if(submitBtn)submitBtn.disabled=!(ready&&dailyPermissions.includes('daily.submit'));
+ };
+ dailyPolicyReady=false;
+ const showNotice=(html,isError)=>{
+   if(!notice)return;
+   notice.style.display='block';
+   notice.style.borderColor=isError?'#fda29b':'#f5d08a';
+   notice.style.background=isError?'#fff1f0':'#fffaeb';
+   notice.style.color=isError?'#912018':'#7a4b00';
+   notice.innerHTML=html;
+ };
+ setActionReady(false);
+ if(notice)showNotice('<b>Memeriksa kesiapan input harian...</b><br>Memvalidasi policy, staging, referensi kantor, dan kontrak indikator.',false);
+ try{
+   const p=await callWithTimeout('getDailyInputPolicyV1',15000);
+   if(!p||typeof p!=='object')throw new Error('DAILY_POLICY_EMPTY_RESPONSE');
+   if(!p.enabled){
+     const blockers=Array.isArray(p.blockers)?p.blockers:[];
+     const labels={CANONICAL_SPREADSHEET_ID_MISSING:'ID spreadsheet kanonis belum dikonfigurasi.',DAILY_SPREADSHEET_ID_MISSING:'ID spreadsheet input harian belum dikonfigurasi.',DAILY_AND_CANONICAL_IDS_MATCH:'Spreadsheet input harian tidak boleh sama dengan spreadsheet kanonis.',DAILY_SPREADSHEET_ACCESS_FAILED:'Spreadsheet input harian tidak dapat dibuka oleh akun Apps Script.',DAILY_STAGING_NOT_READY:'Penyimpanan input harian belum siap.',DAILY_INPUT_FEATURE_FLAG_DISABLED:'Fitur input harian dinonaktifkan oleh konfigurasi.',GATE_9_1_BLOCKED_WITHOUT_OWNER_OVERRIDE:'Gate 9.1 belum PASS dan persetujuan pengecualian pemilik tidak terdeteksi.',GATE_9_1_NOT_PASSED:'Gate 9.1 belum PASS.',DAILY_INPUT_OWNER_OVERRIDE_INVALID:'Persetujuan pengecualian pemilik tidak valid.',CODE_GUARD_DISABLED:'Pengaman fitur dinonaktifkan.',OFFICE_REFERENCE_SCHEMA_MISMATCH:'Skema referensi kantor tidak sesuai.'};
+     const details=blockers.length?'<ul style="margin:8px 0 0;padding-left:20px">'+blockers.map(k=>'<li><b>'+esc(k)+'</b> — '+esc(labels[k]||'Pemeriksaan belum lolos.')+'</li>').join('')+'</ul>':'<p>Backend menyatakan fitur belum aktif tanpa kode penyebab.</p>';
+     showNotice('<b>Input harian belum dapat digunakan.</b><br>Gate 9.1: <b>'+esc(p.gateStatus||'BLOCKED')+'</b> · Fitur: <b>'+(p.featureEnabled?'aktif':'nonaktif')+'</b> · Staging: <b>'+(p.stagingReady?'siap':'belum siap')+'</b><br><b>Diagnosis:</b>'+details+'<div style="margin-top:8px;font-size:12px">Mode: '+esc(p.activationMode||'—')+' · Sumber persetujuan: '+esc(p.ownerOverrideSource||'—')+' · Detail staging: '+esc(p.stagingReason||'—')+'</div>',true);
+     if(workspace)workspace.style.display='none';
+     return;
+   }
+   dailyPolicyReady=true;
+   if(workspace)workspace.style.display='block';
+   if(notice){
+     if(p.ownerOverride&&p.activationMode==='OWNER_APPROVED_WITH_EXCEPTIONS'){
+       showNotice('<b>Input harian aktif dengan persetujuan pemilik dan pengecualian terdokumentasi.</b><br>Gate 9.1 tetap: <b>'+esc(p.gateStatus||'BLOCKED')+'</b> · Mode: <b>OWNER_APPROVED_WITH_EXCEPTIONS</b><br>Keputusan indikator dan kebijakan workflow yang belum selesai tetap menjadi tindak lanjut.',false);
+     }else notice.style.display='none';
+   }
+   const policyNote=document.getElementById('dailyPolicyNote');
+   if(policyNote)policyNote.textContent='Zona waktu '+(p.timezone||'Asia/Jakarta')+' · basis hitung: layanan selesai atau dokumen terbit · tanggal lampau wajib alasan dan audit.'+(p.ownerOverride?' · AKTIF DENGAN PENGECUALIAN PEMILIK; Gate 9.1 tetap BLOCKED.':'');
+   if(form)form.style.display=(dailyPermissions.includes('daily.draft')||dailyPermissions.includes('daily.submit'))?'':'none';
+   let officesReady=false,contractReady=false,rowsReady=false;
+   const sel=document.getElementById('dailyOfficeKey');
+   try{
+     const offices=await callWithTimeout('listDailyInputOffices',15000);
+     if(!Array.isArray(offices))throw new Error('DAILY_OFFICE_LIST_INVALID_RESPONSE');
+     dailyOffices=offices;
+     const old=sel?sel.value:'';
+     if(sel)sel.innerHTML='<option value="">Pilih kantor VERIFIED...</option>'+offices.map(o=>'<option value="'+esc(o.key)+'">'+esc(o.name)+'</option>').join('');
+     if(sel&&offices.some(o=>o.key===old))sel.value=old;
+     officesReady=offices.length>0;
+     if(!officesReady)throw new Error('OFFICE_REFERENCE_VERIFIED_EMPTY');
+   }catch(e){
+     if(sel)sel.innerHTML='<option value="">Referensi kantor gagal dimuat</option>';
+     showNotice((notice?notice.innerHTML+'<hr>':'')+'<b>Referensi kantor:</b> '+esc(e&&e.message||e),true);
+   }
+   const date=document.getElementById('dailyOperationalDate');
+   if(date&&!date.value)date.value=dailyDateToday();
+   if(date)date.onchange=dailyLateEntryVisibility;
+   dailyLateEntryVisibility();
+   try{
+     const family=document.getElementById('dailyServiceFamily');
+     const requestedFamily=family?family.value:'RESIDENCE_PERMIT';
+     const c=await callWithTimeout('getDailyServiceContractV1',15000,requestedFamily);
+     if(!c||!Array.isArray(c.measures)||!c.measures.length||c.enabled!==true||c.serviceFamily!==requestedFamily)throw new Error('DAILY_SERVICE_CONTRACT_INVALID_RESPONSE');
+     dailyContract=c;dailyMeasureInputs();contractReady=true;
+   }catch(e){
+     dailyContract=null;
+     const status=document.getElementById('dailyFormStatus');
+     if(status)status.textContent='Kontrak indikator gagal dimuat: '+(e&&e.message||e);
+     const measures=document.getElementById('dailyMeasures');if(measures)measures.innerHTML='<div class="error">Kontrak indikator belum tersedia.</div>';
+   }
+   try{await refreshDailyRows();rowsReady=true;}catch(e){
+     const status=document.getElementById('dailyRowsStatus');if(status)status.textContent='Daftar laporan gagal dimuat: '+(e&&e.message||e);
+   }
+   const ready=officesReady&&contractReady;
+   setActionReady(ready);
+   if(!ready){
+     showNotice((notice?notice.innerHTML+'<hr>':'')+'<b>Input belum siap menerima penyimpanan.</b> Referensi kantor: '+(officesReady?'OK':'GAGAL')+' · Kontrak indikator: '+(contractReady?'OK':'GAGAL')+' · Daftar laporan: '+(rowsReady?'OK':'PERIKSA'),true);
+   }
+ }catch(e){
+   const message=String(e&&e.message||e||'Kesalahan tidak diketahui');
+   showNotice('<b>Gagal memeriksa policy input harian.</b><br><code>'+esc(message)+'</code><div style="margin-top:8px">Tidak ada data yang dikirim atau diubah. Periksa sesi akun dan otorisasi Apps Script, kemudian tekan Muat Ulang.</div>',true);
+   if(workspace)workspace.style.display='none';
+   setActionReady(false);
+   const status=document.getElementById('dailyFormStatus');if(status)status.textContent='Policy belum terverifikasi: '+message;
+ }
+}
+async function loadDailyContract(){
+ const family=document.getElementById('dailyServiceFamily').value;
+ const draftBtn=document.getElementById('dailyDraftBtn'),submitBtn=document.getElementById('dailySubmitBtn');
+ [draftBtn,submitBtn].forEach(b=>{if(b)b.disabled=true;});
+ dailyContract=null;
+ const measures=document.getElementById('dailyMeasures');
+ if(measures)measures.innerHTML='<div class="muted">Memuat kontrak indikator...</div>';
+ try{
+  const contract=await callWithTimeout('getDailyServiceContractV1',15000,family);
+  if(!contract||!Array.isArray(contract.measures)||!contract.measures.length||contract.enabled!==true||contract.serviceFamily!==family)throw new Error('DAILY_SERVICE_CONTRACT_INVALID_RESPONSE');
+  dailyContract=contract;
+  dailyMeasureInputs();
+  const ready=dailyPolicyReady&&Array.isArray(dailyOffices)&&dailyOffices.length>0;
+  if(draftBtn)draftBtn.disabled=!(ready&&dailyPermissions.includes('daily.draft'));
+  if(submitBtn)submitBtn.disabled=!(ready&&dailyPermissions.includes('daily.submit'));
+  const status=document.getElementById('dailyFormStatus');
+  if(status)status.textContent='Kontrak '+family+' berhasil dimuat. '+(ready?'Input siap.':'Menunggu referensi kantor atau izin input.');
+ }catch(e){
+  dailyContract=null;
+  if(measures)measures.innerHTML='<div class="error">Kontrak indikator gagal dimuat. Simpan dan pengajuan dinonaktifkan.</div>';
+  const status=document.getElementById('dailyFormStatus');
+  if(status)status.textContent='Kontrak indikator gagal dimuat: '+(e&&e.message||e);
+ }
+}
 
 function dailySourceTextChanged(){
  dailyParsedSourceText='';dailyParsedSource=null;dailySourceEvidenceSaved=false;dailySourceReviewFacts=null;dailyIssuanceMapping=null;
@@ -1088,10 +1245,21 @@ async function boot(){
       await refreshDailyInput();
       return;
     }
-    if(dailyPermissions.includes('admin.config')){document.querySelectorAll('.admin-only').forEach(el=>el.style.display='');await refreshRunningTexts();}
-    if(dailyPermissions.includes('audit.read')){document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='');await refreshAudit();await refreshDatasetHealth();}
-    else{document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='none');}
-    await refreshDashboard();refreshRegistry();
+    // Permission-gated modules are revealed synchronously. Their data loaders
+    // are independent so one optional service cannot abort the entire workspace.
+    if(dailyPermissions.includes('admin.config')){
+      document.querySelectorAll('.admin-only').forEach(el=>el.style.display='');
+      refreshRunningTexts().catch(e=>{const x=document.getElementById('runningTextStatus');if(x)x.textContent='Gagal memuat konten TV: '+(e.message||e);});
+    }
+    if(dailyPermissions.includes('audit.read')){
+      document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='');
+      refreshAudit().catch(e=>{const x=document.getElementById('auditStatus');if(x)x.textContent='Gagal memuat audit: '+(e.message||e);});
+      refreshDatasetHealth().catch(e=>{const x=document.getElementById('healthStatus');if(x)x.textContent='Gagal memuat dataset health: '+(e.message||e);});
+    }else{
+      document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='none');
+    }
+    refreshDashboard().catch(e=>showBootStatus('Dashboard gagal dimuat: '+(e.message||e),true));
+    refreshRegistry().catch(e=>{const x=document.getElementById('registry');if(x)x.textContent='Administrasi gagal dimuat: '+(e.message||e);});
     const dailyNav=document.querySelectorAll('[data-target="dailyInputSection"]');
     if(dailyPermissions.includes('daily.read')){
       dailyNav.forEach(el=>el.style.display='');

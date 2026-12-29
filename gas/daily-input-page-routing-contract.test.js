@@ -15,7 +15,8 @@ assert(nav[0].includes("navigateTo(event,'dailyInputSection');refreshDailyInput(
 const route=body('setBackOfficePage');
 assert(route.includes('const children=Array.from(main.children)'),'page router enumerates actual main children');
 assert(route.includes("children.forEach(el=>el.style.setProperty('display','none','important'))"),'page router force-hides every inactive page container');
-assert(route.includes("target.parentElement===main"),'only direct page sections can be activated as standalone routes');
+assert(route.includes('while(node&&node!==main)')&&route.includes("node.classList.remove('page-view-hidden')"),'router reveals nested target and every ancestor up to the workspace');
+assert(route.includes("if(node!==main)throw new Error('NAVIGATION_TARGET_OUTSIDE_WORKSPACE:'+targetId)"),'router rejects targets outside the workspace instead of silently leaving a blank page');
 assert(route.includes("targetId==='dashboard'"),'dashboard has an explicit composite route');
 assert(route.includes("targetId==='mapSection'||targetId==='analytics'"),'nested analysis routes are handled explicitly');
 const boot=body('boot');
@@ -23,4 +24,18 @@ assert(boot.includes("const activeRoute=window.location.hash.replace(/^#/,'')||'
 assert(boot.includes("if(activeRoute==='dailyInputSection')"),'daily input bootstrap is conditional on active route');
 assert(boot.includes('await refreshDailyInput();'),'daily input still loads when its route is active');
 assert(boot.includes("if(dailySection)dailySection.classList.add('page-view-hidden')"),'daily input remains hidden on dashboard route');
+
+const mobileNav=ui.match(/<a class="mobile-menu-link"[^>]*data-target="dailyInputSection"[^>]*>/);
+assert(mobileNav,'daily input is available in the mobile navigation');
+assert(mobileNav[0].includes("mobileNavigate(event,'dailyInputSection');refreshDailyInput()"),'mobile daily input uses the same protected page bootstrap');
+const contractLoader=body('loadDailyContract');
+assert(contractLoader.includes('dailyContract=null'),'service-family changes clear stale contracts before loading');
+assert(contractLoader.includes('b.disabled=true'),'service-family changes disable writes while contract is loading');
+assert(contractLoader.includes('dailyContract=contract'),'only a validated contract becomes active');
+assert(contractLoader.includes('Kontrak indikator gagal dimuat'),'contract failure is visible');
+assert(contractLoader.includes('dailyPolicyReady'),'service contract cannot enable writes before policy is ready');
+assert(contractLoader.includes('contract.enabled!==true'),'disabled service contracts are rejected');
+assert(contractLoader.includes('contract.serviceFamily!==family'),'contract family must match selected family');
+assert(contractLoader.includes("draftBtn.disabled=!(ready&&dailyPermissions.includes('daily.draft'))"),'draft action follows daily.draft permission only');
+assert(contractLoader.includes("submitBtn.disabled=!(ready&&dailyPermissions.includes('daily.submit'))"),'submit action follows daily.submit permission only');
 console.log('Daily input page routing isolation contract: PASS');

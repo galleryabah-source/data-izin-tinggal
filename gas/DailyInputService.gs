@@ -72,6 +72,7 @@ function dailyStagingReadinessV1_(){
     };
     checkSchema('DAILY_INPUT_LEDGER',ledgerHeaders,'DAILY_LEDGER_MISSING','DAILY_LEDGER_SCHEMA_MISMATCH');
     checkSchema('DAILY_INPUT_AUDIT',auditHeaders,'DAILY_AUDIT_MISSING','DAILY_AUDIT_SCHEMA_MISMATCH');
+    checkSchema('DAILY_INPUT_SOURCE',sourceHeaders,'DAILY_SOURCE_MISSING','DAILY_SOURCE_SCHEMA_MISMATCH');
     return {ready:true,reason:null,spreadsheetId:id,ledgerReady:true,auditReady:true,sourceEvidenceReady:true};
   } catch(e) {
     const message=String(e&&e.message||e);

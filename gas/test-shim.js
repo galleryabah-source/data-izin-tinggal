@@ -465,7 +465,7 @@ assert(publicTv.includes('kantor_imigrasi') && publicTv.includes('latitude') && 
 assert(!publicTv.includes('source_url') && !publicTv.includes('office_key') && !publicTv.includes('address'), 'Public TV GIS does not expose office reference metadata');
 assert(codeGs.includes("readCacheKey_('running-text-active')") && codeGs.includes('readCachePut_(cacheKey,result,10)'), 'TV running text read path uses bounded cache');
 assert(codeGs.includes("const file=view==='tv'?'tv':view==='tv-mobile'?'tv-mobile':view==='kanwil'?'KanwilEntry':'index'"), 'doGet preserves TV templates and serves the protected Kanwil entry template separately');
-assert(codeGs.includes("if(view==='daily')requirePermission_('daily.read')") && codeGs.includes("current.permissions.includes('daily.read')") && codeGs.includes("view='daily'"), 'Daily-only users are routed into the integrated input workspace while the admin shell remains protected');
+assert(codeGs.includes("if(view==='daily'){/* Render the shell only;") && !codeGs.includes("if(view==='daily')requirePermission_('daily.read')") && codeGs.includes("current.permissions.includes('daily.read')") && codeGs.includes("view='daily'"), 'Daily route renders a diagnostic shell while bootstrap/RPC authorization and admin routing remain protected');
 assert(codeGs.includes('function getBootstrap(){const u=requireBackOfficeAccess_();'), 'Back-office bootstrap is server-gated');
 assert(codeGs.includes("function getDailyBootstrap(){const u=requirePermission_('daily.read');") && codeGs.includes("scope:'DAILY_INPUT_ONLY'"), 'Daily-only bootstrap exposes identity and permissions only after daily.read authorization');
 assert(read('Config.gs').includes("'daily.correct'"), 'Operator role has the narrow permission required to correct rejected daily reports');
@@ -1733,6 +1733,8 @@ assert(dailyContractSource.includes('DAILY_INPUT_GATE_9_1') && dailyContractSour
   dailyStagingDb.add('DAILY_INPUT_LEDGER',[dailyLedgerHeaders]).setFrozenRows(1);
   const dailyStagingAudit=dailyStagingDb.add('DAILY_INPUT_AUDIT',[['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details']]);
   dailyStagingAudit.setFrozenRows(1);
+  const dailySourceHeaders=['source_id','record_id','submission_id','source_type','parser_version','raw_text','parsed_json','source_sha256','created_by','created_at'];
+  dailyStagingDb.add('DAILY_INPUT_SOURCE',[dailySourceHeaders]).setFrozenRows(1);
   let dailyTestUser={email:'operator@example.com',role:'OPERATOR',permissions:['daily.read','daily.draft','daily.submit','daily.correct']};
   let dailyTestAuditFails=false,dailyTestUuid=0;
   const originalDailyStagingAuditAppend=dailyStagingAudit.appendRow.bind(dailyStagingAudit);
