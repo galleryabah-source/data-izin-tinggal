@@ -174,3 +174,15 @@ The coverage test proves presence of a contract case, not that every contract ex
 - CI run #1363 passed for commit `b367c9a090fad3b2fc40fbecbe59f1cfc2cdb329`, including the repository test suite and new minimization contract.
 - This remains source/test evidence. It does not prove the deployed Apps Script project has the same code or that all public analytical endpoints have undergone live response inspection.
 - No production deployment, production Script Properties change, or canonical dataset mutation was performed.
+
+## 2026-12-29 follow-up — session idle timeout implementation
+
+- Implemented a 30-minute idle session expiry in addition to the existing 8-hour absolute session lifetime.
+- Added a 5-minute activity-touch interval to reduce spreadsheet writes. Successful session resolution updates only `last_seen_at` when the interval has elapsed.
+- The resolver does not acquire ScriptLock for the activity touch. This is deliberate because session resolution is also called from revocation paths that already hold ScriptLock; reacquiring it would risk lock contention/deadlock. The touch writes only column 8 and does not alter the revocation column.
+- Existing session rows with an empty `last_seen_at` use `issued_at` as the compatibility fallback. Invalid timestamps and activity timestamps more than 60 seconds in the future fail closed with `SESSION_ACTIVITY_INVALID`.
+- Added runtime contract coverage for the 30-minute idle threshold and activity refresh after the 5-minute touch interval.
+- CI #1365 passed for implementation commit `0290b22d3448d4ee54c6a9b63f0c945d020e8bb9`. CI #1367 passed for the combined runtime test correction commit `0dd58d88f329b29e8759b813c65b99c4bab5097b`.
+- CI #1366 failed because the test attempted to access a top-level `const` through the VM context object. The test was corrected to read the lexical binding with `vm.runInContext`; no production code rollback was needed.
+- G3 is improved but not closed: browser idle/expiry behavior, multi-tab logout, storage-unavailable handling, and deployed UAT evidence remain unverified.
+- No production deployment, Script Properties change, or canonical dataset mutation was performed.
