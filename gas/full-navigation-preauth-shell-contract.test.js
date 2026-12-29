@@ -43,6 +43,11 @@ assert(html.includes("call('redeemGoogleInvitationV1',invitationToken,response.c
 assert(html.includes("setGatewaySessionV1(result.session)"),'successful invitation redemption stores the opaque session');
 assert(html.includes("clearGatewaySessionV1();\n  window.location.reload();"),'logout clears the tab-scoped Gateway session');
 assert(html.includes("await callGatewayV1('identityGatewayLogoutV1')"),'logout revokes the session server-side before clearing browser state');
+assert(html.includes('id="identityInvitationAdmin"'),'ADMIN invitation management panel exists');
+assert(html.includes("call('adminCreateInvitationV1',email,displayName,role)"),'ADMIN invitation panel calls the protected Gateway invitation endpoint');
+assert(html.includes("dailyPermissions.includes('admin.users')"),'ADMIN invitation panel is permission-gated');
+assert(html.includes('Token berlaku')&&html.includes('tidak ditampilkan di layar'),'invitation token is not exposed in the admin UI');
+
 assert(html.includes("if(!/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/.test(message))"),'logout does not silently discard the browser token when server revocation fails');
 
 assert(html.includes('/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/'),'expired and revoked sessions return to the login gate');
