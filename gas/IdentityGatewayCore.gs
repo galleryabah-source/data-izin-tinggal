@@ -276,6 +276,7 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   // Static registry generated from the reviewed RPC manifest. Every handler
   // is still authorized against its own manifest policy before invocation.
   const handlers = Object.freeze({
+    identityGatewayLogoutV1:function(){return identityGatewayLogoutV1_(sessionToken);},
     getGoogleIdentityClientConfigV1:function(){if(typeof getGoogleIdentityClientConfigV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getGoogleIdentityClientConfigV1.apply(null,arguments);},
     beginGoogleIdentitySignInV1:function(){if(typeof beginGoogleIdentitySignInV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return beginGoogleIdentitySignInV1.apply(null,arguments);},
     redeemGoogleInvitationV1:function(){if(typeof redeemGoogleInvitationV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return redeemGoogleInvitationV1.apply(null,arguments);},
@@ -397,6 +398,11 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   } finally {
     INTAL_RPC_IDENTITY_CONTEXT_V1_ = previousContext;
   }
+}
+
+function identityGatewayLogoutV1_(sessionToken) {
+  const result = identityGatewayRevokeSessionV1_(sessionToken,sessionToken);
+  return {ok:true,revokedAt:result.revokedAt || null,alreadyRevoked:!!result.alreadyRevoked};
 }
 
 function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) {
