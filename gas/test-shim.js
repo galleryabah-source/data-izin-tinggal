@@ -466,7 +466,7 @@ assert(!publicTv.includes('source_url') && !publicTv.includes('office_key') && !
 assert(codeGs.includes("readCacheKey_('running-text-active')") && codeGs.includes('readCachePut_(cacheKey,result,10)'), 'TV running text read path uses bounded cache');
 assert(codeGs.includes("const allowedViews=['daily','tv','tv-mobile','kanwil']") && codeGs.includes("const file=resolvedView==='tv'?'tv':resolvedView==='tv-mobile'?'tv-mobile':resolvedView==='kanwil'?'KanwilEntry':'index'") && codeGs.includes('createTemplateFromFile(file)'), 'doGet allowlists views, preserves TV templates, and serves the Kanwil entry template separately');
 const doGetStart=codeGs.indexOf('function doGet(e){');
-const doGetEnd=codeGs.indexOf('\\nfunction setupApp_()',doGetStart);
+const doGetEnd=codeGs.indexOf('function setupApp_()',doGetStart);
 const doGetSource=codeGs.slice(doGetStart,doGetEnd);
 assert(doGetSource.includes("const allowedViews=['daily','tv','tv-mobile','kanwil']") && !doGetSource.includes("requirePermission_('daily.read')") && codeGs.includes("function getDailyBootstrap(){const u=requirePermission_('daily.read');") && codeGs.includes("function getBootstrap(){const u=requireBackOfficeAccess_();"), 'Daily route renders a public shell while data bootstraps remain server-authorized');
 assert(codeGs.includes('function getBootstrap(){const u=requireBackOfficeAccess_();'), 'Back-office bootstrap is server-gated');
