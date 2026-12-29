@@ -433,40 +433,46 @@ function callWithTimeout(fn,timeoutMs,...args){return Promise.race([call(fn,...a
 function setLoading(active,message){document.querySelectorAll('.filterbar button,.filterbar select,.top-service button').forEach(el=>el.disabled=active);document.getElementById('mapStatus').textContent=message||'Memuat data...';}function setBackOfficePage(targetId){
   const main=document.querySelector('main.content');
   if(!main)return;
+  // Route by actual direct children. Avoid :scope selectors because Apps Script
+  // HtmlService iframe/browser combinations have shown inconsistent behavior.
+  const children=Array.from(main.children);
   const pageHead=document.getElementById('dashboard');
-  const filterbar=main.querySelector(':scope > .filterbar');
-  const kpis=main.querySelector(':scope > .kpis');
-  const analysis=main.querySelector(':scope > .analysis');
+  const filterbar=children.find(el=>el.classList.contains('filterbar'));
+  const kpis=children.find(el=>el.classList.contains('kpis'));
+  const analysis=children.find(el=>el.classList.contains('analysis'));
   const serviceDistribution=document.getElementById('serviceDistributionSection');
-  const directSections=[...main.querySelectorAll(':scope > section.card')];
-  const hideAll=[pageHead,filterbar,kpis,analysis,serviceDistribution,...directSections].filter(Boolean);
-  hideAll.forEach(el=>el.classList.add('page-view-hidden'));
+  const directSections=children.filter(el=>el.tagName==='SECTION');
+  children.forEach(el=>el.style.setProperty('display','none','important'));
+  children.forEach(el=>el.classList.add('page-view-hidden'));
   if(analysis){
-    analysis.classList.remove('page-view-hidden','show-map','show-analytics');
-    analysis.classList.add('page-view-hidden');
+    analysis.classList.remove('show-map','show-analytics','page-single');
+    analysis.style.setProperty('display','none','important');
   }
   if(targetId==='dashboard'){
-    [pageHead,filterbar,kpis,serviceDistribution].filter(Boolean).forEach(el=>el.classList.remove('page-view-hidden'));
+    [pageHead,filterbar,kpis,analysis,serviceDistribution].filter(Boolean).forEach(el=>{
+      el.classList.remove('page-view-hidden');
+      el.style.removeProperty('display');
+    });
+    if(analysis)analysis.classList.remove('page-single','show-map','show-analytics');
     return;
   }
-  if(targetId==='mapSection'){
+  if(targetId==='mapSection'||targetId==='analytics'){
     if(analysis){
       analysis.classList.remove('page-view-hidden');
-      analysis.classList.add('page-single','show-map');
+      analysis.style.removeProperty('display');
+      analysis.classList.add('page-single',targetId==='mapSection'?'show-map':'show-analytics');
     }
-    const map=document.getElementById('map');
-    if(map&&mapInstance)window.setTimeout(()=>mapInstance.invalidateSize(),80);
-    return;
-  }
-  if(targetId==='analytics'){
-    if(analysis){
-      analysis.classList.remove('page-view-hidden');
-      analysis.classList.add('page-single','show-analytics');
+    if(targetId==='mapSection'){
+      const map=document.getElementById('map');
+      if(map&&mapInstance)window.setTimeout(()=>mapInstance.invalidateSize(),80);
     }
     return;
   }
   const target=document.getElementById(targetId);
-  if(target)target.classList.remove('page-view-hidden');
+  if(target&&target.parentElement===main){
+    target.classList.remove('page-view-hidden');
+    target.style.removeProperty('display');
+  }
 }
 function toggleMobileNav(){const el=document.getElementById('mobileNavBackdrop');if(el)el.classList.toggle('open');}
 function closeMobileNav(){const el=document.getElementById('mobileNavBackdrop');if(el)el.classList.remove('open');}
