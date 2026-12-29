@@ -26,6 +26,7 @@ assert(ui.includes('refreshBackupReconciliation()'),'Recovery Center exposes exp
 assert(ui.includes('backupReconciliationItems'),'Recovery Center renders reconciliation findings');
 assert(ui.includes('x.auditCorrelation'),'Recovery Center displays audit correlation summary');
 assert(ui.includes('r.filesVisited||0')&&ui.includes('5.000 file'),'Recovery Center reports bounded Drive scan coverage and truncation');
+assert(ui.includes('aq.identityMismatchCount||0')&&ui.includes('konflik identitas'),'Recovery Center surfaces conflicting audit identity count');
 
 const manifestStart=source.indexOf('function assessBackupSnapshotManifestV1_(');
 const manifestEnd=source.indexOf('\nfunction ',manifestStart+10);

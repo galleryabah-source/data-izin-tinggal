@@ -522,3 +522,8 @@ Code/test head `9791630a02b69122268e3a0caa6fd69b747e1b19`:
 - Deploy Google Apps Script run [52420328198](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52420328198): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
 
 The preceding attempt at code/test head `e8d2f709317f85a1204f62fb9f9f7af6cddcdc2f` failed because the isolated contract harness did not inject the canonical UUID validator dependency. The harness was corrected; the latest full CI is green. No production data or historical audit rows were changed.
+
+
+## Audit identity conflict visibility — 2026-12-29
+
+The Recovery Center status line now exposes the `identityMismatchCount` from the reconciliation API as "konflik identitas", alongside empty and duplicate audit event IDs. The UI contract asserts the new field is rendered so conflicting audit joins are visible to operators.
