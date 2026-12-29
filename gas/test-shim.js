@@ -195,7 +195,7 @@ const passportMapped=sourcePure.canonicalizeSourceHeaders_(['Periode','Kantor Im
 assert(JSON.stringify(passportMapped)===JSON.stringify(['periode','kantor_imigrasi','biasa_24','biasa_48','elektronik_48','e_polikarbonat','total']),'Passport source headers map to canonical contract');
 const residenceMapped=sourcePure.canonicalizeSourceHeaders_(['Periode','Kantor','BVK','VOA','ITK','ITK Peralihan','ITAS','ITAP','ITKT','ITK ke ITAS','ITAS ke ITAP','ABG','EPO','IMK','SKIM','Total']);
 assert(residenceMapped[0]==='periode'&&residenceMapped[1]==='kantor_imigrasi'&&residenceMapped[3]==='voa'&&residenceMapped[9]==='alih_status_itk_ke_itas'&&residenceMapped[10]==='alih_status_itas_ke_itap','Residence source headers map to canonical contract');
-assert(sourceConnector.includes("SpreadsheetApp.openById"),'Google source connector reads by spreadsheet ID');
+assert(sourceConnector.includes('identityGatewayOpenBusinessSpreadsheetByIdV1_(spreadsheetId)'),'Google source connector reads by spreadsheet ID through the guarded storage helper');
 assert(sourceConnector.includes('function resolveConfiguredGoogleSourceSpreadsheetId_'), 'Google source connector has a server-side spreadsheet allowlist resolver');
 assert(sourceConnector.includes("throw new Error('SOURCE_SPREADSHEET_NOT_ALLOWLISTED')"), 'Google source connector rejects caller-supplied spreadsheet IDs outside the configured source registry');
 assert((sourceConnector.match(/resolveConfiguredGoogleSourceSpreadsheetId_\(p,configured\)/g)||[]).length===2, 'Both source sheet listing and source matrix reads enforce the spreadsheet allowlist');
