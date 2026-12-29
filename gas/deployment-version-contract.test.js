@@ -38,7 +38,8 @@ assert.deepEqual(matchingRows(sample,'MissingDeployment'),[],'missing deployment
 const versionOne=parse('- AKfycbProductionDeployment @1');
 assert.equal(versionOne,'1');
 assert.notEqual(parse('- AKfycbProductionDeployment @12'),versionOne,'numeric version comparison must not accept @12 for target 1');
-assert(workflow.includes('[ "$deployed_version" != "$APPS_SCRIPT_VERSION" ]'),'post-deploy check compares the exact numeric version');
+assert(workflow.includes('[ "$deployed_version" = "$APPS_SCRIPT_VERSION" ]'),'post-deploy retry accepts only the exact numeric version');
+assert(workflow.includes('for attempt in 1 2 3 4 5 6; do') && workflow.includes('sleep 2'),'post-deploy mapping verification retries bounded propagation delay without weakening identity checks');
 const parseShellVersion=(mapping)=>{
   const script=String.raw`line="$MAPPING"; printf '%s\n' "$line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\1/p'`;
   const run=spawnSync('bash',['-c',script],{encoding:'utf8',env:{...process.env,MAPPING:mapping}});
