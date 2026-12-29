@@ -533,15 +533,15 @@ async function initGatewayLoginV1(){
   const invitation=document.getElementById('gatewayInvitationToken');
   const invitationToken=String(invitation&&invitation.value||'').trim();
   const host=document.getElementById('googleSignInButton');
+  if(invitation&&!invitation.dataset.gatewayBound){
+    invitation.dataset.gatewayBound='1';
+    invitation.addEventListener('change',initGatewayLoginV1);
+    invitation.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();initGatewayLoginV1();}});
+  }
   if(!invitationToken){
     INTAL_GATEWAY_NONCE_V1='';
     if(host)host.innerHTML='';
     showGatewayLoginV1('Masukkan token undangan terlebih dahulu. Nonce login hanya diterbitkan untuk undangan yang masih berlaku.',false);
-    if(invitation&&!invitation.dataset.gatewayBound){
-      invitation.dataset.gatewayBound='1';
-      invitation.addEventListener('change',initGatewayLoginV1);
-      invitation.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();initGatewayLoginV1();}});
-    }
     return;
   }
   showGatewayLoginV1('Memeriksa undangan dan menyiapkan Google Sign-In...',false);
