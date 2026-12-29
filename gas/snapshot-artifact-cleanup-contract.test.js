@@ -48,7 +48,7 @@ for (const name of ['createResidencePermitSnapshotLocked_']) {
   const creator=body(name);
   assert(creator.includes('backup=SpreadsheetApp.create(filename);'),'Spreadsheet creation is inside cleanup guard');
   assert(creator.includes("+'_'+snapshotId;"),'snapshot filename includes unique logical UUID');
-  assert(creator.includes('invalidateSnapshotArtifactV1_({manifest,backupId,filename,datasetKey,snapshotId,rowCount}'),'cleanup receives unique filename fallback');
+  assert(creator.includes('invalidateSnapshotArtifactV1_({manifest,backupId,filename,folderId:cfg.folderId,datasetKey,snapshotId,rowCount}'),'cleanup receives unique filename fallback and configured folder');
 }
 
 function bodyFrom(src,name){
