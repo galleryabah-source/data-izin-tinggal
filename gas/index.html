@@ -1049,8 +1049,24 @@ async function boot(){
     if(dailyPermissions.includes('audit.read')){document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='');await refreshAudit();await refreshDatasetHealth();}
     else{document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='none');}
     await refreshDashboard();refreshRegistry();
-    if(dailyPermissions.includes('daily.read')){document.querySelectorAll('[data-target="dailyInputSection"]').forEach(el=>el.style.display='');await refreshDailyInput();}
-    else{document.querySelectorAll('[data-target="dailyInputSection"]').forEach(el=>el.style.display='none');}
+    const dailyNav=document.querySelectorAll('[data-target="dailyInputSection"]');
+    if(dailyPermissions.includes('daily.read')){
+      dailyNav.forEach(el=>el.style.display='');
+      // Daily Input is a separate page. Do not bootstrap or reveal its workspace
+      // while the active route is the dashboard or another back-office module.
+      const activeRoute=window.location.hash.replace(/^#/,'')||'dashboard';
+      if(activeRoute==='dailyInputSection'){
+        setBackOfficePage('dailyInputSection');
+        await refreshDailyInput();
+      }else{
+        const dailySection=document.getElementById('dailyInputSection');
+        if(dailySection)dailySection.classList.add('page-view-hidden');
+      }
+    }else{
+      dailyNav.forEach(el=>el.style.display='none');
+      const dailySection=document.getElementById('dailyInputSection');
+      if(dailySection)dailySection.classList.add('page-view-hidden');
+    }
   }catch(e){
     const msg='Dashboard gagal dimuat: '+(e&&e.message?e.message:String(e));
     document.getElementById('user').innerHTML='<span class="error">ERROR</span>';
