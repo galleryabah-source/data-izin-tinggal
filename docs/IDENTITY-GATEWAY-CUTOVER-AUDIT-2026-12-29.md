@@ -230,3 +230,8 @@ The coverage test proves presence of a contract case, not that every contract ex
 - These are executable source/runtime-in-VM contracts, not live Apps Script production or browser automation evidence.
 - Real Apps Script concurrent execution behavior, Gmail/OAuth configuration, UAT/production separation, and end-to-end public endpoint responses still require authorized runtime verification.
 - No production deployment, Script Properties change, or canonical monthly dataset mutation.
+
+### Public GIS reference integrity
+- Extended the public response projection contract to require unique service-point IDs, paired latitude/longitude values, geographic coordinate bounds, HTTPS map links, nonnegative numeric capacity, and nonnegative integer booth counts.
+- Points marked `PENDING_COORDINATE` must have null coordinates; the public layer does not invent GIS positions.
+- CI #1388 passed for `e46ec65deee1a97866ee58a464ae42b3f0974b4c`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52520236240
