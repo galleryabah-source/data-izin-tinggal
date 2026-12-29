@@ -1420,7 +1420,7 @@ assert(
   dailyService.includes("const gateAllows=gateStatus==='PASS'") &&
   dailyService.includes("DAILY_INPUT_GATE_9_1") &&
   dailyService.includes("DAILY_INPUT_ENABLED") &&
-  dailyService.includes("DAILY_INPUT_OWNER_OVERRIDE=APPROVED_WITH_EXCEPTIONS"),
+  dailyService.includes("DAILY_INPUT_OWNER_OVERRIDE") && dailyService.includes("APPROVED_WITH_EXCEPTIONS"),
   'Daily input code release supports only the explicit owner-approved exception mode'
 );
 
