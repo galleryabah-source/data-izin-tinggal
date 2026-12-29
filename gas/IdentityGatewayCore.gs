@@ -401,6 +401,10 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   }
 }
 
+function identityGatewayLogoutV1() {
+  throw new Error('RPC_REQUIRES_GATEWAY_DISPATCH');
+}
+
 function identityGatewayLogoutV1_(sessionToken) {
   const result = identityGatewayRevokeSessionV1_(sessionToken,sessionToken);
   return {ok:true,revokedAt:result.revokedAt || null,alreadyRevoked:!!result.alreadyRevoked};
