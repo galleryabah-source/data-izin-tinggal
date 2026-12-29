@@ -197,6 +197,7 @@ function identityGatewayIssueSessionV1_(identity) {
 }
 
 function identityGatewayReadRolePermissionsV1_(role) {
+  if (typeof ensureDailyPermissionMigration_ === 'function') ensureDailyPermissionMigration_();
   if (typeof ensureBackOfficePermissionMigration_ === 'function') ensureBackOfficePermissionMigration_();
   const normalized = String(role || '').trim().toUpperCase();
   if (!normalized) throw new Error('SESSION_ROLE_INVALID');
