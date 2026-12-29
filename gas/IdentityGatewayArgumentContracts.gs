@@ -35,10 +35,40 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     str(v.contractVersion,1,64,false);
     if (v.lateEntryReason !== undefined) str(v.lateEntryReason,0,2000,false);
   };
+  const sourcePayload = (v,requireSheet) => {
+    obj(v,['datasetKey','spreadsheetId','sheetName','sourcePeriod','maxRows','maxColumns'],2048,false);
+    if (!['RESIDENCE_PERMIT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY'].includes(v.datasetKey)) fail();
+    if (v.spreadsheetId !== undefined && v.spreadsheetId !== null) {
+      str(v.spreadsheetId,20,120,false);
+      if (!/^[A-Za-z0-9_-]{20,120}$/.test(v.spreadsheetId)) fail();
+    }
+    if (requireSheet) str(v.sheetName,1,120,false);
+    else str(v.sheetName,0,120,true);
+    if (v.sourcePeriod !== undefined && v.sourcePeriod !== null) str(v.sourcePeriod,1,32,false);
+    ['maxRows','maxColumns'].forEach(k => {
+      if (v[k] !== undefined && (!Number.isSafeInteger(v[k]) || v[k] < 1 || v[k] > (k === 'maxRows' ? 10020 : 100))) fail();
+    });
+  };
   const sourceFactsKeys = ['quotaMPaspor','mPaspor','walkIn','priorityHumanRights','acceleration','bapService','totalApplications','totalIssuance','issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'];
   const sourceMapKeys = ['productKey','quantity','productQuantities'];
   const productQuantityKeys = ['issuanceBiasa24','issuanceBiasa48','issuanceElektronik48','issuanceEPolikarbonat'];
   switch (rpcName) {
+    case 'previewImport':
+    case 'commitImport':
+      exact(1); str(args[0],1,1500000,false); return;
+    case 'listGoogleSourceSheets':
+      exact(1); sourcePayload(args[0],false); return;
+    case 'previewGoogleSourceImport':
+    case 'commitGoogleSourceImport':
+      exact(1); sourcePayload(args[0],true); return;
+    case 'getBackupSnapshotReconciliationPreviewV1':
+      exact(0); return;
+    case 'verifyBackupRecoverySnapshotV1':
+      exact(2);
+      if (!['RESIDENCE_PERMIT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY_2025'].includes(args[0])) fail();
+      str(args[1],20,120,false);
+      if (!/^[A-Za-z0-9_-]{20,120}$/.test(args[1])) fail();
+      return;
     case 'getDailyInputPolicyV1':
     case 'listDailyInputOffices':
       exact(0); return;
