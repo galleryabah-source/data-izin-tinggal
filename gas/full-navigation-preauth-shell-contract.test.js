@@ -67,7 +67,7 @@ assert(html.includes("call('adminCreateInvitationV1',email,displayName,role)"),'
 assert(html.includes("dailyPermissions.includes('admin.users')"),'ADMIN invitation panel is permission-gated');
 assert(html.includes('Token berlaku')&&html.includes('tidak ditampilkan di layar'),'invitation token is not exposed in the admin UI');
 
-assert(html.includes("if(!/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/.test(message))"),'logout does not silently discard the browser token when server revocation fails');
+assert(html.includes("if(!isTerminalGatewaySessionErrorV1(message))"),'logout does not silently discard the browser token when server revocation fails');
 
 assert(html.includes('/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/'),'expired and revoked sessions return to the login gate');
 assert(html.includes("if(TV_MODE){tvStart();}else{initSidebarNavigation();if(getGatewaySessionV1()){boot();}else{initGatewayLoginV1();}}"),'back-office app requires a Gateway session before boot while TV remains a separate route');
