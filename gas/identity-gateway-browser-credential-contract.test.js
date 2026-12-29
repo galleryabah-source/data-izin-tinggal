@@ -22,9 +22,9 @@ assert.match(block,/google\.accounts\.id\.initialize\(\{client_id:config\.client
 assert.match(block,/call\('redeemGoogleInvitationV1',invitationToken,response\.credential,INTAL_GATEWAY_NONCE_V1\)/,
   'Google ID token, invitation token, and nonce are sent only to the redemption RPC');
 assert.match(block,/call\\('beginGoogleIdentitySignInV1',invitationToken\\)/,
-  'A sign-in nonce is requested only after the browser supplies an invitation token');
+assert.match(block,/call\('beginGoogleIdentitySignInV1',invitationToken\)/,
 assert.match(block,/Masukkan token undangan terlebih dahulu\\. Nonce login hanya diterbitkan untuk undangan yang masih berlaku\\./,
-  'The login UI explains that a valid invitation is required before Google sign-in');
+assert.match(block,/Masukkan token undangan terlebih dahulu\. Nonce login hanya diterbitkan untuk undangan yang masih berlaku\./,
 assert.match(block,/setGatewaySessionV1\(result\.session\)/,
   'Browser stores only the server-issued session after successful redemption');
 assert.match(block,/INTAL_GATEWAY_NONCE_V1='';/,
