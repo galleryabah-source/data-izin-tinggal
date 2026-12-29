@@ -13,10 +13,10 @@ for(const name of expected){
   assert(gateway.includes(name+':function('),name+' is registered in the static Gateway dispatcher');
 }
 function sourceBlock(source,name){
-  const next=source.indexOf('\nfunction ',start+10);
+  const publicEndpointNextBoundary=source.indexOf('\nfunction ',start+10);
   assert(start>=0,'Missing endpoint source: '+name);
   const next=source.indexOf('\\nfunction ',start+10);
-  return source.slice(start,next<0?source.length:next);
+  return source.slice(start,publicEndpointNextBoundary<0?source.length:publicEndpointNextBoundary);
 }
 const mutationPrimitives=['.appendRow(','.setValue(','.setValues(','.deleteRow(','.insertRow(','.deleteRows(','.insertRows(','.clearContent(','.clearContents(','.remove(','.trash(','MailApp.sendEmail(','GmailApp.sendEmail(','DriveApp.createFile(','DriveApp.createFolder('];
 
