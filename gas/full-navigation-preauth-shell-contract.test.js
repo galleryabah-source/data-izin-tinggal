@@ -55,6 +55,13 @@ assert(html.includes("call('redeemGoogleInvitationV1',invitationToken,response.c
 assert(html.includes("setGatewaySessionV1(result.session)"),'successful invitation redemption stores the opaque session');
 assert(html.includes("clearGatewaySessionV1();\n  window.location.reload();"),'logout clears the tab-scoped Gateway session');
 assert(html.includes("await callGatewayV1('identityGatewayLogoutV1')"),'logout revokes the session server-side before clearing browser state');
+assert(html.includes("const INTAL_GATEWAY_SESSION_CHANNEL_V1='intal-gateway-session-events-v1'"),'browser tabs share a token-free session termination channel');
+assert(html.includes("channel.postMessage({type:'session-ended',reason:String(reason||'ended')})"),'logout broadcasts only a session-ended event, never the session token');
+assert(html.includes("event.data.type==='session-ended'"),'other active tabs clear their tab-scoped session when logout is broadcast');
+assert(html.includes("SESSION_IDLE_EXPIRED|USER_INACTIVE|ACTIVITY_INVALID"),'idle-expired and invalid-activity sessions are treated as terminal');
+assert(html.includes("broadcastGatewaySessionEndedV1('logout')"),'successful logout notifies other browser tabs');
+assert(html.includes("if(isTerminalGatewaySessionErrorV1(e))"),'terminal session failures from any protected RPC clear browser state and notify other tabs');
+
 assert(html.includes('id="identityInvitationAdmin"'),'ADMIN invitation management panel exists');
 assert(html.includes("call('adminCreateInvitationV1',email,displayName,role)"),'ADMIN invitation panel calls the protected Gateway invitation endpoint');
 assert(html.includes("dailyPermissions.includes('admin.users')"),'ADMIN invitation panel is permission-gated');
