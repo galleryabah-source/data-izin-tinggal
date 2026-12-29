@@ -564,3 +564,14 @@ Earlier CI attempts exposed outdated source assertions and a newline escape defe
 ## Compensation evidence completeness — 2026-12-29
 
 Rollback/cleanup is no longer reported as fully successful merely because the Drive artifact was trashed. The compensation result now records three independent outcomes: manifest invalidation, failure-audit persistence, and artifact cleanup. The caller reports a completed rollback only when all applicable outcomes succeed. If the file was removed but the failure audit or manifest marker could not be persisted, the operation is reported as reconciliation-required rather than a clean rollback. This closes the prior false-positive "rolled back" outcome when audit persistence silently failed.
+
+
+## CI result — compensation evidence completeness — 2026-12-29
+
+The invalidation helper now returns independent `manifestMarked`, `auditRecorded`, and `cleanupSucceeded` outcomes. A rollback is described as complete only when all applicable outcomes are true. This prevents an artifact cleanup from being reported as a full rollback when the failure audit or manifest status could not be persisted. The failure path now retains the unique filename when the Drive ID is unavailable.
+
+Code/test head `0a07d57aaa9c43e4ce5453e464c9aa59ac0839d9`:
+- RPC Security Contract run [52421889984](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52421889984): full repository test suite **success**.
+- Deploy Google Apps Script run [52421890005](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52421890005): validation and full `npm test` **success**; production deployment job **skipped** for pull-request event.
+
+A prior intermediate attempt at head `ae95eb36ae6dff55d8efefdf8fa808ebf07f0f68` failed because the finalizer test harness had not yet injected the new completion classifier. The harness was corrected and the subsequent complete test run passed. No production data or files were modified.
