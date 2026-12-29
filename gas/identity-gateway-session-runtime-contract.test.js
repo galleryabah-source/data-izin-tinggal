@@ -65,6 +65,8 @@ context.redeemGoogleInvitationV1=()=>({ok:true});
 context.getBootstrap=()=>({user:vm.runInContext('requireBackOfficeAccess_()',context)});
 context.getDailyBootstrap=()=>({user:vm.runInContext("requirePermission_('daily.read')",context)});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'Auth.gs'),'utf8'),context);
+context.ensureDailyPermissionMigration_=()=>{};
+context.ensureBackOfficePermissionMigration_=()=>{};
 vm.runInContext(fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8'),context);
 const gatewayCoreSource=fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8');
 assert.equal((gatewayCoreSource.match(/identityGatewayLogoutV1:function\(\)/g)||[]).length,1,'logout handler is registered exactly once in the static dispatcher');
