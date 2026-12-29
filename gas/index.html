@@ -464,7 +464,7 @@ function call(fn,...args){return new Promise((resolve,reject)=>google.script.run
 function callWithTimeout(fn,timeoutMs,...args){return Promise.race([call(fn,...args),new Promise((_,reject)=>setTimeout(()=>reject(new Error('TIMEOUT: '+fn+' > '+Math.round(timeoutMs/1000)+' detik')),timeoutMs))]);}
 function setLoading(active,message){document.querySelectorAll('.filterbar button,.filterbar select,.top-service button').forEach(el=>el.disabled=active);document.getElementById('mapStatus').textContent=message||'Memuat data...';}function setBackOfficePage(targetId){
   const main=document.querySelector('main.content');
-  if(!main)return;
+  if(!main)return false;
   // Route by actual direct children. Avoid :scope selectors because Apps Script
   // HtmlService iframe/browser combinations have shown inconsistent behavior.
   const children=Array.from(main.children);
@@ -486,7 +486,7 @@ function setLoading(active,message){document.querySelectorAll('.filterbar button
       el.style.removeProperty('display');
     });
     if(analysis)analysis.classList.remove('page-single','show-map','show-analytics');
-    return;
+    return true;
   }
   if(targetId==='mapSection'||targetId==='analytics'){
     if(analysis){
@@ -498,7 +498,7 @@ function setLoading(active,message){document.querySelectorAll('.filterbar button
       const map=document.getElementById('map');
       if(map&&mapInstance)window.setTimeout(()=>mapInstance.invalidateSize(),80);
     }
-    return;
+    return true;
   }
   const target=document.getElementById(targetId);
   if(target){
