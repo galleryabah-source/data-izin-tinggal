@@ -37,6 +37,9 @@ assert(ui.includes('id="dailyIssuanceProduct"')&&ui.includes('dailyApplyIssuance
 assert(ui.includes('dailyIssuanceMapping'),'UI retains selected issuance mapping');
 assert(append.includes('DAILY_SOURCE_ISSUANCE_PRODUCT_REQUIRED'),'server requires product selection when issuance is positive');
 assert(append.includes('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH'),'server checks mapped issuance quantity matches daily product measure');
+assert(append.includes('Number(sourceMapping.quantity)!==issuanceQuantity'),'server checks selected mapping quantity matches reviewed source total');
+assert(append.includes('serviceActivity:{mPaspor:reviewed.mPaspor'),'evidence preserves service activity independently');
+assert(append.includes('passportIssuance:{total:issuanceQuantity,productKey:productKey||null,mapped:!!productKey&&issuanceQuantity!==null}'),'evidence records issuance product mapping separately');
 assert(append.includes('passportIssuance:{total:issuanceQuantity,productKey:productKey||null,mapped:!!productKey&&issuanceQuantity!==null}'),'evidence separates issuance from service channels');
 assert(ui.includes('Simpan Draft terlebih dahulu agar teks sumber asli tercatat sebagai bukti.'),'submission requires source evidence to be saved first');
 console.log('Daily Input source evidence and clipboard workflow contract: PASS');
