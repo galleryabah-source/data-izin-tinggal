@@ -105,6 +105,16 @@ sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
 vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
 assert(Date.parse(sheets.IDENTITY_SESSIONS.values[1][7])>=now-1000,'normal touch still refreshes after the locked re-read');
 
+// Internal callers that already hold ScriptLock explicitly skip nested touch locking.
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-6*60*1000).toISOString();
+let nestedLockAttempted=false;
+onLockWait=()=>{nestedLockAttempted=true;};
+vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+',{skipTouch:true})',context);
+onLockWait=null;
+assert.equal(nestedLockAttempted,false,'skipTouch avoids nested ScriptLock acquisition for locked administrative revalidation');
+assert.equal(Date.parse(sheets.IDENTITY_SESSIONS.values[1][7]),now-6*60*1000,'skipTouch does not mutate session activity');
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-1*60*1000).toISOString();
+
 // Idle expiry is independent from the absolute eight-hour expiry.
 sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-31*60*1000).toISOString();
 assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_IDLE_EXPIRED/);
