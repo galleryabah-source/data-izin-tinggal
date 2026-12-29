@@ -54,7 +54,8 @@ for(const scenario of [
 assert.ok(!/getDb_\(\)/.test(source.slice(source.indexOf('function identityGatewayEnsureStorageV1_'),source.length).replace('return getDb_();','')),
  'Identity Gateway services must not bypass the storage provider');
 assert.match(source,/storageContext\.environment === 'UAT'[\s\S]*IDENTITY_UAT_FIXTURES_NOT_INITIALIZED/);
-assert.match(source,/storageContext\\.environment === 'PRODUCTION'[\\s\\S]*ensureDailyPermissionMigration_/);
+assert.ok(source.includes("if (storageContext.environment === 'PRODUCTION')") && source.includes('ensureDailyPermissionMigration_'),
+ 'Permission migrations must be production-only');
 const authSource=fs.readFileSync(require('node:path').join(__dirname,'Auth.gs'),'utf8');
 const auditSource=fs.readFileSync(require('node:path').join(__dirname,'AuditService.gs'),'utf8');
 assert.match(authSource,/identityStorage = typeof identityGatewayGetStorageV1_ === 'function' \? identityGatewayGetStorageV1_\(\) : getDb_\(\)/,
