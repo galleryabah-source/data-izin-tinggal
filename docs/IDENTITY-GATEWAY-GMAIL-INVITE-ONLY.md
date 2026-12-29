@@ -265,3 +265,18 @@ CI on code commit `5f836237f6402514a9edb98ad7b2fbe2cafabe0a`:
 - Production deployment: SKIPPED (pull request)
 
 This verifies source contracts only. Real Google Sign-In, OAuth origin configuration, invitation email delivery, and Apps Script runtime behavior still require isolated runtime verification before production cutover.
+
+### ADMIN invitation management and final lifecycle contract — 2026-12-29
+
+Added protected `adminCreateInvitationV1` to the manifest and static dispatcher. It requires `admin.users`, and its internal operation revalidates the session and ADMIN role under Script Lock. Routine invitations may grant only SUPERVISOR, OPERATOR, VIEWER, or AUDITOR; ADMIN cannot be granted through this flow. Invitation tokens are delivered to the recipient mailbox and are not returned to the admin browser.
+
+Added an ADMIN-only invitation panel in the back-office UI with email, display name, and role fields. The panel is revealed only when the authenticated session has `admin.users`. It reports delivery status without exposing the one-time token.
+
+The browser logout now uses the self-scoped Gateway endpoint to revoke the server session before clearing tab storage. Direct calls to the logout endpoint are rejected unless routed through the Gateway dispatcher.
+
+CI on code commit `e7c4696f7ee5d3d69483a77d8ec46a1e24cfe3e6`:
+- RPC Security Contract: PASS
+- Google Apps Script validation: PASS
+- Production deployment: SKIPPED (pull request)
+
+Runtime OAuth configuration, actual Gmail delivery, browser login, and end-to-end module verification remain outstanding. Do not merge or deploy until those runtime checks and release approvals are completed.
