@@ -1441,7 +1441,7 @@ async function boot(){
       showBootStatus('Akses halaman '+activeRoute+' ditolak. Dialihkan ke Dashboard.',true);
       navigateTo(null,'dashboard');
     }
-    if(activeRoute!=='dashboard')loadBackOfficeRouteDataV1_(activeRoute);
+    if(!['dashboard','dailyInputSection','registrySection','tvContentSection','healthSection','auditSection'].includes(activeRoute))loadBackOfficeRouteDataV1_(activeRoute);
     // Permission-gated modules are revealed synchronously. Their data loaders
     // are independent so one optional service cannot abort the entire workspace.
     document.querySelectorAll('[data-target="adminSection"]').forEach(el=>el.style.display=dailyPermissions.includes('dataset.import')?'':'none');
