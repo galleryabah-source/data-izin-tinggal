@@ -157,3 +157,11 @@ The coverage test proves presence of a contract case, not that every contract ex
 - A static scan of literal RPC calls in `gas/index.html` found 12 distinct literal RPC names and no missing manifest or argument-contract entries. The two dynamically selected export names are the known residence and passport export RPCs and both have contracts. This is a bounded source scan, not exhaustive runtime callsite evidence.
 - G4 still has a test-coverage gap: the manifest exposes `getPublicTvMpasporQuota` as public read-only, while the current public endpoint mutation assertion list covers ten other named TV adapters. The quota endpoint's implementation file and output minimization need separate inspection and explicit test coverage before G4 can close.
 - G3 remains open because idle timeout is not implemented, and UAT lifecycle scenarios have not been executed. No idle-timeout policy, session schema change, production deployment, or production data mutation was made.
+
+## 2026-12-29 follow-up — public M-Paspor quota boundary
+
+- Inspected `gas/MpasporQuotaService.gs` and located `getPublicTvMpasporQuota()`, which reads the quota dashboard and verified office-reference rows, then returns explicit office and marker projections.
+- Extended the public read-only source contract test to include this endpoint. It now asserts no known spreadsheet mutation methods, no protected mutation RPC calls, and no direct return of the internal dashboard object.
+- CI run #1358 passed for commit `696d3d9fa3cf248b1b66720b4fb74e9df2001e3b`; the repository test suite completed successfully.
+- The previously identified static test coverage gap for `getPublicTvMpasporQuota` is closed. G4 remains open for deployed/runtime evidence and deeper output-minimization verification; a source-level projection assertion is not a substitute for runtime inspection of actual returned data.
+- No production deployment, production configuration change, or canonical dataset mutation was performed.
