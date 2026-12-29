@@ -661,6 +661,7 @@ function loadBackOfficeRouteDataV1_(targetId){
     dashboard:{permission:'dashboard.read',load:refreshDashboard},
     mapSection:{permission:'map.read',load:refreshMap},
     drilldownSection:{permission:'dataset.read',load:refreshDrilldown},
+    adminSection:{permission:'dataset.import',load:setImportSourceMode},
     analytics:{permission:'dashboard.read',load:refreshCrossServiceReport},
     annualAnalyticsSection:{permission:'dashboard.read',load:refreshPassportYoy},
     mpasporQuotaSection:{permission:'backoffice.access',load:refreshMpasporQuota},
@@ -693,7 +694,7 @@ function loadBackOfficeRouteDataV1_(targetId){
 function navigateTo(event,targetId){
   if(event)event.preventDefault();
   const routePermissionMap={
-    dashboard:'dashboard.read',mapSection:'map.read',drilldownSection:'dataset.read',
+    dashboard:'dashboard.read',mapSection:'map.read',drilldownSection:'dataset.read',adminSection:'dataset.import',
     analytics:'dashboard.read',annualAnalyticsSection:'dashboard.read',mpasporQuotaSection:'backoffice.access',
     dailyInputSection:'daily.read',registrySection:'dataset.read',tvContentSection:'admin.config',
     governanceSection:'audit.read',healthSection:'audit.read',backupRecoverySection:'audit.read',auditSection:'audit.read'
@@ -1431,7 +1432,7 @@ async function boot(){
     }
     const activeRoute=window.location.hash.replace(/^#/,'')||'dashboard';
     const activeRoutePermission={
-      dashboard:'dashboard.read',mapSection:'map.read',drilldownSection:'dataset.read',
+      dashboard:'dashboard.read',mapSection:'map.read',drilldownSection:'dataset.read',adminSection:'dataset.import',
       analytics:'dashboard.read',annualAnalyticsSection:'dashboard.read',mpasporQuotaSection:'backoffice.access',
       dailyInputSection:'daily.read',registrySection:'dataset.read',tvContentSection:'admin.config',
       governanceSection:'audit.read',healthSection:'audit.read',backupRecoverySection:'audit.read',auditSection:'audit.read'
@@ -1440,8 +1441,11 @@ async function boot(){
       showBootStatus('Akses halaman '+activeRoute+' ditolak. Dialihkan ke Dashboard.',true);
       navigateTo(null,'dashboard');
     }
+    if(activeRoute!=='dashboard')loadBackOfficeRouteDataV1_(activeRoute);
     // Permission-gated modules are revealed synchronously. Their data loaders
     // are independent so one optional service cannot abort the entire workspace.
+    document.querySelectorAll('[data-target="adminSection"]').forEach(el=>el.style.display=dailyPermissions.includes('dataset.import')?'':'none');
+    document.querySelectorAll('[data-target="adminSection"]').forEach(el=>{if(dailyPermissions.includes('dataset.import'))el.setAttribute('aria-disabled','false');else el.setAttribute('aria-disabled','true');});
     if(dailyPermissions.includes('admin.users')){
       document.querySelectorAll('.identity-admin-only').forEach(el=>el.style.display='');
     }else{
