@@ -332,7 +332,20 @@ function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts,source
  const issuanceQuantity=reviewed.totalIssuance;
  const productKey=sourceMapping&&typeof sourceMapping==='object'?String(sourceMapping.productKey||'').trim():'';
  const allowedProducts=DAILY_SERVICE_CONTRACTS_V1.PASSPORT.measures;
- if(issuanceQuantity!==null&&issuanceQuantity>0){
+ const productQuantities=sourceMapping&&typeof sourceMapping==='object'&&sourceMapping.productQuantities&&typeof sourceMapping.productQuantities==='object'&&!Array.isArray(sourceMapping.productQuantities)?sourceMapping.productQuantities:null;
+ let mappedProductQuantities=null;
+ if(productQuantities){
+  const sourceToMeasure={issuanceBiasa24:'biasa_24',issuanceBiasa48:'biasa_48',issuanceElektronik48:'elektronik_48',issuanceEPolikarbonat:'e_polikarbonat'};
+  const keys=Object.keys(sourceToMeasure);
+  if(Object.keys(productQuantities).some(k=>!keys.includes(k)))throw new Error('DAILY_SOURCE_ISSUANCE_PRODUCT_INVALID');
+  if(keys.some(k=>!Object.prototype.hasOwnProperty.call(productQuantities,k)||!Number.isSafeInteger(productQuantities[k])||productQuantities[k]<0))throw new Error('DAILY_SOURCE_ISSUANCE_BREAKDOWN_INCOMPLETE');
+  mappedProductQuantities={};
+  keys.forEach(k=>{mappedProductQuantities[sourceToMeasure[k]]=productQuantities[k];});
+  const mappedSum=Object.values(mappedProductQuantities).reduce((n,v)=>n+v,0);
+  if(issuanceQuantity===null||mappedSum!==issuanceQuantity)throw new Error('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH');
+  if(p.serviceFamily!=='PASSPORT')throw new Error('DAILY_SOURCE_ISSUANCE_FAMILY_INVALID');
+  allowedProducts.forEach(k=>{if(Number(p.measures[k])!==mappedProductQuantities[k])throw new Error('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH');});
+ }else if(issuanceQuantity!==null&&issuanceQuantity>0){
   if(!allowedProducts.includes(productKey))throw new Error('DAILY_SOURCE_ISSUANCE_PRODUCT_REQUIRED');
   if(!Number.isSafeInteger(Number(sourceMapping.quantity))||Number(sourceMapping.quantity)!==issuanceQuantity)throw new Error('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH');
   if(p.serviceFamily!=='PASSPORT')throw new Error('DAILY_SOURCE_ISSUANCE_FAMILY_INVALID');
@@ -360,7 +373,7 @@ function dailyAppendSourceEvidence_(user,recordId,p,rawText,reviewedFacts,source
  const sourceId=Utilities.getUuid(),now=nowIso_();
  const corrections={};
  sourceKeys.forEach(k=>{if(reviewed[k]!==parsed.sourceFacts[k])corrections[k]={extracted:parsed.sourceFacts[k],reviewed:reviewed[k]};});
- const evidence={extraction:parsed,reviewedFacts:reviewed,corrections,serviceActivity:{mPaspor:reviewed.mPaspor,walkIn:reviewed.walkIn,priorityHumanRights:reviewed.priorityHumanRights,acceleration:reviewed.acceleration,bapService:reviewed.bapService,totalApplications:reviewed.totalApplications,quotaMPaspor:reviewed.quotaMPaspor},passportIssuance:{total:issuanceQuantity,productKey:productKey||null,mapped:!!productKey&&issuanceQuantity!==null}};
+ const evidence={extraction:parsed,reviewedFacts:reviewed,corrections,serviceActivity:{mPaspor:reviewed.mPaspor,walkIn:reviewed.walkIn,priorityHumanRights:reviewed.priorityHumanRights,acceleration:reviewed.acceleration,bapService:reviewed.bapService,totalApplications:reviewed.totalApplications,quotaMPaspor:reviewed.quotaMPaspor},passportIssuance:{total:issuanceQuantity,productKey:productKey||null,productQuantities:mappedProductQuantities,mapped:!!mappedProductQuantities||!!productKey&&issuanceQuantity!==null}};
  const evidenceRow=sh.getLastRow()+1;
  sh.getRange(evidenceRow,1,1,headers.length).setNumberFormat('@');
  sh.getRange(evidenceRow,1,1,headers.length).setValues([[sourceId,recordId,p.submissionId,'NARRATIVE_TEXT',parsed.parserVersion,source,JSON.stringify(evidence),digest,user.email,now]]);
