@@ -495,3 +495,14 @@ Source audit found that snapshot CREATE and FINALIZE events stored the logical U
 ## Legacy audit correlation compatibility — 2026-12-29
 
 The audit correlation index now resolves the canonical Drive snapshot ID from `details.backupSpreadsheetId` or `details.snapshotSpreadsheetId` when present, falling back to the historical `batch_id`. This allows historical CREATE/FINALIZE rows whose batch ID was the logical UUID to correlate with verification rows keyed by Drive ID, without rewriting AUDIT_LOG. Contract coverage combines two legacy lifecycle rows with a current Drive-ID verification row.
+
+
+## CI result — lifecycle audit identity and legacy correlation — 2026-12-29
+
+The audit lifecycle join key is now the backup Drive spreadsheet ID for new CREATE, FINALIZE, and failure events. The logical UUID remains in event details. The reconciliation index also reads historical `backupSpreadsheetId` / `snapshotSpreadsheetId` fields from event details to correlate older rows whose `batch_id` contains the logical UUID, without rewriting historical audit records.
+
+Code/test head `43d6763b57220963a2b0190117e490aed77f8c76`:
+- RPC Security Contract run [52419913168](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52419913168): **success**.
+- Deploy Google Apps Script run [52419913160](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52419913160): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
+
+The first test attempt exposed a newline escaping defect in the new harness; the harness was corrected and the subsequent full CI passed. No historical AUDIT_LOG rows were rewritten and no production data was changed.
