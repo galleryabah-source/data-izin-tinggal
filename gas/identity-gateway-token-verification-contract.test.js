@@ -66,6 +66,22 @@ const missingSubjectNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',cont
 claims = {iss:'https://accounts.google.com',aud:'test-client-id',exp:String(now+300),iat:String(now),email:'operator@gmail.com',email_verified:'true',sub:'',nonce:missingSubjectNonce};
 assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(missingSubjectNonce)+')',context),/GOOGLE_EMAIL_NOT_VERIFIED/);
 
+const invalidIssuerNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
+claims = {iss:'accounts.google.com.evil.test',aud:'test-client-id',exp:String(now+300),iat:String(now),email:'operator@gmail.com',email_verified:'true',sub:'google-subject-1',nonce:invalidIssuerNonce};
+assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(invalidIssuerNonce)+')',context),/GOOGLE_ID_TOKEN_ISSUER_INVALID/);
+const futureIssuedAtNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
+claims = {iss:'https://accounts.google.com',aud:'test-client-id',exp:String(now+600),iat:String(now+120),email:'operator@gmail.com',email_verified:'true',sub:'google-subject-1',nonce:futureIssuedAtNonce};
+assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(futureIssuedAtNonce)+')',context),/GOOGLE_ID_TOKEN_EXPIRED_OR_NOT_YET_VALID/);
+const unverifiedEmailNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
+claims = {iss:'https://accounts.google.com',aud:'test-client-id',exp:String(now+300),iat:String(now),email:'operator@gmail.com',email_verified:'false',sub:'google-subject-1',nonce:unverifiedEmailNonce};
+assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(unverifiedEmailNonce)+')',context),/GOOGLE_EMAIL_NOT_VERIFIED/);
+const retryAfterRejectedClaimsNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
+claims = {iss:'https://accounts.google.com',aud:'wrong-client',exp:String(now+300),iat:String(now),email:'operator@gmail.com',email_verified:'true',sub:'google-subject-1',nonce:retryAfterRejectedClaimsNonce};
+assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(retryAfterRejectedClaimsNonce)+')',context),/GOOGLE_ID_TOKEN_AUDIENCE_MISMATCH/);
+claims = {...claims,aud:'test-client-id'};
+assert.equal(vm.runInContext('verifyGoogleIdTokenV1_("opaque-id-token", '+JSON.stringify(retryAfterRejectedClaimsNonce)+').email',context),'operator@gmail.com');
+assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_('+JSON.stringify('x'.repeat(12001))+', '+JSON.stringify(retryAfterRejectedClaimsNonce)+')',context),/GOOGLE_ID_TOKEN_INVALID/);
+
 fetchStatus = 401;
 const invalidTokenNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
 assert.throws(() => vm.runInContext('verifyGoogleIdTokenV1_("bad-token", '+JSON.stringify(invalidTokenNonce)+')',context),/GOOGLE_ID_TOKEN_INVALID/);
