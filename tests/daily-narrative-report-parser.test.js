@@ -15,7 +15,10 @@ assert.deepEqual(result.sourceFacts,{
 });
 assert.equal(result.reconciliation.channelSum,114);
 assert.equal(result.reconciliation.arithmeticMatch,true);
-assert.equal(result.mapping.status,'UNMAPPED_TO_PASSPORT_PRODUCT_MEASURES');
+assert.equal(result.mapping.status,'SERVICE_AND_ISSUANCE_SEPARATED');
+assert.deepEqual(result.mapping.serviceActivityKeys,['mPaspor','walkIn','priorityHumanRights','acceleration','bapService','totalApplications']);
+assert.equal(result.mapping.issuance.sourceKey,'totalIssuance');
+assert.equal(result.mapping.issuance.requiresOperatorProductConfirmation,true);
 assert.equal(result.reviewRequired,true);
 assert.equal(result.autoCommit,false);
 const mismatch=parseDailyNarrativeReportV1(source.replace('TOTAL PERMOHONAN : 114','TOTAL PERMOHONAN : 115'));
