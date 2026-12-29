@@ -31,7 +31,7 @@ function dailyNarrativeFindNumberV1_(lines,labels){
  }
  return {found:false,valid:false,value:null};
 }
-function parseDailyNarrativeReportV1(rawText){
+function parseDailyNarrativeReportCoreV1_(rawText){
  const source=String(rawText==null?'':rawText);
  if(!source.trim())return {ok:false,code:'DAILY_REPORT_SOURCE_EMPTY',errors:['Tempel teks laporan terlebih dahulu.'],reviewRequired:true,autoCommit:false};
  if(source.length>20000)return {ok:false,code:'DAILY_REPORT_SOURCE_TOO_LARGE',errors:['Teks sumber melebihi 20.000 karakter.'],reviewRequired:true,autoCommit:false};
@@ -90,4 +90,4 @@ function parseDailyNarrativeReportV1(rawText){
   parserVersion:'daily-narrative-v1',sourceLength:source.length
  };
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={parseDailyNarrativeReportV1,dailyNarrativeCleanV1_,dailyNarrativeNormalizeV1_};
+if(typeof module!=='undefined'&&module.exports)module.exports={parseDailyNarrativeReportV1:parseDailyNarrativeReportCoreV1_,dailyNarrativeCleanV1_,dailyNarrativeNormalizeV1_};
