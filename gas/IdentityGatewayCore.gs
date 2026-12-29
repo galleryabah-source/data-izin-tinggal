@@ -110,7 +110,8 @@ function identityGatewayRandomTokenV1_() {
   return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
 }
 
-function identityGatewayEnsureStorageV1_() {
+function identityGatewayEnsureStorageV1_(createIfMissing) {
+  const allowCreate = createIfMissing !== false;
   const ss = getDb_();
   const schemas = {
     IDENTITY_SESSIONS: ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
@@ -118,6 +119,7 @@ function identityGatewayEnsureStorageV1_() {
   };
   Object.keys(schemas).forEach(name => {
     let sh = ss.getSheetByName(name);
+    if (!sh && !allowCreate) throw new Error('IDENTITY_STORAGE_NOT_INITIALIZED:' + name);
     if (!sh) sh = ss.insertSheet(name);
     if (sh.getLastRow() === 0) {
       sh.getRange(1,1,1,schemas[name].length).setValues([schemas[name]]);
@@ -155,14 +157,17 @@ function identityGatewayIssueSessionV1_(identity) {
   if (!user || user.status !== 'ACTIVE') throw new Error('USER_NOT_ACTIVE');
   const rawToken = identityGatewayRandomTokenV1_();
   const digest = identityGatewayDigestV1_(rawToken);
-  const now = new Date();
-  const expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000);
+  let expires;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     identityGatewayEnsureStorageV1_();
+    const currentUser = identityGatewayFindUserByEmailV1_(identity.email);
+    if (!currentUser || currentUser.status !== 'ACTIVE' || currentUser.userId !== user.userId) throw new Error('USER_NOT_ACTIVE');
+    const now = new Date();
+    expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000);
     const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
-    sh.appendRow([digest,user.userId,user.email,String(identity.subject),now.toISOString(),expires.toISOString(),'',now.toISOString()]);
+    sh.appendRow([digest,currentUser.userId,currentUser.email,String(identity.subject),now.toISOString(),expires.toISOString(),'',now.toISOString()]);
   } finally {
     lock.releaseLock();
   }
@@ -172,7 +177,7 @@ function identityGatewayIssueSessionV1_(identity) {
 function identityGatewayResolveSessionV1_(rawToken) {
   const token = String(rawToken || '');
   if (!token || token.length > 256) throw new Error('SESSION_INVALID');
-  identityGatewayEnsureStorageV1_();
+  identityGatewayEnsureStorageV1_(false);
   const digest = identityGatewayDigestV1_(token);
   const sh = getDb_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
   const values = sh.getDataRange().getValues();
@@ -245,6 +250,8 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
     identityGatewayEnsureStorageV1_();
     const existing = identityGatewayFindUserByEmailV1_(normalizedEmail);
     if (existing && existing.status === 'ACTIVE') throw new Error('USER_EMAIL_ALREADY_ACTIVE');
