@@ -55,5 +55,7 @@ assert(authorizeAt >= 0 && dispatchAt > authorizeAt, 'Server authorization and d
 assert(dispatchBody.indexOf('identityGatewayAuthorizeRpcV1_(sessionToken,name)') >= 0, 'Dispatcher authorizes each RPC using its manifest policy');
 assert(dispatchBody.indexOf('identityGatewayAuthorizeRpcV1_(sessionToken,name)') < dispatchBody.indexOf('return handler.apply(null,argv);'), 'Authorization happens before handler invocation');
 assert(dispatchBody.includes('Object.prototype.hasOwnProperty.call(handlers,name)'), 'Dispatcher resolves handlers only from its static own-property registry');
+assert(dispatchBody.indexOf('identityGatewayValidateRpcArgumentsV1_(name,argv)') > dispatchBody.indexOf('identityGatewayAuthorizeRpcV1_(sessionToken,name)'), 'Argument contracts run after authorization');
+assert(dispatchBody.indexOf('identityGatewayValidateRpcArgumentsV1_(name,argv)') < dispatchBody.indexOf('return handler.apply(null,argv);'), 'Argument contracts run before handler invocation');
 
 console.log('Identity Gateway dispatch and public-boundary contract: PASS');
