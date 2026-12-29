@@ -348,3 +348,23 @@ CI on code commit `27d3bff10f41f34e58b8d822a7f68bbd2ae017de`:
 - Production deployment: SKIPPED (pull request).
 
 This is a source-level contract, not a live Apps Script permission or data-disclosure test. Runtime review of public TV output and OAuth/invitation flows remains outstanding.
+
+### Back-office bootstrap permission mismatch — 2026-12-29
+
+A permission-to-role audit found a concrete cause for protected back-office bootstrap failures: the RPC manifest required `backoffice.access` for `getBootstrap` and multiple Kanwil workspace handlers, but `DEFAULT_ROLES` assigned that permission to no role. This meant even an authenticated ADMIN/SUPERVISOR could be denied before the shell loaded, consistent with a blank or inaccessible back-office experience.
+
+Corrected the role contract:
+- ADMIN receives `backoffice.access`.
+- SUPERVISOR receives `backoffice.access`.
+- OPERATOR, VIEWER, and AUDITOR do not receive it and remain outside the ADMIN/SUPERVISOR back-office shell.
+
+Existing installations use the `PERMISSIONS` sheet as the authorization source of truth, and setup does not reseed that sheet. Therefore changing defaults alone would not repair existing deployments. Added an idempotent, lock-protected one-time migration with Script Property `INTAL_BACKOFFICE_ACCESS_PERMISSION_MIGRATED_V1`. It inserts only missing ADMIN/SUPERVISOR grants, preserves all other permission assignments/revocations, and is invoked before Gateway role permissions are resolved. The existing daily-permission migration is also invoked in the Gateway role-read path.
+
+Added CI assertions that every protected manifest permission is assignable to at least one role and that the back-office permission is restricted to ADMIN/SUPERVISOR with a one-time migration.
+
+CI on commit `23372fc2b0b5a48778daf77cd29c04ce562c79a5`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+This is a source-level root-cause correction. It does not yet prove the deployed production permission sheet has migrated or that browser navigation works at runtime. No production deployment or canonical dataset mutation was performed.
