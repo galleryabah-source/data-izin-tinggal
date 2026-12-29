@@ -24,8 +24,9 @@ function getGoogleIdentityClientConfigV1() {
   return {configured:!!clientId, clientId:clientId || null, provider:'google'};
 }
 
-function beginGoogleIdentitySignInV1() {
-  return issueGoogleIdentityNonceV1_();
+function beginGoogleIdentitySignInV1(invitationToken) {
+  const invitationDigest = identityGatewayFindPendingInvitationDigestV1_(invitationToken);
+  return issueGoogleIdentityNonceV1_(invitationDigest);
 }
 
 function redeemGoogleInvitationV1(invitationToken, idToken, nonce) {
@@ -41,29 +42,58 @@ function identityGatewayDigestV1_(value) {
   return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/g, '');
 }
 
-function issueGoogleIdentityNonceV1_() {
+function identityGatewayFindPendingInvitationDigestV1_(invitationToken) {
+  const token = String(invitationToken || '');
+  if (!token || token.length < 32 || token.length > 256) {
+    throw new Error('INVITATION_TOKEN_INVALID_OR_UNAVAILABLE');
+  }
+  const digest = identityGatewayDigestV1_(token);
+  identityGatewayEnsureStorageV1_(false);
+  const sheet = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+  if (!sheet) throw new Error('INVITATION_TOKEN_INVALID_OR_UNAVAILABLE');
+  const rows = sheet.getDataRange().getValues();
+  const matches = [];
+  rows.slice(1).forEach((row,index) => {
+    if (String(row[0] || '') === digest) matches.push(row);
+  });
+  if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID_OR_UNAVAILABLE');
+  const invite = matches[0];
+  const expiresAt = Date.parse(String(invite[6] || ''));
+  if (invite[7] || invite[8] || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    throw new Error('INVITATION_TOKEN_INVALID_OR_UNAVAILABLE');
+  }
+  return digest;
+}
+
+function issueGoogleIdentityNonceV1_(invitationDigest) {
+  const boundDigest = String(invitationDigest || '');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(boundDigest)) throw new Error('IDENTITY_NONCE_INVITATION_REQUIRED');
   const nonce = Utilities.getUuid() + '.' + Utilities.getUuid();
   const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + identityGatewayDigestV1_(nonce);
-  CacheService.getScriptCache().put(key, '1', IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS);
+  CacheService.getScriptCache().put(key, boundDigest, IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS);
   return { nonce, expiresIn: IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS };
 }
 
-function consumeGoogleIdentityNonceV1_(nonce) {
+function consumeGoogleIdentityNonceV1_(nonce, expectedInvitationDigest) {
   const value = String(nonce || '');
+  const boundDigest = String(expectedInvitationDigest || '');
   if (!value || value.length > 256) throw new Error('IDENTITY_NONCE_INVALID');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(boundDigest)) throw new Error('IDENTITY_NONCE_INVITATION_REQUIRED');
   const cache = CacheService.getScriptCache();
   const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + identityGatewayDigestV1_(value);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    if (cache.get(key) !== '1') throw new Error('IDENTITY_NONCE_EXPIRED_OR_REPLAYED');
+    const cachedInvitationDigest = cache.get(key);
+    if (!cachedInvitationDigest) throw new Error('IDENTITY_NONCE_EXPIRED_OR_REPLAYED');
+    if (cachedInvitationDigest !== boundDigest) throw new Error('IDENTITY_NONCE_INVITATION_MISMATCH');
     cache.remove(key);
   } finally {
     lock.releaseLock();
   }
 }
 
-function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
+function verifyGoogleIdTokenV1_(idToken, expectedNonce, expectedInvitationDigest) {
   const token = String(idToken || '');
   if (!token || token.length > 12000) throw new Error('GOOGLE_ID_TOKEN_INVALID');
   const clientId = String(PropertiesService.getScriptProperties()
@@ -117,7 +147,7 @@ function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
   }
 
   // Consume only after every signed claim has passed validation.
-  consumeGoogleIdentityNonceV1_(expectedNonce);
+  consumeGoogleIdentityNonceV1_(expectedNonce, expectedInvitationDigest);
   return Object.freeze({
     provider: 'GOOGLE',
     subject: String(claims.sub || ''),
@@ -701,8 +731,8 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
 function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   const token = String(invitationToken || '');
   if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
-  const identity = verifyGoogleIdTokenV1_(idToken, nonce);
   const digest = identityGatewayDigestV1_(token);
+  const identity = verifyGoogleIdTokenV1_(idToken, nonce, digest);
   const rawSessionToken = identityGatewayRandomTokenV1_();
   const sessionDigest = identityGatewayDigestV1_(rawSessionToken);
   const lock = LockService.getScriptLock();
