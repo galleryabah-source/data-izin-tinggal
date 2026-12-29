@@ -171,6 +171,8 @@ const IDENTITY_SESSION_V1_ = Object.freeze({
   SESSION_SHEET: 'IDENTITY_SESSIONS',
   INVITE_SHEET: 'IDENTITY_INVITATIONS',
   SESSION_TTL_SECONDS: 8 * 60 * 60,
+  SESSION_IDLE_TTL_SECONDS: 30 * 60,
+  SESSION_TOUCH_INTERVAL_SECONDS: 5 * 60,
   INVITE_TTL_SECONDS: 48 * 60 * 60,
   TOKEN_BYTES: 32
 });
@@ -300,8 +302,22 @@ function identityGatewayResolveSessionV1_(rawToken) {
   if (row[6]) throw new Error('SESSION_REVOKED');
   const expiresAt = Date.parse(String(row[5] || ''));
   if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('SESSION_EXPIRED');
+  const issuedAt = Date.parse(String(row[4] || ''));
+  const lastSeenAt = Date.parse(String(row[7] || row[4] || ''));
+  if (!Number.isFinite(issuedAt) || !Number.isFinite(lastSeenAt) || lastSeenAt > now + 60000) {
+    throw new Error('SESSION_ACTIVITY_INVALID');
+  }
+  if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS * 1000) {
+    throw new Error('SESSION_IDLE_EXPIRED');
+  }
   const user = identityGatewayFindUserByEmailV1_(String(row[2] || '').toLowerCase());
   if (!user || user.status !== 'ACTIVE' || user.userId !== String(row[1])) throw new Error('SESSION_USER_INACTIVE');
+  // Throttle activity writes. This updates only last_seen_at and deliberately
+  // does not acquire ScriptLock because the resolver is also called from
+  // revocation paths that already hold that lock.
+  if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS * 1000) {
+    sh.getRange(values.indexOf(row) + 1,8).setValue(new Date(now).toISOString());
+  }
   return {userId:user.userId,email:user.email,role:user.role,permissions:identityGatewayReadRolePermissionsV1_(user.role),googleSubject:String(row[3] || '')};
 }
 
