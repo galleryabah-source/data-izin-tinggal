@@ -8,6 +8,8 @@
  * - Production enforcement and canonical deployment settings are untouched.
  */
 function getWorkspaceIdentityUatProbeV1(){
+  const storageContext=identityGatewayStorageContextV1_();
+  if(storageContext.environment!=='UAT')throw new Error('WORKSPACE_IDENTITY_PROBE_UAT_ONLY');
   const identity=resolveWorkspaceIdentityUatPrincipalV1_();
   const spreadsheetId=resolveWorkspaceIdentityUatSpreadsheetIdV1_();
   let spreadsheet;
@@ -79,11 +81,11 @@ function resolveWorkspaceIdentityUatPrincipalV1_(){
   return {email:email,domain:domain};
 }
 function resolveWorkspaceIdentityUatSpreadsheetIdV1_(){
-  const properties=PropertiesService.getScriptProperties();
-  const uatId=String(properties.getProperty('INTAL_WORKSPACE_UAT_SPREADSHEET_ID')||'').trim();
-  const canonicalId=String(properties.getProperty('SPREADSHEET_ID')||'').trim();
-  if(!uatId||!canonicalId||uatId===canonicalId)throw new Error('UAT_STORAGE_NOT_CONFIGURED');
-  return uatId;
+  const storageContext=identityGatewayStorageContextV1_();
+  if(storageContext.environment!=='UAT'||!storageContext.spreadsheetId){
+    throw new Error('WORKSPACE_IDENTITY_PROBE_UAT_ONLY');
+  }
+  return String(storageContext.spreadsheetId);
 }
 function maskWorkspaceUatEmailV1_(email){
   const parts=String(email||'').split('@');
