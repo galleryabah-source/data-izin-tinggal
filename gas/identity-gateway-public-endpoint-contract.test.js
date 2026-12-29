@@ -17,7 +17,7 @@ function sourceBlock(source,name){
   const next=source.indexOf('\\nfunction ',start+10);
   return source.slice(start,next<0?source.length:next);
 }
-const mutationPrimitives=['.appendRow(','.setValue(','.setValues(','.deleteRow(','.insertRow(','.deleteRows(','.insertRows(','.clearContent(','.clearContents(','.remove(','.trash(','MailApp.sendEmail(','GmailApp.sendEmail(','DriveApp.createFile(','DriveApp.createFolder(');
+const mutationPrimitives=['.appendRow(','.setValue(','.setValues(','.deleteRow(','.insertRow(','.deleteRows(','.insertRows(','.clearContent(','.clearContents(','.remove(','.trash(','MailApp.sendEmail(','GmailApp.sendEmail(','DriveApp.createFile(','DriveApp.createFolder('];
 
 for(const name of expected){
   const block=sourceBlock(name==='getPublicTvMpasporQuota'?quota:publicTv,name);
