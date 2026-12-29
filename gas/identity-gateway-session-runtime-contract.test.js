@@ -65,6 +65,9 @@ const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringif
 assert.equal(resolved.userId,'user-1');
 assert.equal(resolved.email,'operator@gmail.com');
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getDailyBootstrap').permission",context),'daily.read');
+assert.throws(()=>vm.runInContext('getCurrentUser_()',context),/GATEWAY_SESSION_REQUIRED/,'direct protected identity resolution is denied without trusted dispatcher context');
+assert.throws(()=>context.getDailyBootstrap(),/GATEWAY_SESSION_REQUIRED/,'direct protected RPC invocation is denied even when an active user record exists');
+
 const dispatched=vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap',[])",context);
 assert.equal(dispatched.user.email,'operator@gmail.com');
 assert.equal(dispatched.user.authenticated,true);
