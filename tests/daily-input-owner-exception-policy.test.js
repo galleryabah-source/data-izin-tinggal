@@ -27,6 +27,10 @@ function context(config,opts={}){
    SPREADSHEET_ID:opts.canonicalId||'canonical-id',
    DAILY_INPUT_SPREADSHEET_ID:opts.dailyId||'daily-staging-id'
   })[key]||''})},
+  identityGatewayOpenBusinessSpreadsheetByIdV1_:id=>({
+   getId:()=>id,
+   getSheetByName:name=>name==='DAILY_INPUT_LEDGER'?sheet(ledgerHeaders):name==='DAILY_INPUT_AUDIT'?sheet(auditHeaders):name==='DAILY_INPUT_SOURCE'?sheet(sourceHeaders):null
+  }),
   SpreadsheetApp:{openById:id=>({
    getId:()=>id,
    getSheetByName:name=>name==='DAILY_INPUT_LEDGER'?sheet(ledgerHeaders):name==='DAILY_INPUT_AUDIT'?sheet(auditHeaders):name==='DAILY_INPUT_SOURCE'?sheet(sourceHeaders):null
