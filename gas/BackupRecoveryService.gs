@@ -49,9 +49,14 @@ function getBackupSnapshotReconciliationPreviewV1(){
     {datasetKey:'PASSPORT_SERVICE_MONTHLY_2025',prefix:'BACKUP_PASSPORT_SERVICE_MONTHLY_2025_'},
     {datasetKey:'PASSPORT_SERVICE_MONTHLY',prefix:'BACKUP_PASSPORT_SERVICE_MONTHLY_'}
   ];
-  let scanned=0,truncated=false;
+  // Bound Drive iterator work as well as returned rows. A folder may contain
+  // many unrelated files; never let a manual reconciliation scan run unbounded.
+  const maxFilesToVisit=5000;
+  let scanned=0,filesVisited=0,truncated=false;
   while(files.hasNext()){
-    const file=files.next(),name=String(file.getName()||'');
+    if(filesVisited>=maxFilesToVisit){truncated=true;break;}
+    const file=files.next();filesVisited++;
+    const name=String(file.getName()||'');
     const definition=definitions.find(x=>name.indexOf(x.prefix)===0);
     if(!definition)continue;
     if(definition.datasetKey==='PASSPORT_SERVICE_MONTHLY'&&name.indexOf('BACKUP_PASSPORT_SERVICE_MONTHLY_2025_')===0)continue;
@@ -79,7 +84,7 @@ function getBackupSnapshotReconciliationPreviewV1(){
     items.push(item);
   }
   const lifecycleSummary={};items.forEach(item=>{const status=String(item.lifecycleAssessment&&item.lifecycleAssessment.status||'UNAVAILABLE');lifecycleSummary[status]=(lifecycleSummary[status]||0)+1;});
-  return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,returned:items.length,truncated,auditCorrelationSummary:{available:auditIndex.available,invalidEventCount:auditIndex.invalidEventCount||0,duplicateEventCount:auditIndex.duplicateEventCount||0},lifecycleSummary,items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
+  return {ok:true,readOnly:true,restoreEnabled:false,actor:user.email,verifiedAt:nowIso_(),scanned,filesVisited,returned:items.length,truncated,auditCorrelationSummary:{available:auditIndex.available,invalidEventCount:auditIndex.invalidEventCount||0,duplicateEventCount:auditIndex.duplicateEventCount||0},lifecycleSummary,items,policy:'PREVIEW_ONLY_NO_DELETE_NO_REPAIR'};
 }
 
 

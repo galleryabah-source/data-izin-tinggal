@@ -47,4 +47,27 @@ assert.equal(assessManifest({...validManifest,content_sha256:'bad'},'PASSPORT_SE
 assert.equal(assessManifest({...validManifest,status:'FINALIZING'},'PASSPORT_SERVICE_MONTHLY','snapshot-1').reason,'INCOMPLETE_MANIFEST_STATUS');
 assert(source.includes('assessBackupSnapshotManifestV1_(map,definition.datasetKey,item.spreadsheetId)'),'preview applies manifest assessment');
 
+assert(body.includes('const maxFilesToVisit=5000'),'reconciliation Drive traversal has a hard file-visit bound');
+assert(body.includes('if(filesVisited>=maxFilesToVisit){truncated=true;break;}'),'reconciliation scan stops after the hard file-visit bound');
+assert(body.includes('filesVisited++'),'reconciliation scan reports the number of visited Drive files');
+const previewApi=new Function(
+  'requirePermission_','backupConfig_','DriveApp','buildBackupSnapshotAuditCorrelationIndexV1_','SpreadsheetApp','assessBackupSnapshotManifestV1_','evaluateBackupSnapshotAuditLifecycleV1_','nowIso_',
+  body+'\\nreturn getBackupSnapshotReconciliationPreviewV1;'
+)(
+  ()=>({email:'uat@example.invalid'}),
+  ()=>({folderId:'uat-folder'}),
+  {getFolderById:()=>({getFiles:()=>({hasNext:()=>cursor<6000,next:()=>{cursor++;return {getName:()=> 'unrelated-'+cursor,getId:()=>String(cursor),getDateCreated:()=>new Date(0)};}})})},
+  ()=>({available:true,bySnapshot:{},invalidEventCount:0,duplicateEventCount:0}),
+  {},
+  ()=>({valid:false,reason:'NOT_RELEVANT'}),
+  ()=>({status:'UNAVAILABLE'}),
+  ()=> '2026-12-29T00:00:00+07:00'
+);
+let cursor=0;
+const bounded=previewApi();
+assert.equal(cursor,5000,'reconciliation must not traverse beyond 5000 Drive files');
+assert.equal(bounded.filesVisited,5000,'reconciliation reports bounded file traversal');
+assert.equal(bounded.truncated,true,'reconciliation warns that the inventory scan was truncated');
+assert.equal(bounded.scanned,0,'unrelated files are not counted as backup snapshots');
+
 console.log('Read-only snapshot reconciliation preview contract passed.');

@@ -454,3 +454,8 @@ The canonical UUID version/variant validator and expanded logical snapshot ID co
 - The test log confirms Read-only Snapshot Reconciliation, Snapshot Verification Evidence Reader, and Snapshot Logical ID contracts passed.
 
 Runtime UAT remains NOT EXECUTED. No production deployment, source mutation, backup-folder mutation, or canonical dataset write occurred.
+
+
+## Bounded reconciliation inventory scan — 2026-12-29
+
+Source review found that the reconciliation preview capped returned snapshot rows at 200 but still traversed every file in the configured Drive folder. The manual scan now also caps total Drive iterator visits at 5,000 and returns `filesVisited` plus `truncated=true` when the bound is reached. This limits worst-case Apps Script execution time in folders containing many unrelated files. The preview remains read-only; it does not delete, repair, or restore artifacts.
