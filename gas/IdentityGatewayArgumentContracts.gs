@@ -26,7 +26,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     Object.keys(v.measures).forEach(k => {
       const n = v.measures[k];
       if (!((typeof n === 'number' && Number.isSafeInteger(n) && n >= 0) ||
-            (typeof n === 'string' && n.length <= 20 && /^\\d+$/.test(n)))) fail();
+            (typeof n === 'string' && n.length <= 20 && /^\d+$/.test(n)))) fail();
     });
     str(v.submissionId,36,36,false);
     str(v.serviceFamily,1,32,false);
