@@ -1381,21 +1381,35 @@ async function parseDailySourceUi(){
   const sourceKeys=Object.keys(sourceLabels);
   const warning=(r.warnings||[]).map(x=>'<li>'+esc(x)+'</li>').join('');
   const officeNote=office?'Kantor cocok dengan OFFICE_REFERENCE VERIFIED.':'Kantor belum cocok persis dengan daftar kantor VERIFIED; pilih kantor yang benar secara manual.';
-  preview.innerHTML='<div style="border:1px solid #d0d5dd;border-radius:8px;padding:10px;background:#fff"><b>Hasil pembacaan — periksa dan koreksi angka sumber</b><div class="muted" style="font-size:12px;margin:4px 0">'+esc(officeNote)+'</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">'+sourceKeys.map(k=>'<label style="padding:7px;background:#f8fafc;border-radius:6px;font-size:11px;font-weight:700">'+esc(sourceLabels[k])+'<input type="number" min="0" step="1" inputmode="numeric" data-source-fact="'+esc(k)+'" value="'+(f[k]===null||f[k]===undefined?'':esc(String(f[k])))+'" placeholder="Tidak ditemukan" oninput="dailySourceFactChanged()" style="display:block;width:100%;box-sizing:border-box;padding:7px;margin-top:4px;border:1px solid #d0d5dd;border-radius:6px"></label>').join('')+'</div><div id="dailySourceReconciliation" style="margin-top:8px"><b>Rekonsiliasi kanal:</b> menunggu pemeriksaan angka.</div><div style="margin-top:8px;color:#9a6700"><b>Pemetaan indikator:</b> '+esc(r.mapping&&r.mapping.reason||'Perlu review')+'</div><div style="border-top:1px solid #eaecf0;margin-top:10px;padding-top:9px">
-   <b>Pemetaan penerbitan Paspor</b>
-   <div class="muted" style="font-size:11px;margin:4px 0">Kanal M-Paspor, Walk-in, Prioritas, Percepatan dan BAP adalah data pelayanan/permohonan. Total penerbitan adalah data dokumen terbit dan harus dipetakan ke satu kategori produk yang dikonfirmasi petugas.</div>
-   <label style="display:block;font-size:11px;font-weight:700">Kategori produk untuk total penerbitan
-    <select id="dailyIssuanceProduct" onchange="dailyApplyIssuanceMapping()" style="display:block;width:100%;max-width:360px;padding:8px;margin-top:4px;border:1px solid #d0d5dd;border-radius:6px">
-     <option value="">Pilih kategori produk Paspor...</option>
-     <option value="biasa_24">Paspor Biasa 24</option>
-     <option value="biasa_48">Paspor Biasa 48</option>
-     <option value="elektronik_48">Paspor Elektronik 48</option>
-     <option value="e_polikarbonat">Paspor Elektronik Polikarbonat</option>
-    </select>
-   </label>
-   <div id="dailyIssuanceMappingStatus" class="muted" style="font-size:11px;margin-top:5px">Belum dipetakan ke indikator produk.</div>
-   <div class="muted" style="font-size:11px;margin-top:6px">Angka pelayanan tetap tersimpan sebagai data sumber terpisah. Pemetaan ini hanya mengisi indikator penerbitan produk.</div>
-  </div>'+(warning?'<ul style="color:#9a6700;margin:8px 0">'+warning+'</ul>':'')+'</div>';
+  preview.innerHTML =
+    '<div style="border:1px solid #d0d5dd;border-radius:8px;padding:10px;background:#fff">' +
+    '<b>Hasil pembacaan — periksa dan koreksi angka sumber</b>' +
+    '<div class="muted" style="font-size:12px;margin:4px 0">' + esc(officeNote) + '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">' +
+    sourceKeys.map(k => '<label style="padding:7px;background:#f8fafc;border-radius:6px;font-size:11px;font-weight:700">' +
+      esc(sourceLabels[k]) + '<input type="number" min="0" step="1" inputmode="numeric" data-source-fact="' + esc(k) +
+      '" value="' + (f[k] === null || f[k] === undefined ? '' : esc(String(f[k]))) +
+      '" placeholder="Tidak ditemukan" oninput="dailySourceFactChanged()" style="display:block;width:100%;box-sizing:border-box;padding:7px;margin-top:4px;border:1px solid #d0d5dd;border-radius:6px"></label>').join('') +
+    '</div>' +
+    '<div id="dailySourceReconciliation" style="margin-top:8px"><b>Rekonsiliasi kanal:</b> menunggu pemeriksaan angka.</div>' +
+    '<div style="margin-top:8px;color:#9a6700"><b>Pemetaan indikator:</b> ' + esc(r.mapping && r.mapping.reason || 'Perlu review') + '</div>' +
+    '<div style="border-top:1px solid #eaecf0;margin-top:10px;padding-top:9px">' +
+      '<b>Pemetaan penerbitan Paspor</b>' +
+      '<div class="muted" style="font-size:11px;margin:4px 0">Kanal M-Paspor, Walk-in, Prioritas, Percepatan dan BAP adalah data pelayanan/permohonan. Total penerbitan adalah data dokumen terbit dan harus dipetakan ke satu kategori produk yang dikonfirmasi petugas.</div>' +
+      '<label style="display:block;font-size:11px;font-weight:700">Kategori produk untuk total penerbitan' +
+        '<select id="dailyIssuanceProduct" onchange="dailyApplyIssuanceMapping()" style="display:block;width:100%;max-width:360px;padding:8px;margin-top:4px;border:1px solid #d0d5dd;border-radius:6px">' +
+          '<option value="">Pilih kategori produk Paspor...</option>' +
+          '<option value="biasa_24">Paspor Biasa 24</option>' +
+          '<option value="biasa_48">Paspor Biasa 48</option>' +
+          '<option value="elektronik_48">Paspor Elektronik 48</option>' +
+          '<option value="e_polikarbonat">Paspor Elektronik Polikarbonat</option>' +
+        '</select>' +
+      '</label>' +
+      '<div id="dailyIssuanceMappingStatus" class="muted" style="font-size:11px;margin-top:5px">Belum dipetakan ke indikator produk.</div>' +
+      '<div class="muted" style="font-size:11px;margin-top:6px">Angka pelayanan tetap tersimpan sebagai data sumber terpisah. Pemetaan ini hanya mengisi indikator penerbitan produk.</div>' +
+    '</div>' +
+    (warning ? '<ul style="color:#9a6700;margin:8px 0">' + warning + '</ul>' : '') +
+    '</div>';
   updateDailySourceReconciliation();
   dailyAutoMapIssuanceBreakdown();
   status.textContent='Berhasil dibaca. Koreksi angka sumber bila perlu, pilih kantor VERIFIED, lalu Simpan Draft.';
