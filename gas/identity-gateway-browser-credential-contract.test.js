@@ -21,6 +21,8 @@ assert.match(block,/google\.accounts\.id\.initialize\(\{client_id:config\.client
   'Google Identity Services receives the server-issued nonce');
 assert.match(block,/call\('redeemGoogleInvitationV1',invitationToken,response\.credential,INTAL_GATEWAY_NONCE_V1\)/,
   'Google ID token, invitation token, and nonce are sent only to the redemption RPC');
+assert.match(block,/INTAL_GATEWAY_NONCE_V1='';\s*if\(host\)host\.innerHTML='';\s*showGatewayLoginV1\('Memeriksa undangan/,
+  'Changing an invitation clears any stale nonce and sign-in button before validation');
 assert.match(block,/call\('beginGoogleIdentitySignInV1',invitationToken\)/,
   'A sign-in nonce is requested only after the browser supplies an invitation token');
 assert.match(block,/Masukkan token undangan terlebih dahulu\. Nonce login hanya diterbitkan untuk undangan yang masih berlaku\./,
