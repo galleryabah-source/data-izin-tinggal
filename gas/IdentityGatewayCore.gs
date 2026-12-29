@@ -242,7 +242,35 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
   } finally {
     lock.releaseLock();
   }
-  return {ok:true, invitationToken:rawToken, email:normalizedEmail, role:normalizedRole,
+  // Deliver the one-time token only to the invited mailbox; never return it
+  // to the browser/admin RPC response or write it to logs/audit records.
+  try {
+    MailApp.sendEmail({
+      to: normalizedEmail,
+      subject: 'Undangan akses INTAL',
+      body: [
+        'Anda menerima undangan untuk mengakses INTAL.',
+        '',
+        'Email akun: ' + normalizedEmail,
+        'Peran: ' + normalizedRole,
+        'Token undangan sekali pakai:',
+        rawToken,
+        '',
+        'Token berlaku 48 jam dan hanya dapat digunakan oleh akun Google dengan alamat email di atas.',
+        'Jika Anda tidak mengharapkan undangan ini, abaikan email ini atau hubungi administrator INTAL.',
+        '',
+        'Jangan teruskan token ini kepada orang lain.'
+      ].join('\\n')
+    });
+  } catch (error) {
+    const digestToRevoke = identityGatewayDigestV1_(rawToken);
+    const inviteSheet = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const inviteRows = inviteSheet.getDataRange().getValues();
+    const inviteRow = inviteRows.findIndex((row,index) => index > 0 && String(row[0]) === digestToRevoke) + 1;
+    if (inviteRow > 1) inviteSheet.getRange(inviteRow,9).setValue(new Date().toISOString());
+    throw new Error('INVITATION_EMAIL_DELIVERY_FAILED');
+  }
+  return {ok:true, email:normalizedEmail, role:normalizedRole,
     expiresInSeconds:IDENTITY_SESSION_V1_.INVITE_TTL_SECONDS};
 }
 
