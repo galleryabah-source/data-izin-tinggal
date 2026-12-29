@@ -480,6 +480,7 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   if (!Array.isArray(argv) || argv.length > 12) throw new Error('RPC_ARGUMENTS_INVALID');
   identityGatewayAssertRpcEnvironmentV1_(name);
   const authorization = identityGatewayAuthorizeRpcV1_(sessionToken,name);
+  identityGatewayValidateRpcArgumentsV1_(name,argv);
   const previousContext = typeof INTAL_RPC_IDENTITY_CONTEXT_V1_ === 'undefined'
     ? null : INTAL_RPC_IDENTITY_CONTEXT_V1_;
   try {
