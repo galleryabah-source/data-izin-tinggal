@@ -56,7 +56,7 @@ function dailyStagingReadinessV1_(){
     const id=dailyStagingId_();
     const canonicalId=String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')||'').trim();
     if(!id||id===canonicalId) return {ready:false,reason:'DAILY_AND_CANONICAL_IDS_MATCH'};
-    const ss=SpreadsheetApp.openById(id);
+    const ss=identityGatewayOpenBusinessSpreadsheetByIdV1_(id);
     if(!ss||String(ss.getId())!==id) return {ready:false,reason:'DAILY_SPREADSHEET_IDENTITY_MISMATCH'};
     const ledgerHeaders=DAILY_INPUT_HEADERS_V1.slice();
     const auditHeaders=['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'];
@@ -97,7 +97,7 @@ function provisionDailyInputStorageV1(){
     const id=dailyStagingId_();
     const canonicalId=String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')||'').trim();
     if(!canonicalId||id===canonicalId)throw new Error('DAILY_INPUT_MUST_BE_SEPARATE_FROM_CANONICAL');
-    const ss=SpreadsheetApp.openById(id);
+    const ss=identityGatewayOpenBusinessSpreadsheetByIdV1_(id);
     const schemas=[
       {name:'DAILY_INPUT_LEDGER',headers:DAILY_INPUT_HEADERS_V1.slice(),reason:'DAILY_LEDGER_SCHEMA_MISMATCH'},
       {name:'DAILY_INPUT_AUDIT',headers:['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'],reason:'DAILY_AUDIT_SCHEMA_MISMATCH'},
@@ -126,7 +126,7 @@ function provisionDailyInputStorageV1(){
   } finally {lock.releaseLock();}
 }
 function dailyStagingReady_(){return dailyStagingReadinessV1_().ready;}
-function getDailyStagingDb_(){return SpreadsheetApp.openById(dailyStagingId_());}
+function getDailyStagingDb_(){return identityGatewayOpenBusinessSpreadsheetByIdV1_(dailyStagingId_());}
 function dailyAppendAudit_(user,action,datasetKey,batchId,affectedRows,status,details){
   const ss=getDailyStagingDb_(),name='DAILY_INPUT_AUDIT';
   let sh=ss.getSheetByName(name);
