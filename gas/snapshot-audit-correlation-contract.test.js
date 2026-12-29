@@ -68,12 +68,12 @@ const backupSource=fs.readFileSync('gas/BackupService.gs','utf8');
 function bodyOf(name){
   const start=backupSource.indexOf('function '+name+'(');
   assert(start>=0,'missing '+name);
-  const end=backupSource.indexOf('\\nfunction ',start+10);
+  const end=backupSource.indexOf('\nfunction ',start+10);
   return backupSource.slice(start,end<0?backupSource.length:end);
 }
 const finalizeSource=bodyOf('finalizeSnapshotCreationV1_');
 const finalizeCalls=[];
-const finalizeApi=new Function('appendAudit_','setSnapshotManifestStatusV1_','invalidateSnapshotArtifactV1_',finalizeSource+'\\nreturn finalizeSnapshotCreationV1_;')(
+const finalizeApi=new Function('appendAudit_','setSnapshotManifestStatusV1_','invalidateSnapshotArtifactV1_',finalizeSource+'\nreturn finalizeSnapshotCreationV1_;')(
   (...args)=>finalizeCalls.push(args),
   ()=>{},
   ()=>true
@@ -85,7 +85,7 @@ assert.equal(JSON.parse(finalizeCalls[0][5]).snapshotId,'550e8400-e29b-41d4-a716
 assert.equal(JSON.parse(finalizeCalls[0][5]).backupSpreadsheetId,'drive-file-1','Drive identity remains explicit in audit details');
 const invalidationSource=bodyOf('invalidateSnapshotArtifactV1_');
 let invalidationAuditArgs=null;
-const invalidationApi=new Function('setSnapshotManifestStatusV1_','appendAudit_','trashSnapshotArtifactV1_',invalidationSource+'\\nreturn invalidateSnapshotArtifactV1_;')(
+const invalidationApi=new Function('setSnapshotManifestStatusV1_','appendAudit_','trashSnapshotArtifactV1_',invalidationSource+'\nreturn invalidateSnapshotArtifactV1_;')(
   ()=>{},
   (...args)=>{invalidationAuditArgs=args;},
   ()=>true
