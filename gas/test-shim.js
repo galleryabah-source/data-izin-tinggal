@@ -1937,7 +1937,13 @@ for(const [name,entry] of Object.entries(rpcManifest.RPC_MANIFEST_V1)){
   }else if(entry.access==='uat_protected'){
     assert(/resolveWorkspaceIdentityUatPrincipalV1_\s*\(/.test(segment),'UAT RPC resolves its own Workspace principal: '+name);
     const uatSource=read('WorkspaceIdentityUat.gs');
-    assert(/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(uatSource)&&/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(uatSource),'UAT RPC uses dedicated UAT properties: '+name);
+    const identitySource=read('IdentityGatewayCore.gs');
+    assert(/identityGatewayStorageContextV1_\s*\(/.test(uatSource)&&
+      /IDENTITY_UAT_SPREADSHEET_PROPERTY:\s*'INTAL_UAT_SPREADSHEET_ID'/.test(identitySource)&&
+      /INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(uatSource),
+      'UAT RPC uses the trusted identity storage context and dedicated domain policy: '+name);
+    assert(!/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(uatSource),
+      'UAT RPC does not maintain a divergent spreadsheet selector: '+name);
     const uatExecutable=uatSource.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,'');
     assert(!/\b(?:getDb_|getCurrentUser_|requirePermission_|commitImport|setupApp_)\s*\(/.test(uatExecutable),'UAT RPC does not depend on canonical auth or storage: '+name);
   }
