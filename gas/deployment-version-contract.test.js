@@ -39,7 +39,6 @@ const versionOne=parse('- AKfycbProductionDeployment @1');
 assert.equal(versionOne,'1');
 assert.notEqual(parse('- AKfycbProductionDeployment @12'),versionOne,'numeric version comparison must not accept @12 for target 1');
 assert(workflow.includes('[ "$deployed_version" != "$APPS_SCRIPT_VERSION" ]'),'post-deploy check compares the exact numeric version');
-const {spawnSync}=require('node:child_process');
 const parseShellVersion=(mapping)=>{
   const script=String.raw`line="$MAPPING"; printf '%s\n' "$line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\1/p'`;
   const run=spawnSync('bash',['-c',script],{encoding:'utf8',env:{...process.env,MAPPING:mapping}});
