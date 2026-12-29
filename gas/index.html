@@ -662,7 +662,44 @@ async function refreshPassportYoy(){
   }
 }
 
-async function refreshDashboard(){setLoading(true,'Memuat dashboard...');try{const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportDashboard':'getResidencePermitDashboard';const r=await callWithTimeout(fn,20000,getFilters());lastDashboard=r;populateFilters(r);await refreshCrossServiceReport();const passport=serviceKey==='PASSPORT_SERVICE_MONTHLY';document.getElementById('dashboardTitle').textContent=passport?'Dashboard Layanan Paspor':'Dashboard Layanan Izin Tinggal';document.getElementById('mapTitle').textContent=passport?'Peta Layanan Paspor':'Peta Layanan Izin Tinggal';document.getElementById('total').textContent=Number(r.rowCount).toLocaleString('id-ID');document.getElementById('grandTotal').textContent=Number(r.grandTotal).toLocaleString('id-ID');document.getElementById('trend').innerHTML=renderTrend(r.monthly);document.getElementById('ranking').innerHTML=renderRanking(r.offices);document.getElementById('services').innerHTML=renderServices(r.services);populateMapMetrics(r);setLoading(false,'Dashboard loaded · '+r.rowCount+' rows');const tasks=await Promise.allSettled([refreshDrilldown(),refreshMap()]);const failed=tasks.filter(x=>x.status==='rejected');if(failed.length)document.getElementById('mapStatus').innerHTML='<span class="error">Dashboard utama berhasil; komponen tambahan gagal dimuat.</span>';}catch(e){document.getElementById('grandTotal').innerHTML='<span class="error">!</span>';document.getElementById('total').innerHTML='<span class="error">!</span>';document.getElementById('trend').innerHTML='<span class="error">'+esc(e.message)+'</span>';document.getElementById('mapStatus').innerHTML='<span class="error">Dashboard gagal dimuat: '+esc(e.message)+'</span>';}finally{setLoading(false);}}
+async function refreshDashboard(){
+  setLoading(true,'Memuat dashboard utama...');
+  const reportTask=refreshCrossServiceReport().catch(e=>{
+    const box=document.getElementById('crossReport');
+    const status=document.getElementById('crossReportStatus');
+    if(box)box.innerHTML='<span class="error">Laporan gabungan tidak tersedia: '+esc(e&&e.message||e)+'</span>';
+    if(status)status.textContent='Gagal · dashboard utama tetap berjalan';
+  });
+  try{
+    const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportDashboard':'getResidencePermitDashboard';
+    const r=await callWithTimeout(fn,25000,getFilters());
+    if(!r||typeof r!=='object')throw new Error('Respons dashboard kosong atau tidak valid.');
+    lastDashboard=r;
+    populateFilters(r);
+    const passport=serviceKey==='PASSPORT_SERVICE_MONTHLY';
+    document.getElementById('dashboardTitle').textContent=passport?'Dashboard Layanan Paspor':'Dashboard Layanan Izin Tinggal';
+    document.getElementById('mapTitle').textContent=passport?'Peta Layanan Paspor':'Peta Layanan Izin Tinggal';
+    document.getElementById('total').textContent=Number(r.rowCount||0).toLocaleString('id-ID');
+    document.getElementById('grandTotal').textContent=Number(r.grandTotal||0).toLocaleString('id-ID');
+    document.getElementById('trend').innerHTML=renderTrend(r.monthly||[]);
+    document.getElementById('ranking').innerHTML=renderRanking(r.offices||[]);
+    document.getElementById('services').innerHTML=renderServices(r.services||[]);
+    populateMapMetrics(r);
+    setLoading(false,'Dashboard utama berhasil dimuat · '+Number(r.rowCount||0)+' rows');
+    const tasks=await Promise.allSettled([refreshDrilldown(),refreshMap()]);
+    if(tasks.some(x=>x.status==='rejected'))document.getElementById('mapStatus').innerHTML='<span class="error">Dashboard utama berhasil; sebagian komponen tambahan gagal dimuat.</span>';
+  }catch(e){
+    const message=esc(e&&e.message||e||'Kesalahan tidak diketahui');
+    document.getElementById('grandTotal').innerHTML='<span class="error">Gagal</span>';
+    document.getElementById('total').innerHTML='<span class="error">Gagal</span>';
+    document.getElementById('trend').innerHTML='<span class="error">Dashboard gagal dimuat: '+message+'</span>';
+    document.getElementById('ranking').innerHTML='<span class="error">Data ranking tidak tersedia.</span>';
+    document.getElementById('services').innerHTML='<span class="error">Data layanan tidak tersedia.</span>';
+    document.getElementById('mapStatus').innerHTML='<span class="error">RPC '+(serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportDashboard':'getResidencePermitDashboard')+' gagal: '+message+'</span>';
+    setLoading(false,'Dashboard gagal dimuat · periksa pesan error');
+  }
+  await reportTask;
+}
 function resetFilters(){
   const y=document.getElementById('yearFilter');
   if(y&&serviceKey==='PASSPORT_SERVICE_MONTHLY')y.value='2026';

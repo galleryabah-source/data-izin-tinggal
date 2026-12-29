@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const ui=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
+const start=ui.indexOf('async function refreshDashboard(');
+assert.notEqual(start,-1,'refreshDashboard exists');
+const end=ui.indexOf('\nfunction resetFilters(',start);
+const body=ui.slice(start,end);
+assert(body.includes("const reportTask=refreshCrossServiceReport()"),'cross-service report starts independently');
+assert(body.indexOf("await callWithTimeout(fn,25000,getFilters())")<body.indexOf("await reportTask"),'primary dashboard RPC is awaited independently before cross report completion');
+assert(body.includes("Dashboard utama berhasil dimuat"),'primary dashboard success is surfaced');
+assert(body.includes("RPC '+(serviceKey==="),'primary dashboard RPC failure is surfaced explicitly');
+assert(body.includes("await Promise.allSettled([refreshDrilldown(),refreshMap()])"),'map and drilldown failures do not reject primary dashboard');
+console.log('Dashboard independent loading contract: PASS');
