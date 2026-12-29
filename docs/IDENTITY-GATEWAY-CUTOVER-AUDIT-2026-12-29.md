@@ -186,3 +186,15 @@ The coverage test proves presence of a contract case, not that every contract ex
 - CI #1366 failed because the test attempted to access a top-level `const` through the VM context object. The test was corrected to read the lexical binding with `vm.runInContext`; no production code rollback was needed.
 - G3 is improved but not closed: browser idle/expiry behavior, multi-tab logout, storage-unavailable handling, and deployed UAT evidence remain unverified.
 - No production deployment, Script Properties change, or canonical dataset mutation was performed.
+
+## 2026-12-29 follow-up — browser session termination synchronization
+
+- Browser session storage remains tab-scoped; the opaque session token is not moved to localStorage or cookies.
+- Added a token-free `BroadcastChannel` event named `intal-gateway-session-events-v1`. Logout broadcasts only `{type:'session-ended', reason}`; it never transmits a credential.
+- Other active tabs listen for that event, clear their own tab-scoped session entry, and reload into the authentication gate.
+- Centralized terminal session error recognition for protected RPC failures. Invalid, revoked, absolute-expired, idle-expired, inactive-user, and invalid-activity sessions clear the local token and notify other tabs.
+- Added static browser-shell contract assertions for the token-free channel, cross-tab clearing, terminal error handling, and logout behavior.
+- CI #1374 passed for commit `0978c5ec40042eff29e763fbde66d0173fed4b74`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52518225271
+- CI #1368 passed for the preceding documentation state; CI #1374 is the exact latest code-and-test commit verification.
+- Browser automation/UAT evidence is still outstanding. BroadcastChannel support is opportunistic; server-side session revocation remains authoritative when the channel is unavailable or another tab is suspended.
+- No production deployment, Script Properties change, or canonical dataset mutation was performed.
