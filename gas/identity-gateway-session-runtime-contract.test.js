@@ -1,0 +1,54 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+
+const now = Date.now();
+const token = 'session-token-for-runtime-contract';
+const digest = crypto.createHash('sha256').update(token,'utf8').digest('base64url');
+const sheets = {
+  IDENTITY_SESSIONS: { values: [
+    ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
+    [digest,'user-1','operator@gmail.com','google-subject-1',new Date(now-1000).toISOString(),new Date(now+3600000).toISOString(),'','']
+  ]},
+  IDENTITY_INVITATIONS: { values: [['invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at']] },
+  USERS: { values: [
+    ['user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at'],
+    ['user-1','operator@gmail.com','Operator','OPERATOR','ACTIVE','','','','']
+  ]}
+};
+function sheet(name){const x=sheets[name];if(!x)return null;return {
+ getLastRow:()=>x.values.length,
+ getRange:(r,c,nr,nc)=>({getValues:()=>x.values.slice(r-1,r-1+nr).map(row=>row.slice(c-1,c-1+nc))}),
+ getDataRange:()=>({getValues:()=>x.values})
+};}
+const context={
+ Date,Math,Object,String,Number,Error,JSON,
+ SHEETS:{USERS:'USERS'},
+ getDb_:()=>({getSheetByName:sheet}),
+ getRolePermissions_:role=>role==='OPERATOR'?['daily.read','daily.draft']:[],
+ Utilities:{
+  DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},
+  computeDigest:(_alg,value)=>[...crypto.createHash('sha256').update(String(value),'utf8').digest()],
+  base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url')
+ },
+ LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}
+};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8'),context);
+const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
+assert.equal(resolved.userId,'user-1');
+assert.equal(resolved.email,'operator@gmail.com');
+assert.deepEqual(Array.from(resolved.permissions),['daily.read','daily.draft']);
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_("wrong-token")',context),/SESSION_INVALID/);
+sheets.IDENTITY_SESSIONS.values[1][6]=new Date().toISOString();
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_REVOKED/);
+sheets.IDENTITY_SESSIONS.values[1][6]='';
+sheets.IDENTITY_SESSIONS.values[1][5]=new Date(now-1000).toISOString();
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_EXPIRED/);
+sheets.IDENTITY_SESSIONS.values[1][5]=new Date(now+3600000).toISOString();
+sheets.USERS.values[1][4]='DISABLED';
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_USER_INACTIVE/);
+console.log('Identity Gateway session runtime contract passed.');
