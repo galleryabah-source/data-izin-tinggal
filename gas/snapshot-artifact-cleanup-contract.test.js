@@ -29,7 +29,7 @@ function nameTrashHarness(options={}){
   const calls=[];
   const files=(options.matches||[]).map(id=>({setTrashed:value=>calls.push(['setTrashed',id,value])}));
   let cursor=0;
-  const api=new Function('DriveApp','SpreadsheetApp',body('trashSnapshotArtifactByUniqueNameV1_')+'\\nreturn trashSnapshotArtifactByUniqueNameV1_;')(
+  const api=new Function('DriveApp','SpreadsheetApp',body('trashSnapshotArtifactByUniqueNameV1_')+'\nreturn trashSnapshotArtifactByUniqueNameV1_;')(
     {searchFiles:query=>{calls.push(['searchFiles',query]);cursor=0;return {hasNext:()=>cursor<files.length,next:()=>files[cursor++]};}},
     {flush:()=>calls.push(['flush'])}
   );
