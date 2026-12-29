@@ -26,7 +26,10 @@ function ensureDailyPermissionMigration_(){
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     if(props.getProperty(flag)==='true')return;
-    const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS);
+    const storageContext = typeof identityGatewayStorageContextV1_ === 'function' ? identityGatewayStorageContextV1_() : {environment:'PRODUCTION'};
+    if (storageContext.environment === 'UAT') return;
+    const identityStorage = typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
+    const sh=identityStorage.getSheetByName(SHEETS.PERMISSIONS);
     const values=sh.getDataRange().getValues(),existing=new Set(values.slice(1).map(r=>String(r[0]||'').trim().toUpperCase()+'|'+String(r[1]||'').trim()));
     const missing=[];
     Object.keys(DEFAULT_ROLES).forEach(role=>DEFAULT_ROLES[role].filter(p=>p.indexOf('daily.')===0).forEach(permission=>{
@@ -43,7 +46,10 @@ function ensureBackOfficePermissionMigration_(){
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     if(props.getProperty(flag)==='true')return;
-    const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS);
+    const storageContext = typeof identityGatewayStorageContextV1_ === 'function' ? identityGatewayStorageContextV1_() : {environment:'PRODUCTION'};
+    if (storageContext.environment === 'UAT') return;
+    const identityStorage = typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
+    const sh=identityStorage.getSheetByName(SHEETS.PERMISSIONS);
     if(!sh)throw new Error('PERMISSIONS_STORAGE_NOT_INITIALIZED');
     const values=sh.getDataRange().getValues();
     if(!values.length||String(values[0][0]||'').trim().toLowerCase()!=='role'||String(values[0][1]||'').trim().toLowerCase()!=='permission')throw new Error('PERMISSIONS_SCHEMA_INVALID');
@@ -55,8 +61,12 @@ function ensureBackOfficePermissionMigration_(){
 }
 function getRolePermissions_(role){
   const normalized=String(role||'').trim().toUpperCase();
-  // Migrate legacy installations once. After the migration flag is set, PERMISSIONS
-  // is authoritative, so subsequent revocations are not silently undone.
+  if(!normalized) return [];
+  // The Gateway reader owns environment selection and reads the selected store.
+  if(typeof identityGatewayReadRolePermissionsV1_ === 'function') {
+    return identityGatewayReadRolePermissionsV1_(normalized);
+  }
+  // Legacy production fallback only when the Gateway module is not loaded.
   ensureDailyPermissionMigration_();
   ensureBackOfficePermissionMigration_();
   const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS),v=sh.getDataRange().getValues();
@@ -134,7 +144,7 @@ function adminCreateUser(email,displayName,role){
 }
 
 function bootstrapAdmin_(email,displayName){
-  const ss=getDb_(),sh=ss.getSheetByName(SHEETS.USERS),normalized=String(email||'').trim().toLowerCase();
+  const ss=typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_(),sh=ss.getSheetByName(SHEETS.USERS),normalized=String(email||'').trim().toLowerCase();
   if(!normalized||normalized.indexOf('@')<1)throw new Error('Email admin tidak valid.');
   if(sh.getLastRow()>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
   const id=Utilities.getUuid();sh.appendRow([id,normalized,String(displayName||'Administrator'),'ADMIN','ACTIVE','','',nowIso_(),nowIso_()]);
