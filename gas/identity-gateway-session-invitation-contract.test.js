@@ -9,7 +9,7 @@ assert.match(source,/INVITE_SHEET:\s*'IDENTITY_INVITATIONS'/);
 assert.match(source,/SESSION_TTL_SECONDS:\s*8\s*\*\s*60\s*\*\s*60/);
 assert.match(source,/INVITE_TTL_SECONDS:\s*48\s*\*\s*60\s*\*\s*60/);
 assert.match(source,/const digest = identityGatewayDigestV1_\(rawToken\)/);
-assert.match(source,/sh\.appendRow\(\[digest,user\.userId,user\.email/);
+assert.match(source,/sh\\.appendRow\\(\\[digest,currentUser\\.userId,currentUser\\.email/);
 assert.doesNotMatch(source,/appendRow\(\[rawToken/);
 assert.match(source,/actor\.role !== 'ADMIN' \|\| !actor\.permissions\.includes\('admin\.users'\)/);
 assert.match(source,/const inviteableRoles = \['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'\]/);
