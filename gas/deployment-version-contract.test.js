@@ -26,13 +26,13 @@ assert(rollbackWorkflow.includes("awk -v id=\\"$APPS_SCRIPT_DEPLOYMENT_ID\\" '$2
 function matchingRows(input,id){
   const result=spawnSync('awk',['-v',`id=${id}`,exactIdMatcher],{input,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);
-  return result.stdout.trim().split('\\n').filter(Boolean);
+  return result.stdout.trim().split('\n').filter(Boolean);
 }
 const sample=[
   '- AKfycbProductionDeployment @123',
   '- AKfycbProductionDeploymentExtra @124',
   '- OtherDeploymentAKfycbProductionDeployment @125'
-].join('\\n')+'\\n';
+].join('\n')+'\n';
 assert.deepEqual(matchingRows(sample,'AKfycbProductionDeployment'),['- AKfycbProductionDeployment @123'],'deployment ID prefix/suffix collisions must not match');
 assert.deepEqual(matchingRows(sample,'MissingDeployment'),[],'missing deployment ID must produce no match');
 const versionOne=parse('- AKfycbProductionDeployment @1');

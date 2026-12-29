@@ -192,7 +192,8 @@ jobs:
           clasp deployments > ../artifacts/deployments-after.txt
           deployment_line="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' ../artifacts/deployments-after.txt)"
           match_count="$(printf '%s\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
-          if [ "$match_count" -ne 1 ] || ! printf '%s\n' "$deployment_line" | grep -Fq "@$APPS_SCRIPT_VERSION"; then
+          deployed_version="$(printf '%s\\n' "$deployment_line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\\1/p')"
+          if [ "$match_count" -ne 1 ] || [ "$deployed_version" != "$APPS_SCRIPT_VERSION" ]; then
             echo "::error::Post-deployment mapping does not uniquely show the configured production deployment at the new version."
             cat ../artifacts/deployments-after.txt
             exit 1
