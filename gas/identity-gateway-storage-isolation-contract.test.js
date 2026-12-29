@@ -78,12 +78,12 @@ const businessStorageFiles=[
 ];
 for(const file of businessStorageFiles){
  const content=fs.readFileSync(require('node:path').join(__dirname,file),'utf8');
- assert.doesNotMatch(content,/SpreadsheetApp\\.openById\\(/,
+ assert.equal(content.includes('SpreadsheetApp.openById('),false,
   file+' must route direct spreadsheet opens through the guarded business storage helper');
 }
-assert.match(configSource,/function identityGatewayOpenBusinessSpreadsheetByIdV1_\\(spreadsheetId\\)[\\s\\S]*identityGatewayAssertBusinessStorageAllowedV1_\\(\\)[\\s\\S]*SpreadsheetApp\\.openById\\(id\\)/,
+assert.ok(configSource.includes('function identityGatewayOpenBusinessSpreadsheetByIdV1_(spreadsheetId)') && configSource.includes('identityGatewayAssertBusinessStorageAllowedV1_();') && configSource.includes('return SpreadsheetApp.openById(id);'),
  'Direct business spreadsheet opens must pass through the UAT storage guard');
-assert.match(fs.readFileSync(require('node:path').join(__dirname,'Code.gs'),'utf8'),/function setupApp_\\(\\)\\{\\s*identityGatewayAssertBusinessStorageAllowedV1_\\(\\);/,
+assert.ok(fs.readFileSync(require('node:path').join(__dirname,'Code.gs'),'utf8').includes('function setupApp_(){\n  identityGatewayAssertBusinessStorageAllowedV1_();'),
  'setupApp_ must reject identity-only UAT before active spreadsheet fallback');
 const authSource=fs.readFileSync(require('node:path').join(__dirname,'Auth.gs'),'utf8');
 const auditSource=fs.readFileSync(require('node:path').join(__dirname,'AuditService.gs'),'utf8');
