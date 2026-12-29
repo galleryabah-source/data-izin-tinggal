@@ -369,6 +369,6 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     case 'reopenDailySubmission':
       exact(2); str(args[0],1,64,false); str(args[1],1,2000,false); return;
     default:
-      return;
+      fail();
   }
 }
