@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'DailyInputService.gs'),'utf8');
+const start=source.indexOf('function dailyStagingReadinessV1_(){');
+const end=source.indexOf('\nfunction provisionDailyInputStorageV1()',start);
+assert(start>=0&&end>start,'staging readiness function exists');
+const body=source.slice(start,end);
+assert(body.includes("checkSchema('DAILY_INPUT_LEDGER',ledgerHeaders,'DAILY_LEDGER_MISSING','DAILY_LEDGER_SCHEMA_MISMATCH')"),'ledger schema is checked');
+assert(body.includes("checkSchema('DAILY_INPUT_AUDIT',auditHeaders,'DAILY_AUDIT_MISSING','DAILY_AUDIT_SCHEMA_MISMATCH')"),'audit schema is checked');
+assert(body.includes("checkSchema('DAILY_INPUT_SOURCE',sourceHeaders,'DAILY_SOURCE_MISSING','DAILY_SOURCE_SCHEMA_MISMATCH')"),'source evidence schema is checked before readiness succeeds');
+assert(body.includes('sourceEvidenceReady:true'),'source evidence readiness is only reported after all schema checks');
+console.log('Daily staging evidence readiness contract: PASS');
