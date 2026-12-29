@@ -82,7 +82,7 @@ try{authViewer.requirePermission_('admin.config');}catch(e){forbiddenRejected=St
 assert(forbiddenRejected,'RBAC rejects unauthorized permission');
 assert(authViewer.requirePermission_('dataset.read').role==='VIEWER','RBAC permits assigned permission');
 const gatewayUser={authenticated:true,userId:'gateway-u1',email:'gateway@gmail.com',displayName:'Gateway User',role:'OPERATOR',permissions:['daily.read','daily.draft']};
-const authGateway=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS',authCode+'\\nreturn {requirePermission_,requireBackOfficeAccess_,getCurrentUser_};')(
+const authGateway=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS',authCode+'\nreturn {requirePermission_,requireBackOfficeAccess_,getCurrentUser_};')(
   {rpcName:'getDailyBootstrap',user:gatewayUser},null,()=>{throw new Error('LEGACY_USER_LOOKUP_MUST_NOT_RUN');},SHEETS
 );
 assert(authGateway.getCurrentUser_().email==='gateway@gmail.com','Trusted server RPC context supplies the authenticated Gmail principal');
