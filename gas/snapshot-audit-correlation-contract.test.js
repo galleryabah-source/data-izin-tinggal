@@ -11,8 +11,10 @@ function run(rows,options={}){
     getLastRow:()=>options.lastRow===undefined?rows.length:options.lastRow,
     getDataRange:()=>({getValues:()=>{if(options.throwRead)throw new Error('AUDIT_READ_FAILED');return rows;}})
   };
-  const api=new Function('getDb_','SHEETS',helper+'\nreturn buildBackupSnapshotAuditCorrelationIndexV1_;')(
-    ()=>({getSheetByName:()=>options.noSheet?null:sheet}),{AUDIT_LOG:'AUDIT_LOG'}
+  const api=new Function('getDb_','SHEETS','isValidSnapshotLogicalIdV1_',helper+'\nreturn buildBackupSnapshotAuditCorrelationIndexV1_;')(
+    ()=>({getSheetByName:()=>options.noSheet?null:sheet}),
+    {AUDIT_LOG:'AUDIT_LOG'},
+    value=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value||''))
   );
   return api();
 }
