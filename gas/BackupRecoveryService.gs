@@ -66,7 +66,7 @@ function getBackupSnapshotReconciliationPreviewV1(){
     const audit=auditIndex.available?auditIndex.bySnapshot[item.spreadsheetId+'|'+definition.datasetKey]:null;
     item.auditCorrelation=audit?{available:true,eventCount:audit.eventCount,createStatus:audit.createStatus||'NOT_FOUND',finalizeStatus:audit.finalizeStatus||'NOT_FOUND',verifyStatus:audit.verifyStatus||'NOT_FOUND',latestEventAt:audit.latestEventAt||''}:{available:auditIndex.available,eventCount:0,status:auditIndex.available?'NO_MATCHING_AUDIT_EVENTS':'AUDIT_LOG_UNAVAILABLE'};
     try{
-      const snapshot=SpreadsheetApp.openById(item.spreadsheetId),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
+      const snapshot=identityGatewayOpenBusinessSpreadsheetByIdV1_(item.spreadsheetId),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
       if(!manifest){item.classification='REVIEW_REQUIRED';item.reason='MANIFEST_MISSING';}
       else{
         const values=manifest.getDataRange().getValues(),map={},duplicates=[];
