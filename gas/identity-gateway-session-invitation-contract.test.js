@@ -34,7 +34,10 @@ assert.match(source,/SESSION_REVOKE_FORBIDDEN/);
 assert.match(source,/const isSelf = String\(target\.row\[1\]\) === currentActor\.userId/);
 assert.match(source,/const isAdmin = currentActor\.role === 'ADMIN' && currentActor\.permissions\.includes\('admin\.users'\)/);
 const resolveBody = source.slice(source.indexOf('function identityGatewayResolveSessionV1_'), source.indexOf('function identityGatewayRequirePermissionV1_'));
-assert.ok(resolveBody.includes('identityGatewayEnsureStorageV1_(false)'), 'Session resolution must not create or mutate storage');
+assert.ok(resolveBody.includes('identityGatewayEnsureStorageV1_(false)'), 'Session resolution must not create or migrate storage');
+const touchBody = source.slice(source.indexOf('function identityGatewayTouchSessionV1_'), source.indexOf('function identityGatewayResolveSessionV1_'));
+assert.ok(touchBody.includes('lock.waitLock(30000)') && touchBody.includes('sheet.getDataRange().getValues()'), 'Session activity touch re-reads the persisted row under ScriptLock');
+assert.ok(touchBody.includes("if (row[6]) throw new Error('SESSION_REVOKED')") && touchBody.includes("throw new Error('SESSION_IDLE_EXPIRED')"), 'Locked activity touch revalidates revocation and idle expiry');
 const issueBody = source.slice(source.indexOf('function identityGatewayIssueSessionV1_'), source.indexOf('function identityGatewayResolveSessionV1_'));
 assert.ok(issueBody.includes('const currentUser = identityGatewayFindUserByEmailV1_(identity.email)'), 'Session issuance rechecks account status under lock');
 const invitationBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayRedeemInvitationV1_'));
@@ -52,7 +55,7 @@ assert.ok(redeemBody.includes("inviteSheet.getRange(invitationRow,8).setValue(''
 assert.ok(redeemBody.includes('INVITATION_REDEMPTION_COMPENSATION_REQUIRED'), 'Failed compensation surfaces an explicit reconciliation state');
 
 const revokeInviteBody = source.slice(source.indexOf('function identityGatewayRevokeInvitationV1_'));
-assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation revocation revalidates actor after lock acquisition');
+assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true})'), 'Invitation revocation revalidates actor after lock acquisition without nested activity lock');
 assert.ok(revokeInviteBody.includes("currentActor.permissions.includes('admin.users')"), 'Invitation revocation rechecks admin permission');
 const createInviteBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayRedeemInvitationV1_'));
 assert.ok(createInviteBody.includes("currentActor.userId,now.toISOString()"), 'Invitation records the actor revalidated inside the lock');
