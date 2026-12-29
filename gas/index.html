@@ -544,6 +544,8 @@ async function initGatewayLoginV1(){
     showGatewayLoginV1('Masukkan token undangan terlebih dahulu. Nonce login hanya diterbitkan untuk undangan yang masih berlaku.',false);
     return;
   }
+  INTAL_GATEWAY_NONCE_V1='';
+  if(host)host.innerHTML='';
   showGatewayLoginV1('Memeriksa undangan dan menyiapkan Google Sign-In...',false);
   try{
     const config=await call('getGoogleIdentityClientConfigV1');
