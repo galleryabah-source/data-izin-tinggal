@@ -1,5 +1,6 @@
 /**
  * Phase 9 — Daily operational input v1.
+ * Owner-approved exception activation release: PR #443; Gate 9.1 remains visible as BLOCKED when exception mode is used.
  * Strictly isolated from canonical monthly datasets/import/registry paths.
  * Activation remains prohibited until Gate 9.1 is formally PASS and a separately reviewed release opens the code guard.
  * CONFIG overrides are never accepted as substitutes for Gate 9.1 approval.

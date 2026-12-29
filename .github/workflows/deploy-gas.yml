@@ -189,12 +189,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ../artifacts
-          clasp deployments > ../artifacts/deployments-after.txt
-          deployment_line="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' ../artifacts/deployments-after.txt)"
-          match_count="$(printf '%s\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
-          deployed_version="$(printf '%s\n' "$deployment_line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\1/p')"
-          if [ "$match_count" -ne 1 ] || [ "$deployed_version" != "$APPS_SCRIPT_VERSION" ]; then
-            echo "::error::Post-deployment mapping does not uniquely show the configured production deployment at the new version."
+          verified=false
+          for attempt in 1 2 3 4 5 6; do
+            clasp deployments > ../artifacts/deployments-after.txt
+            deployment_line="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' ../artifacts/deployments-after.txt)"
+            match_count="$(printf '%s\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
+            deployed_version="$(printf '%s\n' "$deployment_line" | sed -nE 's/.*@([0-9]+)([[:space:]]|$).*/\1/p')"
+            if [ "$match_count" -eq 1 ] && [ "$deployed_version" = "$APPS_SCRIPT_VERSION" ]; then
+              verified=true
+              break
+            fi
+            echo "Deployment mapping has not converged (attempt $attempt/6); waiting before re-reading."
+            sleep 2
+          done
+          if [ "$verified" != true ]; then
+            echo "::error::Post-deployment mapping did not converge to the configured production deployment at the new version."
             cat ../artifacts/deployments-after.txt
             exit 1
           fi

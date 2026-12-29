@@ -45,7 +45,8 @@ assert(deployWorkflow.includes('PREVIOUS_APPS_SCRIPT_VERSION'),'previous immutab
 assert(deployWorkflow.includes('Current production version is not present in the retained immutable version list'),'deployment fails closed without a retained rollback version');
 assert(deployWorkflow.includes('Verify deployed production version and capture mapping'),'deployment verifies its post-update version mapping');
 assert(deployWorkflow.includes("awk -v id=\"$APPS_SCRIPT_DEPLOYMENT_ID\" '$2 == id { print }'"),'deployment preflight and postflight match the complete deployment ID field');
-assert(deployWorkflow.includes('[ "$deployed_version" != "$APPS_SCRIPT_VERSION" ]'),'deployment compares the exact numeric version, not a substring');
+assert(deployWorkflow.includes('[ "$deployed_version" = "$APPS_SCRIPT_VERSION" ]'),'deployment retry compares the exact numeric version, not a substring');
+assert(deployWorkflow.includes('for attempt in 1 2 3 4 5 6; do'),'deployment verification uses a bounded propagation retry');
 assert(deployWorkflow.includes('deployments-before.txt')&&deployWorkflow.includes('deployments-after.txt'),'deployment evidence contains before and after mappings');
 assert(deployWorkflow.includes('artifacts/deployments-before.txt')&&deployWorkflow.includes('artifacts/deployments-after.txt'),'deployment mapping evidence is included in the uploaded artifact');
 assert(/path: \|\s+artifacts\/deployment-evidence\.json\s+artifacts\/deployments-before\.txt/.test(deployWorkflow),'deployment artifact paths use a valid YAML block scalar');
