@@ -58,4 +58,37 @@ assert(dispatchBody.includes('Object.prototype.hasOwnProperty.call(handlers,name
 assert(dispatchBody.indexOf('identityGatewayValidateRpcArgumentsV1_(name,argv)') > dispatchBody.indexOf('identityGatewayAuthorizeRpcV1_(sessionToken,name)'), 'Argument contracts run after authorization');
 assert(dispatchBody.indexOf('identityGatewayValidateRpcArgumentsV1_(name,argv)') < dispatchBody.indexOf('return handler.apply(null,argv);'), 'Argument contracts run before handler invocation');
 
-console.log('Identity Gateway dispatch and public-boundary contract: PASS');
+
+const publicTv = fs.readFileSync(path.join(root, 'PublicTvService.gs'), 'utf8');
+const publicEndpoints = [
+  'getPublicTvResidenceDashboard',
+  'getPublicTvPassportDashboard',
+  'getPublicTvResidenceMap',
+  'getPublicTvPassportMap',
+  'getPublicTvRunningTexts',
+  'getPublicTvAnalyticalRunningTexts',
+  'getPublicTvPassportYoYContext',
+  'getPublicTvPassportServiceYoYContext',
+  'getPublicTvPassportOfficeYoYContext',
+  'getPublicTvServicePoints'
+];
+function extractFunction(source, name) {
+  const start = source.indexOf('function ' + name + '(');
+  assert(start >= 0, 'Public endpoint exists: ' + name);
+  const open = source.indexOf('{', start);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++;
+    else if (source[i] === '}' && --depth === 0) return source.slice(start, i + 1);
+  }
+  assert.fail('Unclosed public endpoint: ' + name);
+}
+for (const name of publicEndpoints) {
+  const body = extractFunction(publicTv, name);
+  assert.doesNotMatch(body, /\\.(?:setValue|setValues|appendRow|insertRow|deleteRow|insertSheet|deleteSheet|clearContent|clear|deleteCells)\\s*\\(/,
+    name + ' must not call spreadsheet mutation methods');
+  assert.doesNotMatch(body, /(?:adminCreateUser|adminCreateInvitationV1|commitImport|submitDailyInput|saveDailyDraft|closePeriod|reopenPeriod)\\s*\\(/,
+    name + ' must not invoke protected mutation RPCs');
+}
+
+console.log('Identity Gateway dispatch and public read-only boundary contract: PASS');
