@@ -1,4 +1,18 @@
-function doGet(e){let view=e&&e.parameter&&String(e.parameter.view||'').toLowerCase();if(view==='daily'){/* Render the shell only; getDailyBootstrap and every daily RPC enforce daily.read. This lets the UI show a clear access/authorization error instead of a blank Apps Script error page. */}else if(view==='kanwil')requireBackOfficeAccess_();else if(view!=='tv'&&view!=='tv-mobile'){const current=getCurrentUser_();if(current.authenticated&&current.permissions.includes('daily.read')&&!['ADMIN','SUPERVISOR'].includes(current.role))view='daily';else requireBackOfficeAccess_();}const file=view==='tv'?'tv':view==='tv-mobile'?'tv-mobile':view==='kanwil'?'KanwilEntry':'index';const title=view==='tv'?'INTAL TV · Command Display':view==='tv-mobile'?'INTAL TV Mobile · Command Display':view==='daily'?'Input Harian · Data Izin Tinggal':APP.NAME;const template=HtmlService.createTemplateFromFile(file);template.WEB_APP_URL=ScriptApp.getService().getUrl();return template.evaluate().setTitle(title).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);}
+function doGet(e){
+  const view=String(e&&e.parameter&&e.parameter.view||'').trim().toLowerCase();
+  // Always render the application shell. Apps Script HtmlService can otherwise
+  // return an OAuth/userCodeAppPanel error page before the client router runs
+  // when Session.getActiveUser() is empty for personal Gmail accounts.
+  // This does NOT grant data access: every bootstrap and data RPC keeps its
+  // server-side authentication and permission checks.
+  const allowedViews=['daily','tv','tv-mobile','kanwil'];
+  const resolvedView=allowedViews.includes(view)?view:'';
+  const file=resolvedView==='tv'?'tv':resolvedView==='tv-mobile'?'tv-mobile':resolvedView==='kanwil'?'KanwilEntry':'index';
+  const title=resolvedView==='tv'?'INTAL TV · Command Display':resolvedView==='tv-mobile'?'INTAL TV Mobile · Command Display':resolvedView==='daily'?'Input Harian · Data Izin Tinggal':resolvedView==='kanwil'?'Entri Data Kanwil · INTAL':APP.NAME;
+  const template=HtmlService.createTemplateFromFile(file);
+  template.WEB_APP_URL=ScriptApp.getService().getUrl();
+  return template.evaluate().setTitle(title).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
 function setupApp_(){
   const props=PropertiesService.getScriptProperties();
   const id=String(props.getProperty('SPREADSHEET_ID')||'').trim();
