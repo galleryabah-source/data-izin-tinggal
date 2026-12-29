@@ -589,3 +589,12 @@ Code/test head `26d15647e3f8570c39cfa2b5a03affe3202e62af`:
 - Deploy Google Apps Script run [52423389486](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52423389486): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
 
 The initial implementation run exposed stale assertions in the snapshot creator contract. Assertions were updated to require the configured folder ID. The successful rerun verifies the folder-scoped query and fail-closed behavior for the source/test contract. It does not exercise Google Drive runtime permissions or live folder membership.
+
+
+## CI result — folder-scoped cleanup boundary — 2026-12-29
+
+Code/test head `272022d65f3b9251d9a872eee57698e18ac3d63d`:
+- RPC Security Contract run [52423514525](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52423514525): **success**; full repository test suite passed.
+- Deploy Google Apps Script run [52423514561](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52423514561): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
+
+The cleanup contract now also proves that missing folder identity prevents any global Drive search. Runtime behavior remains unverified because the repository connection has no Google Apps Script/Drive execution capability. No production deployment, RPC, or canonical dataset mutation occurred.
