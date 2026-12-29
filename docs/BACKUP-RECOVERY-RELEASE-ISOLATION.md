@@ -459,3 +459,14 @@ Runtime UAT remains NOT EXECUTED. No production deployment, source mutation, bac
 ## Bounded reconciliation inventory scan — 2026-12-29
 
 Source review found that the reconciliation preview capped returned snapshot rows at 200 but still traversed every file in the configured Drive folder. The manual scan now also caps total Drive iterator visits at 5,000 and returns `filesVisited` plus `truncated=true` when the bound is reached. This limits worst-case Apps Script execution time in folders containing many unrelated files. The preview remains read-only; it does not delete, repair, or restore artifacts.
+
+
+## CI result — bounded reconciliation inventory — 2026-12-29
+
+The reconciliation preview now has a hard limit of 5,000 Drive file iterator visits in addition to the 200 returned-snapshot cap. It reports `filesVisited` and marks the response `truncated` when the scan bound is reached. A behavioral contract fixture exercises a 6,000-file folder and verifies traversal stops at 5,000.
+
+Code/test head `3814973ff91055cf1545a17d3bd3cdaa43474e42`:
+- RPC Security Contract run [52418392056](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52418392056): **success**.
+- Deploy Google Apps Script run [52418391890](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52418391890): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
+
+The first test attempt exposed a test-harness newline escaping issue; the harness was corrected and the subsequent full CI passed. No production deployment or data mutation occurred.
