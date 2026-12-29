@@ -14,6 +14,7 @@ const sheets = {
     [digest,'user-1','operator@gmail.com','google-subject-1',new Date(now-1000).toISOString(),new Date(now+3600000).toISOString(),'','']
   ]},
   IDENTITY_INVITATIONS: { values: [['invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at']] },
+  PERMISSIONS: { values: [ ['role','permission'], ['OPERATOR','daily.read'], ['OPERATOR','daily.draft'] ] },
   USERS: { values: [
     ['user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at'],
     ['user-1','operator@gmail.com','Operator','OPERATOR','ACTIVE','','','','']
@@ -28,7 +29,7 @@ const context={
  Date,Math,Object,String,Number,Error,JSON,
  SHEETS:{USERS:'USERS'},
  getDb_:()=>({getSheetByName:sheet}),
- getRolePermissions_:role=>role==='OPERATOR'?['daily.read','daily.draft']:[],
+ getRolePermissions_:()=>{throw new Error('LEGACY_PERMISSION_MIGRATION_MUST_NOT_RUN');},
  Utilities:{
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},
   computeDigest:(_alg,value)=>[...crypto.createHash('sha256').update(String(value),'utf8').digest()],
@@ -42,6 +43,7 @@ const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringif
 assert.equal(resolved.userId,'user-1');
 assert.equal(resolved.email,'operator@gmail.com');
 assert.deepEqual(Array.from(resolved.permissions),['daily.read','daily.draft']);
+assert.equal(vm.runInContext("identityGatewayReadRolePermissionsV1_('OPERATOR').join(',')",context),'daily.read,daily.draft');
 assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_("wrong-token")',context),/SESSION_INVALID/);
 sheets.IDENTITY_SESSIONS.values[1][6]=new Date().toISOString();
 assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_REVOKED/);
