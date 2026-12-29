@@ -165,3 +165,12 @@ The coverage test proves presence of a contract case, not that every contract ex
 - CI run #1358 passed for commit `696d3d9fa3cf248b1b66720b4fb74e9df2001e3b`; the repository test suite completed successfully.
 - The previously identified static test coverage gap for `getPublicTvMpasporQuota` is closed. G4 remains open for deployed/runtime evidence and deeper output-minimization verification; a source-level projection assertion is not a substitute for runtime inspection of actual returned data.
 - No production deployment, production configuration change, or canonical dataset mutation was performed.
+
+## 2026-12-29 follow-up — public response minimization and CI correction
+
+- Public M-Paspor quota marker projection no longer returns internal `office_key` or `source_url`; the public map projection retains only the office name, public address, validated coordinates, quota index, and aggregate metric fields.
+- Updated the existing exact-field projection test to match the reduced public contract. CI #1360 and #1361 exposed that stale expected-field list; the test expectation was corrected rather than reverting the minimization.
+- Added `public-tv-output-minimization-contract.test.js` and included it in `npm test`. It injects identity, session, permission, raw-row, and token fields into dashboard/map inputs and verifies the public sanitizers strip those fields from their outputs.
+- CI run #1363 passed for commit `b367c9a090fad3b2fc40fbecbe59f1cfc2cdb329`, including the repository test suite and new minimization contract.
+- This remains source/test evidence. It does not prove the deployed Apps Script project has the same code or that all public analytical endpoints have undergone live response inspection.
+- No production deployment, production Script Properties change, or canonical dataset mutation was performed.
