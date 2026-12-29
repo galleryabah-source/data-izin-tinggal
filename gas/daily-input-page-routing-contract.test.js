@@ -23,4 +23,14 @@ assert(boot.includes("const activeRoute=window.location.hash.replace(/^#/,'')||'
 assert(boot.includes("if(activeRoute==='dailyInputSection')"),'daily input bootstrap is conditional on active route');
 assert(boot.includes('await refreshDailyInput();'),'daily input still loads when its route is active');
 assert(boot.includes("if(dailySection)dailySection.classList.add('page-view-hidden')"),'daily input remains hidden on dashboard route');
+
+const mobileNav=ui.match(/<a class="mobile-menu-link"[^>]*data-target="dailyInputSection"[^>]*>/);
+assert(mobileNav,'daily input is available in the mobile navigation');
+assert(mobileNav[0].includes("mobileNavigate(event,'dailyInputSection');refreshDailyInput()"),'mobile daily input uses the same protected page bootstrap');
+const contractLoader=body('loadDailyContract');
+assert(contractLoader.includes('dailyContract=null'),'service-family changes clear stale contracts before loading');
+assert(contractLoader.includes('b.disabled=true'),'service-family changes disable writes while contract is loading');
+assert(contractLoader.includes('dailyContract=contract'),'only a validated contract becomes active');
+assert(contractLoader.includes('Kontrak indikator gagal dimuat'),'contract failure is visible');
+assert(contractLoader.includes('b.disabled=!ready'),'writes remain disabled unless office and permission prerequisites pass');
 console.log('Daily input page routing isolation contract: PASS');
