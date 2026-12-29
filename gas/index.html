@@ -421,7 +421,34 @@ function tvRenderRanking(rows){if(!rows||!rows.length)return '<div class="tv-err
 function tvRenderServices(rows){if(!rows||!rows.length)return '<div class="tv-error">Tidak ada service metric.</div>';return rows.slice(0,8).map(x=>'<div class="tv-service-chip"><div class="tv-service-name">'+esc(label(x.key))+'</div><div class="tv-service-value">'+tvFormat(x.total)+'</div></div>').join('');}
 function tvInitMap(){if(tvMapInstance)return;if(typeof L==='undefined')throw new Error('GIS_LIBRARY_LOADING');tvMapInstance=L.map('tvMap',{zoomControl:false,attributionControl:true}).setView([-6.9,107.6],8);L.control.zoom({position:'bottomright'}).addTo(tvMapInstance);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(tvMapInstance);tvMapLayer=L.layerGroup().addTo(tvMapInstance);}
 async function tvRefreshMap(serviceKey){try{if(typeof L==='undefined'){document.getElementById('tvMapMetric').textContent='GIS LOADING';setTimeout(()=>tvRefreshMap(serviceKey),1000);return null;}tvInitMap();const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportMap':'getResidencePermitMap';const r=await callWithTimeout(fn,20000,{metric:'total'});tvMapLayer.clearLayers();const bounds=[];(r.markers||[]).forEach(m=>{const marker=L.marker([m.latitude,m.longitude]).addTo(tvMapLayer);marker.bindPopup('<b>'+esc(m.kantor_imigrasi)+'</b><br>Total layanan: <b>'+tvFormat(m.total)+'</b><br>Rows: '+m.rows);bounds.push([m.latitude,m.longitude]);});if(bounds.length)tvMapInstance.fitBounds(bounds,{padding:[25,25],maxZoom:10});document.getElementById('tvMapMetric').textContent='TOTAL';return r;}catch(e){document.getElementById('tvMapMetric').textContent='MAP ERROR';throw e;}}
-async function tvRefresh(){const serviceKey=TV_SERVICES[tvServiceIndex];const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportDashboard':'getResidencePermitDashboard';try{document.getElementById('tvService').textContent=tvServiceLabel(serviceKey);const r=await callWithTimeout(fn,20000,{});document.getElementById('tvGrandTotal').textContent=tvFormat(r.grandTotal);document.getElementById('tvRows').textContent=tvFormat(r.rowCount);document.getElementById('tvPeriods').textContent=tvFormat((r.filters&&r.filters.availablePeriods||[]).length);document.getElementById('tvOffices').textContent=tvFormat((r.filters&&r.filters.availableOffices||[]).length);document.getElementById('tvRanking').innerHTML=tvRenderRanking(r.offices);document.getElementById('tvTrend').innerHTML=tvRenderTrend(r.monthly);document.getElementById('tvServices').innerHTML=tvRenderServices(r.services);const map=await tvRefreshMap(serviceKey);const verifiedAt=tvNow();tvSetStatus(true,'LIVE SYSTEM · ONLINE','LAST READ · '+tvServiceLabel(serviceKey)+' · '+verifiedAt);document.getElementById('tvTicker').innerHTML='<span>'+esc('INTAL · '+tvServiceLabel(serviceKey)+' · '+tvFormat(r.grandTotal)+' layanan · '+tvFormat(r.rowCount)+' record canonical · '+tvFormat((r.filters&&r.filters.availablePeriods||[]).length)+' periode · '+tvFormat((r.filters&&r.filters.availableOffices||[]).length)+' kantor · data sumber bulanan · bukan real-time · GIS read-only · last verified read '+verifiedAt)+'</span>';}catch(e){tvSetStatus(false,'LIVE SYSTEM · ATTENTION','LAST READ · read failed');document.getElementById('tvTicker').innerHTML='<span class="tv-error">INTAL · TV DATA READ ERROR · '+esc(e.message||String(e))+'</span>';}}
+async function tvRefresh(){
+  const serviceKey=TV_SERVICES[tvServiceIndex],fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportDashboard':'getResidencePermitDashboard';
+  const ticker=document.getElementById('tvTicker');
+  try{
+    document.getElementById('tvService').textContent=tvServiceLabel(serviceKey);
+    const r=await callWithTimeout(fn,20000,{});
+    if(!r||typeof r!=='object')throw new Error('TV_DASHBOARD_EMPTY_RESPONSE');
+    document.getElementById('tvGrandTotal').textContent=tvFormat(r.grandTotal);
+    document.getElementById('tvRows').textContent=tvFormat(r.rowCount);
+    document.getElementById('tvPeriods').textContent=tvFormat((r.filters&&r.filters.availablePeriods||[]).length);
+    document.getElementById('tvOffices').textContent=tvFormat((r.filters&&r.filters.availableOffices||[]).length);
+    document.getElementById('tvRanking').innerHTML=tvRenderRanking(r.offices||[]);
+    document.getElementById('tvTrend').innerHTML=tvRenderTrend(r.monthly||[]);
+    document.getElementById('tvServices').innerHTML=tvRenderServices(r.services||[]);
+    const verifiedAt=tvNow();
+    tvSetStatus(true,'LIVE SYSTEM · ONLINE','LAST READ · '+tvServiceLabel(serviceKey)+' · '+verifiedAt);
+    if(ticker)ticker.innerHTML='<span>'+esc('INTAL · '+tvServiceLabel(serviceKey)+' · '+tvFormat(r.grandTotal)+' layanan · '+tvFormat(r.rowCount)+' record canonical · '+tvFormat((r.filters&&r.filters.availablePeriods||[]).length)+' periode · '+tvFormat((r.filters&&r.filters.availableOffices||[]).length)+' kantor · canonical monthly data · GIS read-only · last read '+verifiedAt)+'</span>';
+    // GIS is an optional visualization; never invalidate successfully loaded KPIs.
+    tvRefreshMap(serviceKey).catch(e=>{
+      const metric=document.getElementById('tvMapMetric');if(metric)metric.textContent='MAP ERROR';
+      const map=document.getElementById('tvMap');if(map)map.innerHTML='<div class="tv-error" style="padding:18px">GIS tidak tersedia: '+esc(e&&e.message||e)+'</div>';
+    });
+  }catch(e){
+    tvSetStatus(false,'LIVE SYSTEM · ATTENTION','LAST READ · dashboard read failed');
+    if(ticker)ticker.innerHTML='<span class="tv-error">INTAL · TV DASHBOARD RPC ERROR · '+esc(e&&e.message||String(e))+'</span>';
+    ['tvGrandTotal','tvRows','tvPeriods','tvOffices'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='ERROR';});
+  }
+}
 function tvStartClock(){const tick=()=>{const el=document.getElementById('tvClock');if(el)el.textContent=tvNow();};tick();setInterval(tick,1000);}
 const WEB_APP_URL='<?= ScriptApp.getService().getUrl() ?>';
 function openTv(event){if(event)event.preventDefault();window.top.location.href=WEB_APP_URL+'?view=tv';}
@@ -1088,10 +1115,21 @@ async function boot(){
       await refreshDailyInput();
       return;
     }
-    if(dailyPermissions.includes('admin.config')){document.querySelectorAll('.admin-only').forEach(el=>el.style.display='');await refreshRunningTexts();}
-    if(dailyPermissions.includes('audit.read')){document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='');await refreshAudit();await refreshDatasetHealth();}
-    else{document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='none');}
-    await refreshDashboard();refreshRegistry();
+    // Permission-gated modules are revealed synchronously. Their data loaders
+    // are independent so one optional service cannot abort the entire workspace.
+    if(dailyPermissions.includes('admin.config')){
+      document.querySelectorAll('.admin-only').forEach(el=>el.style.display='');
+      refreshRunningTexts().catch(e=>{const x=document.getElementById('runningTextStatus');if(x)x.textContent='Gagal memuat konten TV: '+(e.message||e);});
+    }
+    if(dailyPermissions.includes('audit.read')){
+      document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='');
+      refreshAudit().catch(e=>{const x=document.getElementById('auditStatus');if(x)x.textContent='Gagal memuat audit: '+(e.message||e);});
+      refreshDatasetHealth().catch(e=>{const x=document.getElementById('healthStatus');if(x)x.textContent='Gagal memuat dataset health: '+(e.message||e);});
+    }else{
+      document.querySelectorAll('[data-target="auditSection"],[data-target="healthSection"]').forEach(el=>el.style.display='none');
+    }
+    refreshDashboard().catch(e=>showBootStatus('Dashboard gagal dimuat: '+(e.message||e),true));
+    refreshRegistry().catch(e=>{const x=document.getElementById('registry');if(x)x.textContent='Administrasi gagal dimuat: '+(e.message||e);});
     const dailyNav=document.querySelectorAll('[data-target="dailyInputSection"]');
     if(dailyPermissions.includes('daily.read')){
       dailyNav.forEach(el=>el.style.display='');
