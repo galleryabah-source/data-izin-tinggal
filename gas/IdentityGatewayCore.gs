@@ -139,7 +139,7 @@ function identityGatewayStorageContextV1_() {
     throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_UNAVAILABLE');
   }
   if (!runtimeUrl || !productionUrl || !uatUrl) throw new Error('IDENTITY_DEPLOYMENT_CONTEXT_NOT_CONFIGURED');
-  const normalize = value => String(value || '').trim().replace(/[?#].*$/, '').replace(/\\/$/, '');
+  const normalize = value => { let normalized = String(value || '').trim().replace(/[?#].*$/, ''); while (normalized.endsWith('/')) normalized = normalized.slice(0, -1); return normalized; };
   const current = normalize(runtimeUrl);
   const production = normalize(productionUrl);
   const uat = normalize(uatUrl);
