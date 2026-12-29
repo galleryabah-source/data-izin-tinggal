@@ -534,7 +534,7 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
     }
     if (!compensationSucceeded) throw new Error('INVITATION_EMAIL_DELIVERY_COMPENSATION_REQUIRED');
     throw new Error('INVITATION_EMAIL_DELIVERY_FAILED');
-
+  }
   return {ok:true, email:normalizedEmail, role:normalizedRole,
     expiresInSeconds:IDENTITY_SESSION_V1_.INVITE_TTL_SECONDS};
 }
