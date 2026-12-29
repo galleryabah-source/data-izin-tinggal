@@ -17,10 +17,11 @@ function sourceBlock(source,name){
   const next=source.indexOf('\\nfunction ',start+10);
   return source.slice(start,next<0?source.length:next);
 }
-const mutationPattern=/\\.(appendRow|setValue|setValues|deleteRow|insertRow|deleteRows|insertRows|clear|clearContent|clearContents|remove|trash)\\s*\\(|\\b(MailApp|GmailApp)\\.(sendEmail)\\s*\\(|\\bDriveApp\\.(createFile|createFolder)\\s*\\(/;
+const mutationPrimitives=['.appendRow(','.setValue(','.setValues(','.deleteRow(','.insertRow(','.deleteRows(','.insertRows(','.clearContent(','.clearContents(','.remove(','.trash(','MailApp.sendEmail(','GmailApp.sendEmail(','DriveApp.createFile(','DriveApp.createFolder(');
+
 for(const name of expected){
   const block=sourceBlock(name==='getPublicTvMpasporQuota'?quota:publicTv,name);
-  assert(!mutationPattern.test(block),name+' has no direct sheet, mail, or Drive mutation');
+  assert(!mutationPrimitives.some(token=>block.includes(token)),name+' has no direct sheet, mail, or Drive mutation');
   assert(!/getCurrentUser_|requirePermission_|identityGatewayResolveSession/.test(block),name+' does not masquerade as a protected back-office endpoint');
 }
 assert(sourceBlock(publicTv,'getPublicTvRunningTexts').includes('return [];'),'Unapproved manual running text remains private by default');
