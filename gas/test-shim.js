@@ -1696,8 +1696,8 @@ assert(dailyContractSource.includes('DAILY_INPUT_GATE_9_1') && dailyContractSour
 
 
 /* Phase 9 lifecycle behavior tests with an in-memory Apps Script spreadsheet shim.
- * The production kill switch is intentionally false; only this isolated test copy
- * simulates the post-Gate release configuration to exercise guarded transitions. */
+ * The separately reviewed release opens the code guard; runtime writes still require
+ * explicit Gate 9.1 PASS or the exact owner-approved exception plus isolated staging. */
 {
   const nodeCrypto=require('crypto');
   class DailyFakeRange{
