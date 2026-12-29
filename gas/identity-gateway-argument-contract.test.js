@@ -171,5 +171,28 @@ accepted('getPublicTvPassportServiceYoYContext', []);
 accepted('getPublicTvServicePoints', []);
 accepted('getPublicTvMpasporQuota', []);
 
-console.log('Identity Gateway staged Daily + Admin + Reporting RPC argument contracts: PASS');
+
+accepted('getGoogleIdentityClientConfigV1', []);
+accepted('beginGoogleIdentitySignInV1', []);
+accepted('identityGatewayLogoutV1', []);
+accepted('redeemGoogleInvitationV1', ['i'.repeat(40), 't'.repeat(200), 'n'.repeat(32)]);
+rejected('redeemGoogleInvitationV1', ['short', 't'.repeat(200), 'n'.repeat(32)]);
+accepted('getBootstrap', []);
+accepted('getDailyBootstrap', []);
+accepted('provisionDailyInputStorageV1', []);
+accepted('getMpasporQuotaDashboard', []);
+accepted('ensureOfficeReferenceSheet', []);
+accepted('getWorkspaceIdentityUatProbeV1', []);
+accepted('hasPermission', ['dataset.read']);
+rejected('hasPermission', ['']);
+accepted('getMyPermissions', []);
+accepted('verifyDatasetIntegrityV1', ['PASSPORT_SERVICE_MONTHLY']);
+rejected('verifyDatasetIntegrityV1', ['UNREGISTERED_DATASET']);
+accepted('verifyResidencePermitMonthlyIntegrity', []);
+accepted('verifyResidencePermitExportV1', [{ periode: '2026-12' }]);
+rejected('verifyResidencePermitExportV1', [{ admin: true }]);
+accepted('runDashboardRegressionSmokeV1', []);
+accepted('runProductionSmokeTestV1', []);
+
+console.log('Identity Gateway staged Daily + Admin + Reporting + Identity RPC argument contracts: PASS');
 
