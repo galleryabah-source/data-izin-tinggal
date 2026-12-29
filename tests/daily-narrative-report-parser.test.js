@@ -1,7 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {parseDailyNarrativeReportV1}=require('../gas/DailyNarrativeReportParser');
-const source=require('./fixtures/daily-passport-narrative.txt');
+const fs=require('node:fs');
+const path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'fixtures','daily-passport-narrative.txt'),'utf8');
 const result=parseDailyNarrativeReportV1(source);
 assert.equal(result.ok,true,JSON.stringify(result));
 assert.equal(result.serviceFamily,'PASSPORT');
