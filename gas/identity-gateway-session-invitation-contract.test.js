@@ -31,7 +31,7 @@ assert.match(source,/function identityGatewayRequirePermissionV1_\(sessionToken,
 assert.match(source,/function identityGatewayRequireBackOfficeV1_\(sessionToken\)/);
 assert.match(source,/function identityGatewayRevokeSessionV1_\(actorSessionToken, targetSessionToken\)/);
 assert.match(source,/SESSION_REVOKE_FORBIDDEN/);
-assert.match(source,/const isSelf = String\(target\.row\[1\]\) === actor\.userId/);
+assert.match(source,/const isSelf = String\(target\.row\[1\]\) === currentActor\.userId/);
 assert.match(source,/const isAdmin = actor\.role === 'ADMIN' && actor\.permissions\.includes\('admin\.users'\)/);
 const resolveBody = source.slice(source.indexOf('function identityGatewayResolveSessionV1_'), source.indexOf('function identityGatewayRequirePermissionV1_'));
 assert.ok(resolveBody.includes('identityGatewayEnsureStorageV1_(false)'), 'Session resolution must not create or mutate storage');
