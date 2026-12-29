@@ -187,3 +187,14 @@ Contract tests cover public manifest classification and ensure the client config
 - the frontend sign-in, one-time invitation entry, session lifecycle and logout are implemented;
 - all protected RPC entrypoints are moved behind session-aware guards, with public TV explicitly allowlisted;
 - a migration path for existing ADMIN/OWNER accounts is approved and tested without allowing invitation-based ADMIN escalation.
+
+### Invitation delivery compensation race hardening — 2026-12-29
+
+Invitation creation now records the actor revalidated inside the Script Lock. If `MailApp.sendEmail` throws, compensation reacquires the Script Lock, finds the invitation by its digest, and revokes it only when exactly one matching invitation remains neither redeemed nor revoked. This avoids blindly revoking an invitation that may have been redeemed while the email provider returned an ambiguous delivery error.
+
+The invitation contract test covers the lock-protected compensation and the redeemed/revoked guards. CI passed on commit `4b2fe9c5047a320c03a60459bfb9ff5d8b74151d`:
+- RPC Security Contract: PASS
+- Google Apps Script validation: PASS
+- Production deploy job: SKIPPED (pull request)
+
+This remains a source-level/contract verification. It does not prove live Gmail delivery semantics or end-to-end Google Sign-In in the Apps Script production runtime.
