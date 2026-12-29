@@ -29,7 +29,7 @@ assert(!readinessCode.includes('insertSheet(')&&!readinessCode.includes('setValu
 assert(dailyInputCode.includes("function provisionDailyInputStorageV1()")&&dailyInputCode.includes("requirePermission_('admin.config')"),'Daily staging provisioning is explicit and admin-authorized');
 const routeCode=read('Code.gs');
 assert(routeCode.includes("const allowedViews=['daily','tv','tv-mobile','kanwil']"),'TV Mobile remains an explicitly allowlisted shell route');
-assert(routeCode.includes("view==='tv-mobile'?'tv-mobile'"),'doGet routes tv-mobile to its separate template');
+assert(routeCode.includes("'tv-mobile'")&&routeCode.includes('createTemplateFromFile(file)'),'doGet allowlists and resolves the TV mobile template');
 assert(mobileHtml.includes('data-nav="menu"')&&mobileHtml.includes('data-nav="services"'),'Mobile has persistent bottom navigation');
 assert(mobileHtml.includes('body[data-screen="home"] .status')&&mobileHtml.includes("document.body.dataset.screen='home';"),'Mobile initializes and scopes app chrome by active screen');
 assert(mobileHtml.includes('max-width:560px')&&mobileHtml.includes('min-height:70px')&&mobileHtml.includes('safe-area-inset-top'),'Mobile uses app-like viewport, touch targets, and safe-area layout');
