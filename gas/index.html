@@ -176,15 +176,15 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
   <a class="nav-item" href="#mapSection" data-target="mapSection" onclick="navigateTo(event,'mapSection')">Peta Sebaran</a>
   <a class="nav-item" href="#drilldownSection" data-target="drilldownSection" onclick="navigateTo(event,'drilldownSection')">Data Explorer</a>
   <a class="nav-item" href="#analytics" data-target="analytics" onclick="navigateTo(event,'analytics')">Laporan & Statistik</a>
-  <a class="nav-item" href="#annualAnalyticsSection" data-target="annualAnalyticsSection" onclick="navigateTo(event,'annualAnalyticsSection');refreshPassportYoy()">Analisis Antar Tahun</a>
+  <a class="nav-item" href="#annualAnalyticsSection" data-target="annualAnalyticsSection" onclick="navigateTo(event,'annualAnalyticsSection')">Analisis Antar Tahun</a>
   <a class="nav-item" href="#mpasporQuotaSection" data-target="mpasporQuotaSection" onclick="navigateTo(event,'mpasporQuotaSection')">Kuota M-Paspor</a>
   <div class="nav-label">Operasional</div>
   <a class="nav-item" href="#adminSection" data-target="adminSection" onclick="navigateTo(event,'adminSection')">Import Data</a>
   <a class="nav-item" href="<?= WEB_APP_URL ?>?view=kanwil" target="_top">Input Layanan Kanwil <span style="font-size:10px;color:#16804a;font-weight:800">STAGING</span></a>
-  <a class="nav-item" href="#dailyInputSection" data-target="dailyInputSection" onclick="navigateTo(event,'dailyInputSection');refreshDailyInput()">Input Harian Izin Tinggal &amp; Paspor</a>
+  <a class="nav-item" href="#dailyInputSection" data-target="dailyInputSection" onclick="navigateTo(event,'dailyInputSection')">Input Harian Izin Tinggal &amp; Paspor</a>
   <a class="nav-item" href="#registrySection" data-target="registrySection" onclick="navigateTo(event,'registrySection')">Administrasi</a>
-  <a class="nav-item admin-only" style="display:none;padding-left:22px" href="#tvContentSection" data-target="tvContentSection" onclick="navigateTo(event,'tvContentSection');refreshRunningTexts()">└ Konten TV</a>
-  <a class="nav-item" href="#governanceSection" data-target="governanceSection" onclick="navigateTo(event,'governanceSection')">Monitoring</a><a class="nav-item" href="#healthSection" data-target="healthSection" onclick="navigateTo(event,'healthSection');refreshDatasetHealth()">Dataset Health</a><a class="nav-item" href="#backupRecoverySection" data-target="backupRecoverySection" onclick="navigateTo(event,'backupRecoverySection');refreshBackupRecovery()">Backup &amp; Recovery</a><a class="nav-item" href="#auditSection" data-target="auditSection" onclick="navigateTo(event,'auditSection');refreshAudit()">Governance &amp; Audit</a>
+  <a class="nav-item admin-only" style="display:none;padding-left:22px" href="#tvContentSection" data-target="tvContentSection" onclick="navigateTo(event,'tvContentSection')">└ Konten TV</a>
+  <a class="nav-item" href="#governanceSection" data-target="governanceSection" onclick="navigateTo(event,'governanceSection')">Monitoring</a><a class="nav-item" href="#healthSection" data-target="healthSection" onclick="navigateTo(event,'healthSection')">Dataset Health</a><a class="nav-item" href="#backupRecoverySection" data-target="backupRecoverySection" onclick="navigateTo(event,'backupRecoverySection')">Backup &amp; Recovery</a><a class="nav-item" href="#auditSection" data-target="auditSection" onclick="navigateTo(event,'auditSection')">Governance &amp; Audit</a>
   <div class="nav-label">Status</div>
   <div class="card" style="padding:11px;margin:6px 0;background:#f8fafc"><div style="font-size:11px;font-weight:800">Canonical Data</div><div style="font-size:10px;color:#667085;margin-top:4px">RBAC · Audit · Registry</div></div>
 </aside>
@@ -205,7 +205,7 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
     <a class="mobile-menu-link" href="#mapSection" data-target="mapSection" onclick="mobileNavigate(event,'mapSection')"><span class="menu-icon">⌖</span><span>Peta Sebaran</span></a>
     <a class="mobile-menu-link" href="#drilldownSection" data-target="drilldownSection" onclick="mobileNavigate(event,'drilldownSection')"><span class="menu-icon">▤</span><span>Data Explorer</span></a>
     <a class="mobile-menu-link" href="#analytics" data-target="analytics" onclick="mobileNavigate(event,'analytics')"><span class="menu-icon">▥</span><span>Laporan & Statistik</span></a>
-    <a class="mobile-menu-link" href="#annualAnalyticsSection" data-target="annualAnalyticsSection" onclick="mobileNavigate(event,'annualAnalyticsSection');refreshPassportYoy()"><span class="menu-icon">↕</span><span>Analisis Antar Tahun</span></a>
+    <a class="mobile-menu-link" href="#annualAnalyticsSection" data-target="annualAnalyticsSection" onclick="mobileNavigate(event,'annualAnalyticsSection')"><span class="menu-icon">↕</span><span>Analisis Antar Tahun</span></a>
     <a class="mobile-menu-link" href="#mpasporQuotaSection" data-target="mpasporQuotaSection" onclick="mobileNavigate(event,'mpasporQuotaSection')"><span class="menu-icon">◈</span><span>Kuota M-Paspor</span></a>
     <a class="mobile-menu-link" href="#" onclick="openTv(event);closeMobileNav()"><span class="menu-icon">▣</span><span>INTAL TV</span><span class="menu-chevron">›</span></a>
     <a class="mobile-menu-link" href="#" onclick="openTvMobile(event);closeMobileNav()"><span class="menu-icon">▣</span><span>INTAL TV Smartphone</span><span class="menu-chevron">›</span></a>
@@ -214,17 +214,17 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
   <div class="mobile-menu-section">
     <div class="mobile-menu-section-title">OPERASIONAL</div>
     <a class="mobile-menu-link" href="#adminSection" data-target="adminSection" onclick="mobileNavigate(event,'adminSection')"><span class="menu-icon">⇩</span><span>Import Data</span></a>
-    <a class="mobile-menu-link" href="#dailyInputSection" data-target="dailyInputSection" onclick="mobileNavigate(event,'dailyInputSection');refreshDailyInput()"><span class="menu-icon">✎</span><span>Input Harian Izin Tinggal &amp; Paspor</span></a>
+    <a class="mobile-menu-link" href="#dailyInputSection" data-target="dailyInputSection" onclick="mobileNavigate(event,'dailyInputSection')"><span class="menu-icon">✎</span><span>Input Harian Izin Tinggal &amp; Paspor</span></a>
     <a class="mobile-menu-link" href="#registrySection" data-target="registrySection" onclick="mobileNavigate(event,'registrySection')"><span class="menu-icon">⚙</span><span>Administrasi</span></a>
-    <a class="mobile-menu-link admin-only" style="display:none" href="#tvContentSection" data-target="tvContentSection" onclick="mobileNavigate(event,'tvContentSection');refreshRunningTexts()"><span class="menu-icon">▸</span><span>Konten TV</span></a>
+    <a class="mobile-menu-link admin-only" style="display:none" href="#tvContentSection" data-target="tvContentSection" onclick="mobileNavigate(event,'tvContentSection')"><span class="menu-icon">▸</span><span>Konten TV</span></a>
   </div>
 
   <div class="mobile-menu-section">
     <div class="mobile-menu-section-title">GOVERNANCE & DATA</div>
     <a class="mobile-menu-link" href="#governanceSection" data-target="governanceSection" onclick="mobileNavigate(event,'governanceSection')"><span class="menu-icon">◷</span><span>Monitoring</span></a>
-    <a class="mobile-menu-link" href="#healthSection" data-target="healthSection" onclick="mobileNavigate(event,'healthSection');refreshDatasetHealth()"><span class="menu-icon">♥</span><span>Dataset Health</span></a>
-    <a class="mobile-menu-link" href="#backupRecoverySection" data-target="backupRecoverySection" onclick="mobileNavigate(event,'backupRecoverySection');refreshBackupRecovery()"><span class="menu-icon">↥</span><span>Backup & Recovery</span></a>
-    <a class="mobile-menu-link" href="#auditSection" data-target="auditSection" onclick="mobileNavigate(event,'auditSection');refreshAudit()"><span class="menu-icon">✓</span><span>Governance & Audit</span></a>
+    <a class="mobile-menu-link" href="#healthSection" data-target="healthSection" onclick="mobileNavigate(event,'healthSection')"><span class="menu-icon">♥</span><span>Dataset Health</span></a>
+    <a class="mobile-menu-link" href="#backupRecoverySection" data-target="backupRecoverySection" onclick="mobileNavigate(event,'backupRecoverySection')"><span class="menu-icon">↥</span><span>Backup & Recovery</span></a>
+    <a class="mobile-menu-link" href="#auditSection" data-target="auditSection" onclick="mobileNavigate(event,'auditSection')"><span class="menu-icon">✓</span><span>Governance & Audit</span></a>
   </div>
 
   <div class="mobile-menu-status"><span class="status-dot"></span><div><b>Canonical Data</b><small>RBAC · Audit · Registry</small></div></div>
@@ -655,6 +655,41 @@ function setLoading(active,message){document.querySelectorAll('.filterbar button
 function toggleMobileNav(){const el=document.getElementById('mobileNavBackdrop');if(el)el.classList.toggle('open');}
 function closeMobileNav(){const el=document.getElementById('mobileNavBackdrop');if(el)el.classList.remove('open');}
 function mobileNavigate(event,targetId){if(event)event.preventDefault();closeMobileNav();document.querySelectorAll('.mobile-nav-item').forEach(x=>x.classList.toggle('active',x.dataset.mobileTarget===targetId));navigateTo(event,targetId);}
+function loadBackOfficeRouteDataV1_(targetId){
+  if(!getGatewaySessionV1())return;
+  const routePolicies={
+    dashboard:{permission:'dashboard.read',load:refreshDashboard},
+    mapSection:{permission:'map.read',load:refreshMap},
+    drilldownSection:{permission:'dataset.read',load:refreshDrilldown},
+    analytics:{permission:'dashboard.read',load:refreshCrossServiceReport},
+    annualAnalyticsSection:{permission:'dashboard.read',load:refreshPassportYoy},
+    mpasporQuotaSection:{permission:'backoffice.access',load:refreshMpasporQuota},
+    dailyInputSection:{permission:'daily.read',load:refreshDailyInput},
+    registrySection:{permission:'dataset.read',load:refreshRegistry},
+    tvContentSection:{permission:'admin.config',load:refreshRunningTexts},
+    governanceSection:{permission:'audit.read',load:runDashboardRegressionSmoke},
+    healthSection:{permission:'audit.read',load:refreshDatasetHealth},
+    backupRecoverySection:{permission:'audit.read',load:refreshBackupRecovery},
+    auditSection:{permission:'audit.read',load:refreshAudit}
+  };
+  const route=routePolicies[targetId];
+  if(!route)return;
+  if(!dailyPermissions.includes(route.permission)){
+    const status=document.getElementById('bootStatus');
+    if(status)status.textContent='Akses halaman ditolak: permission '+route.permission+' tidak tersedia.';
+    return;
+  }
+  try{
+    const task=route.load();
+    if(task&&typeof task.catch==='function')task.catch(error=>{
+      const status=document.getElementById('bootStatus');
+      if(status)status.textContent='Gagal memuat '+targetId+': '+String(error&&error.message||error);
+    });
+  }catch(error){
+    const status=document.getElementById('bootStatus');
+    if(status)status.textContent='Gagal memuat '+targetId+': '+String(error&&error.message||error);
+  }
+}
 function navigateTo(event,targetId){
   if(event)event.preventDefault();
   const target=document.getElementById(targetId);
@@ -672,7 +707,7 @@ function navigateTo(event,targetId){
     // must still work when URL state cannot be updated.
     try{history.replaceState(null,'','#'+targetId);}catch(historyError){try{window.location.hash=targetId;}catch(hashError){}}
     try{window.scrollTo({top:0,behavior:'smooth'});}catch(scrollError){}
-    if(targetId==='mpasporQuotaSection')refreshMpasporQuota();
+    loadBackOfficeRouteDataV1_(targetId);
     return true;
   }catch(error){
     const status=document.getElementById('bootStatus');
