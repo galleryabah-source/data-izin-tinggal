@@ -358,30 +358,35 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
 function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   const token = String(invitationToken || '');
   if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
-  // Verify the Google identity before consuming the invitation.
+  // Verify signed Google identity and consume nonce before taking the data lock.
   const identity = verifyGoogleIdTokenV1_(idToken, nonce);
   const digest = identityGatewayDigestV1_(token);
+  const rawSessionToken = identityGatewayRandomTokenV1_();
+  const sessionDigest = identityGatewayDigestV1_(rawSessionToken);
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
-  let userId = '';
+  let sessionExpiresAt = '';
+  let sessionUser = null;
   try {
     identityGatewayEnsureStorageV1_();
-    const invites = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const db = getDb_();
+    const invites = db.getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
     const values = invites.getDataRange().getValues();
     const matches = [];
     values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
     if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
-    const match = matches[0], row = match.row, now = Date.now();
+    const match = matches[0], row = match.row, now = new Date();
     if (row[7] || row[8]) throw new Error('INVITATION_ALREADY_USED_OR_REVOKED');
     const expiresAt = Date.parse(String(row[6] || ''));
-    if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('INVITATION_EXPIRED');
-    if (String(row[1] || '').toLowerCase() !== identity.email) throw new Error('INVITATION_EMAIL_MISMATCH');
+    if (!Number.isFinite(expiresAt) || expiresAt <= now.getTime()) throw new Error('INVITATION_EXPIRED');
+    if (String(row[1] || '').trim().toLowerCase() !== identity.email) throw new Error('INVITATION_EMAIL_MISMATCH');
     const role = String(row[2] || '').toUpperCase();
     if (!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(role)) throw new Error('INVITATION_ROLE_NOT_ALLOWED');
     const existing = identityGatewayFindUserByEmailV1_(identity.email);
     if (existing && existing.status === 'ACTIVE') throw new Error('USER_EMAIL_ALREADY_ACTIVE');
-    const users = getDb_().getSheetByName(SHEETS.USERS);
-    userId = existing ? existing.userId : Utilities.getUuid();
+    const users = db.getSheetByName(SHEETS.USERS);
+    if (!users) throw new Error('USERS_SCHEMA_INVALID');
+    const userId = existing ? existing.userId : Utilities.getUuid();
     if (existing) {
       const rows = users.getDataRange().getValues(), headers = rows[0].map(String);
       const rowIndex = rows.findIndex((r,i) => i > 0 && String(r[headers.indexOf('user_id')]) === userId) + 1;
@@ -389,16 +394,20 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
       users.getRange(rowIndex,headers.indexOf('display_name')+1).setValue(String(row[3] || identity.email));
       users.getRange(rowIndex,headers.indexOf('role')+1).setValue(role);
       users.getRange(rowIndex,headers.indexOf('status')+1).setValue('ACTIVE');
-      if (headers.includes('updated_at')) users.getRange(rowIndex,headers.indexOf('updated_at')+1).setValue(new Date().toISOString());
+      if (headers.includes('updated_at')) users.getRange(rowIndex,headers.indexOf('updated_at')+1).setValue(now.toISOString());
     } else {
-      users.appendRow([userId,identity.email,String(row[3] || identity.email),role,'ACTIVE','','',new Date().toISOString(),new Date().toISOString()]);
+      users.appendRow([userId,identity.email,String(row[3] || identity.email),role,'ACTIVE','','',now.toISOString(),now.toISOString()]);
     }
-    invites.getRange(match.index,8).setValue(new Date().toISOString());
+    sessionExpiresAt = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000).toISOString();
+    const sessions = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    sessions.appendRow([sessionDigest,userId,identity.email,identity.subject,now.toISOString(),sessionExpiresAt,'',now.toISOString()]);
+    // Mark invitation redeemed last: a failed session write leaves the invitation retryable.
+    invites.getRange(match.index,8).setValue(now.toISOString());
+    sessionUser = {userId,email:identity.email,displayName:String(row[3] || identity.email),role};
   } finally {
     lock.releaseLock();
   }
-  const session = identityGatewayIssueSessionV1_({email:identity.email,subject:identity.subject});
-  return {ok:true,session:session.token,expiresAt:session.expiresAt,user:session.user};
+  return {ok:true,session:rawSessionToken,expiresAt:sessionExpiresAt,user:sessionUser};
 }
 
 function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) {
