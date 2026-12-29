@@ -315,3 +315,23 @@ CI on code commit `e791f55f4627f1b34b795892a79d33a5d3f5ee87`:
 - Production deployment: SKIPPED (pull request)
 
 No production deployment or canonical dataset mutation was performed. Actual browser/runtime verification of the TV route and Google OAuth remains outstanding.
+
+### Server-side fail-closed enforcement for direct Apps Script RPC invocation — 2026-12-29
+
+A critical server-side bypass remained after the browser legacy RPC fallback was removed: Apps Script top-level functions can still be invoked directly through `google.script.run` by a modified client, and `getCurrentUser_()` still fell back to `Session.getActiveUser()` plus the legacy USERS table when no trusted Gateway context existed. That could let an active legacy Gmail user reach protected handlers without an Identity Gateway session.
+
+Closed this fallback in `gas/Auth.gs`. `getCurrentUser_()` now accepts only the server-injected `INTAL_RPC_IDENTITY_CONTEXT_V1_` established by the static dispatcher. Without that context it throws `GATEWAY_SESSION_REQUIRED`. Existing protected service functions continue to use their permission guards, but those guards now work only inside the Gateway dispatch lifecycle.
+
+Updated contract tests:
+- Direct `getCurrentUser_()` without dispatcher context is rejected.
+- Direct protected RPC invocation is rejected even when a matching active legacy user record exists.
+- Viewer/legacy identities cannot use direct permission checks.
+- Admin user provisioning tests execute with a trusted Gateway context.
+- Existing Gateway role and permission checks remain covered.
+
+CI on code commit `d89b16ee8fd5d67083e2507599c23d191b823a4f`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deploy job: SKIPPED (pull request).
+
+This is a server-side security boundary change. Any older client or integration that calls protected Apps Script functions directly without the Gateway dispatcher will now fail closed and must be migrated. Public read-only TV and public onboarding RPCs remain separate by manifest policy. No production deployment or canonical data mutation was performed.
