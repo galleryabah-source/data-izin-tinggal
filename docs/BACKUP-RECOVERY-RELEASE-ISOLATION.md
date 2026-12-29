@@ -443,3 +443,14 @@ The failed intermediate CI runs are superseded by these successful runs. Runtime
 A follow-up review tightened the logical snapshot identifier contract beyond the generic hexadecimal 8-4-4-4-12 shape. The validator now requires a canonical UUID layout with a supported version nibble (1–8) and RFC variant nibble (8, 9, a, or b). This rejects nil-shaped and malformed version/variant values while retaining case-insensitive matching.
 
 The runtime UAT plan now includes BR-UAT-16 for blank, malformed, invalid-version, invalid-variant, and valid UUID cases. This remains a planned test only; no runtime UAT has been executed.
+
+
+## CI result — UUID version/variant enforcement — 2026-12-29
+
+The canonical UUID version/variant validator and expanded logical snapshot ID contract passed the full repository test suite at code/test head `14156f30e6229e9c67eb2231dc6bc9be9aaa4fbf`.
+
+- RPC Security Contract run [52417273507](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52417273507): **success**.
+- Deploy Google Apps Script run [52417273509](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52417273509): validation and `npm test` **success**; production deployment job **skipped** because this was a pull-request event.
+- The test log confirms Read-only Snapshot Reconciliation, Snapshot Verification Evidence Reader, and Snapshot Logical ID contracts passed.
+
+Runtime UAT remains NOT EXECUTED. No production deployment, source mutation, backup-folder mutation, or canonical dataset write occurred.
