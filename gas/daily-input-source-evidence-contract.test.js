@@ -22,7 +22,7 @@ for(const token of [
 ])assert(append.includes(token),'source evidence enforces '+token);
 const save=body('saveDailyDraft');
 assert(service.includes('function saveDailyDraft(payload,sourceText,sourceReviewFacts)'),'draft save accepts original pasted source separately from validated payload');
-assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText)'),'existing draft stores source evidence');
+assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts)'),'existing draft stores source evidence');
 assert(save.includes('dailyAppendSourceEvidence_(user,rec[0],p,sourceText,sourceReviewFacts)'),'new draft stores reviewed source facts');
 assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts)'),'updated draft stores reviewed source facts');
 assert(save.includes('sourceCorrections:evidence?evidence.corrections:{}'),'audit captures source correction deltas');
