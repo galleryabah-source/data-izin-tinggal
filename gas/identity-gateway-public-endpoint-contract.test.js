@@ -28,3 +28,26 @@ assert(sourceBlock(publicTv,'getPublicTvRunningTexts').includes('return [];'),'U
 assert(sourceBlock(publicTv,'getPublicTvAnalyticalRunningTexts').includes('getCrossServiceReporting_'),'Public analytics derive from aggregate cross-service reporting');
 assert(sourceBlock(quota,'getPublicTvMpasporQuota').includes('buildMpasporQuotaDashboard_'),'Public quota derives from canonical quota dashboard');
 console.log('Identity Gateway public endpoint policy contract passed: 11 public read-only endpoints.');
+
+/* Every protected manifest permission must be assignable to at least one role.
+ * The main back-office bootstrap is restricted to ADMIN/SUPERVISOR.
+ */
+const config=fs.readFileSync(path.join(__dirname,'Config.gs'),'utf8');
+const roleBlock=(config.match(/const DEFAULT_ROLES = \\{([\\s\\S]*?)\\n\\};/)||[])[1];
+assert(roleBlock,'DEFAULT_ROLES definition is present');
+const rolePermissions={};
+for(const match of roleBlock.matchAll(/(ADMIN|SUPERVISOR|OPERATOR|VIEWER|AUDITOR):\\[([^\\]]*)\\]/g)){
+  rolePermissions[match[1]]=[...match[2].matchAll(/'([^']+)'/g)].map(x=>x[1]);
+}
+for(const permission of expectedPermissionsFromManifest(manifest)){
+  assert(Object.values(rolePermissions).some(items=>items.includes(permission)),
+    'Manifest permission must be assignable to at least one role: '+permission);
+}
+assert(rolePermissions.ADMIN.includes('backoffice.access'),'ADMIN can enter the protected back-office shell');
+assert(rolePermissions.SUPERVISOR.includes('backoffice.access'),'SUPERVISOR can enter the protected back-office shell');
+assert(!rolePermissions.OPERATOR.includes('backoffice.access'),'OPERATOR remains outside the ADMIN/SUPERVISOR back-office shell');
+assert(!rolePermissions.VIEWER.includes('backoffice.access'),'VIEWER remains outside the ADMIN/SUPERVISOR back-office shell');
+assert(!rolePermissions.AUDITOR.includes('backoffice.access'),'AUDITOR remains outside the ADMIN/SUPERVISOR back-office shell');
+function expectedPermissionsFromManifest(source){
+  return [...new Set([...source.matchAll(/access:'protected',permission:'([^']+)'/g)].map(x=>x[1]))];
+}
