@@ -21,17 +21,22 @@ for(const token of [
  'DAILY_INPUT_SOURCE','DAILY_INPUT_SOURCE_HEADERS_V1','SHA_256','reviewedFacts','corrections','JSON.stringify(evidence)','setNumberFormat(\'@\')'
 ])assert(append.includes(token),'source evidence enforces '+token);
 const save=body('saveDailyDraft');
-assert(service.includes('function saveDailyDraft(payload,sourceText,sourceReviewFacts)'),'draft save accepts original pasted source separately from validated payload');
-assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts)'),'existing draft stores source evidence');
-assert(save.includes('dailyAppendSourceEvidence_(user,rec[0],p,sourceText,sourceReviewFacts)'),'new draft stores reviewed source facts');
+assert(service.includes('function saveDailyDraft(payload,sourceText,sourceReviewFacts,sourceMapping)'),'draft save accepts original pasted source separately from validated payload');
+assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts,sourceMapping)'),'existing draft stores source evidence');
+assert(save.includes('dailyAppendSourceEvidence_(user,rec[0],p,sourceText,sourceReviewFacts,sourceMapping)'),'new draft stores reviewed source facts');
 assert(save.includes('dailyAppendSourceEvidence_(user,existing.recordId,p,sourceText,sourceReviewFacts)'),'updated draft stores reviewed source facts');
 assert(save.includes('sourceCorrections:evidence?evidence.corrections:{}'),'audit captures source correction deltas');
 assert(save.includes('dailyDeleteSourceEvidenceRow_(evidence.row)'),'source evidence is compensated when audit/write fails');
 assert(save.includes('waitLock(30000)'),'source evidence and draft writes are serialized');
 assert(ui.includes('id="dailySourcePaste"')&&ui.includes('onclick="parseDailySourceUi()"'),'UI provides direct clipboard paste and parse action');
 assert(ui.includes("callWithTimeout('parseDailyNarrativeReportV1',20000,raw)"),'UI calls protected server parser');
-assert(ui.includes("callWithTimeout('saveDailyDraft',30000,p,dailyParsedSourceText||'',dailySourceReviewFacts)"),'UI persists original source and reviewed facts with draft');
+assert(ui.includes("callWithTimeout('saveDailyDraft',30000,p,dailyParsedSourceText||'',dailySourceReviewFacts,dailyIssuanceMapping)"),'UI persists original source and reviewed facts with draft');
 assert(ui.includes('data-source-fact')&&ui.includes('dailySourceFactChanged()'),'UI exposes editable source fact corrections');
 assert(ui.includes('updateDailySourceReconciliation()'),'UI recalculates source channel reconciliation after correction');
+assert(ui.includes('id="dailyIssuanceProduct"')&&ui.includes('dailyApplyIssuanceMapping()'),'UI requires explicit product confirmation for issuance mapping');
+assert(ui.includes('dailyIssuanceMapping'),'UI retains selected issuance mapping');
+assert(append.includes('DAILY_SOURCE_ISSUANCE_PRODUCT_REQUIRED'),'server requires product selection when issuance is positive');
+assert(append.includes('DAILY_SOURCE_ISSUANCE_MAPPING_VALUE_MISMATCH'),'server checks mapped issuance quantity matches daily product measure');
+assert(append.includes('passportIssuance:{total:issuanceQuantity,productKey:productKey||null,mapped:!!productKey&&issuanceQuantity!==null}'),'evidence separates issuance from service channels');
 assert(ui.includes('Simpan Draft terlebih dahulu agar teks sumber asli tercatat sebagai bukti.'),'submission requires source evidence to be saved first');
 console.log('Daily Input source evidence and clipboard workflow contract: PASS');
