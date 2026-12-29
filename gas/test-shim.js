@@ -81,6 +81,19 @@ let forbiddenRejected=false;
 try{authViewer.requirePermission_('admin.config');}catch(e){forbiddenRejected=String(e&&e.message||e)==='FORBIDDEN: admin.config';}
 assert(forbiddenRejected,'RBAC rejects unauthorized permission');
 assert(authViewer.requirePermission_('dataset.read').role==='VIEWER','RBAC permits assigned permission');
+const gatewayUser={authenticated:true,userId:'gateway-u1',email:'gateway@gmail.com',displayName:'Gateway User',role:'OPERATOR',permissions:['daily.read','daily.draft']};
+const authGateway=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS',authCode+'\\nreturn {requirePermission_,requireBackOfficeAccess_,getCurrentUser_};')(
+  {rpcName:'getDailyBootstrap',user:gatewayUser},null,()=>{throw new Error('LEGACY_USER_LOOKUP_MUST_NOT_RUN');},SHEETS
+);
+assert(authGateway.getCurrentUser_().email==='gateway@gmail.com','Trusted server RPC context supplies the authenticated Gmail principal');
+assert(authGateway.requirePermission_('daily.read').role==='OPERATOR','Legacy permission guards accept the trusted Gateway context');
+let gatewayDenied=false;
+try{authGateway.requirePermission_('admin.config');}catch(e){gatewayDenied=String(e&&e.message||e)==='FORBIDDEN: admin.config';}
+assert(gatewayDenied,'Legacy permission guards enforce the Gateway user permissions');
+let gatewayBackOfficeDenied=false;
+try{authGateway.requireBackOfficeAccess_();}catch(e){gatewayBackOfficeDenied=String(e&&e.message||e)==='BACKOFFICE_ACCESS_DENIED';}
+assert(gatewayBackOfficeDenied,'Gateway context does not elevate an operator to back-office role');
+
 const duplicateUsers=[['user_id','email','display_name','role','status'],['u1','viewer@example.com','Viewer','VIEWER','ACTIVE'],['u2','viewer@example.com','Duplicate','ADMIN','ACTIVE']];
 const authDuplicate=new Function('Session','getDb_','SHEETS',authCode+'\nreturn {getCurrentUser_};')(authSession,()=>makeDb(duplicateUsers,permissions),SHEETS);
 let duplicatePrincipalRejected=false;
