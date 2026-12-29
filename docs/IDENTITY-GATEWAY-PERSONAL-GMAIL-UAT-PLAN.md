@@ -192,3 +192,19 @@ The resolver uses `ScriptApp.getScriptId()`, not URL, query parameters, or brows
 This is a stronger project-level boundary, but it still requires live validation of the actual UAT project ID and spreadsheet before writes. The code-level contract test now exercises production, UAT, unknown, missing, ambiguous, and same-spreadsheet failure cases. The session runtime contract mock was updated to use project IDs.
 
 **Migration/deployment caution:** Do not create a second project by simply deploying a second version or deployment in the production project. Create a distinct Apps Script project, then push the same reviewed source to it through its own clasp project configuration. The existing production project and deployment remain unchanged.
+
+### Server-side UAT business RPC deny-by-default — 2026-12-29
+
+A further boundary was added because identity-storage isolation alone does not redirect business services away from the canonical spreadsheet. A read-only UI restriction in a test plan is not a sufficient security control.
+
+`identityGatewayAssertRpcEnvironmentV1_()` now executes in the central Gateway dispatcher before per-RPC authorization and before handler invocation. In the UAT Apps Script project, only this explicit identity RPC allowlist is accepted:
+- `adminCreateInvitationV1`
+- `identityGatewayLogoutV1`
+- `getGoogleIdentityClientConfigV1`
+- `beginGoogleIdentitySignInV1`
+- `redeemGoogleInvitationV1`
+- `listAuditEventsAdmin`
+
+Every other RPC—including dashboard, GIS, daily input, import, backup/recovery, reporting, and business-data mutation—is rejected with `IDENTITY_UAT_BUSINESS_RPC_BLOCKED`. Production dispatch is unchanged. This prevents identity-only UAT from accidentally reading or mutating canonical business datasets through the Gateway.
+
+Consequently, full menu/data rendering in UAT remains intentionally unavailable until a separate synthetic business-data store and explicit per-service UAT adapters are implemented. Do not bypass this deny-by-default control to make pages appear populated.
