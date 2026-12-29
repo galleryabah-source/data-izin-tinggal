@@ -57,3 +57,34 @@ The existing RPC_MANIFEST_V1 is currently an inventory plus static security cont
 - No disabling existing authorization checks.
 - No change to monthly dataset baselines, existing role/permission assignments, or production data during implementation.
 - No production deployment from this branch.
+## Repository audit update — 2026-12-29
+
+The current `RPC_MANIFEST_V1` inventory contains 103 classified callable entries:
+- 87 protected endpoints with named permissions;
+- 11 public read-only TV endpoints;
+- 2 self-scope endpoints;
+- 1 web entrypoint;
+- 1 stateless validation endpoint;
+- 1 UAT-protected endpoint.
+
+The current browser helper still dispatches directly through `google.script.run[fn](...args)`. There is no `invokeRpcGatewayV1` dispatcher and no Google Identity Services client initialization in the current `index.html`. The existing identity resolver still falls back to `Session.getActiveUser().getEmail()` unless the Workspace enforcement Script Property is enabled. This does not satisfy personal-Gmail authentication.
+
+Consequences:
+- A successful public-shell render is not proof that the user is authenticated.
+- Protected back-office and daily bootstrap calls continue to reject a personal Gmail user if Apps Script returns an empty active-user email.
+- Public TV endpoints are intentionally public and must remain read-only; do not accidentally require a private INTAL session for those endpoints.
+- `validateDailyInputPayloadV1` is stateless validation and must not be treated as an authorization bypass for persistence.
+- `hasPermission` and `getMyPermissions` are self-scope endpoints; their responses must be derived only from the verified session identity after migration.
+
+### Required migration work before declaring Gmail access complete
+
+1. Add server-issued, one-time nonce challenge and Google ID-token verification against the configured OAuth Web Client ID.
+2. Implement invitation creation, redemption, expiry and revocation with hashed invitation tokens, locking, audit correlation, and allowlisted roles.
+3. Implement opaque INTAL session issuance with server-side SHA-256 token digests, expiry, revocation, and identity binding.
+4. Migrate every protected manifest endpoint to obtain identity from the INTAL session, not browser-supplied email or `Session.getActiveUser()`.
+5. Preserve explicit public-read-only TV and stateless-validation contracts; enforce their input and data minimization.
+6. Make the browser RPC helper attach the session credential only to protected calls, while ensuring every backend endpoint independently validates it. A frontend-only wrapper is not a security boundary.
+7. Add automated tests that compare all top-level callable functions with the manifest, prove each protected endpoint rejects missing/invalid/revoked sessions, and prove public TV endpoints cannot mutate data.
+8. Bootstrap the first ADMIN through a one-time editor-only procedure; never expose bootstrap as a public RPC.
+
+No identity gateway code has been enabled by this audit update. This section records the verified migration gap so subsequent implementation does not overstate readiness.
