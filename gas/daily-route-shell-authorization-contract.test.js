@@ -9,7 +9,7 @@ assert(start>=0&&end>start,'doGet exists');
 const route=code.slice(start,end);
 assert(route.includes("const allowedViews=['daily','tv','tv-mobile','kanwil']"),'daily route is explicitly allowlisted for shell rendering');
 assert(route.includes("resolvedView==='daily'?'Input Harian · Data Izin Tinggal'"),'daily route receives its own page title');
-assert(route.includes("resolvedView==='daily'?'daily'"),'daily route resolves to the dedicated daily template');
+assert(route.includes("resolvedView==='tv'?'tv'")&&route.includes(":'index'"),'daily route uses the shared back-office shell rather than an unapproved template');
 assert(!/if\(view==='daily'\)requirePermission_\('daily\.read'\)/.test(route),'daily shell rendering does not throw before UI');
 assert(!route.includes('getDailyBootstrap('),'doGet does not invoke bootstrap');
 const bootstrap=code.slice(code.indexOf('function getDailyBootstrap()'),code.indexOf('\n',code.indexOf('function getDailyBootstrap()')));
