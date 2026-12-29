@@ -235,3 +235,13 @@ The coverage test proves presence of a contract case, not that every contract ex
 - Extended the public response projection contract to require unique service-point IDs, paired latitude/longitude values, geographic coordinate bounds, HTTPS map links, nonnegative numeric capacity, and nonnegative integer booth counts.
 - Points marked `PENDING_COORDINATE` must have null coordinates; the public layer does not invent GIS positions.
 - CI #1388 passed for `e46ec65deee1a97866ee58a464ae42b3f0974b4c`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52520236240
+
+## 2026-12-29 follow-up — Workspace UAT probe environment binding
+
+- Audit found that `WorkspaceIdentityUat.gs` selected its fixture spreadsheet through a second property (`INTAL_WORKSPACE_UAT_SPREADSHEET_ID`) instead of the Identity Gateway's trusted project-bound storage context.
+- The public Apps Script probe now checks `identityGatewayStorageContextV1_()` first and rejects any environment other than UAT before resolving the Workspace principal or opening a spreadsheet.
+- The probe's spreadsheet resolver now returns only the UAT spreadsheet selected by the trusted Identity Gateway storage context. The divergent legacy property is no longer used.
+- Updated the RPC security contract, test-shim contract, and runtime probe fixture to require the single trusted UAT storage selector.
+- Runtime contract verifies production invocation is rejected before principal lookup and before any spreadsheet open. UAT fixture tests continue to verify domain policy, active principal, dedicated permission, sanitized response, and read-only behavior.
+- CI #1397 passed for `039d9ad51e9aca1892e29293fa6689737f84d8ae`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52521055288
+- This is source/VM contract evidence only. It does not prove actual Apps Script deployment IDs, Script Properties, Workspace domain policy, or live UAT fixture permissions are configured correctly. Those still require sanitized runtime evidence from the authorized UAT project.
