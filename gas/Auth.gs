@@ -45,7 +45,25 @@ function getRolePermissions_(role){
   const assigned=v.slice(1).filter(r=>String(r[0]).trim().toUpperCase()===normalized).map(r=>String(r[1]).trim());
   return Array.from(new Set(assigned));
 }
+// Server-only context set by a future static RPC dispatcher after validating
+// the opaque Identity Gateway session. Browser arguments cannot set this value.
+var INTAL_RPC_IDENTITY_CONTEXT_V1_ = null;
 function getCurrentUser_(){
+  const rpcContext = INTAL_RPC_IDENTITY_CONTEXT_V1_;
+  if (rpcContext && rpcContext.user && rpcContext.rpcName) {
+    const user = rpcContext.user;
+    if (!user.userId || !user.email || !user.role || !Array.isArray(user.permissions)) {
+      throw new Error('RPC_IDENTITY_CONTEXT_INVALID');
+    }
+    return {
+      authenticated:true,
+      email:String(user.email).trim().toLowerCase(),
+      userId:String(user.userId),
+      displayName:String(user.displayName || user.email),
+      role:String(user.role).trim().toUpperCase(),
+      permissions:user.permissions.slice()
+    };
+  }
   const email=getCurrentIdentity_();
   if(!email)throw new Error('UNAUTHENTICATED');
   const v=getDb_().getSheetByName(SHEETS.USERS).getDataRange().getValues();
