@@ -25,6 +25,7 @@ assert(ui.includes("getBackupSnapshotReconciliationPreviewV1"),'Recovery Center 
 assert(ui.includes('refreshBackupReconciliation()'),'Recovery Center exposes explicit manual scan action');
 assert(ui.includes('backupReconciliationItems'),'Recovery Center renders reconciliation findings');
 assert(ui.includes('x.auditCorrelation'),'Recovery Center displays audit correlation summary');
+assert(ui.includes('r.filesVisited||0')&&ui.includes('5.000 file'),'Recovery Center reports bounded Drive scan coverage and truncation');
 
 const manifestStart=source.indexOf('function assessBackupSnapshotManifestV1_(');
 const manifestEnd=source.indexOf('\nfunction ',manifestStart+10);

@@ -470,3 +470,8 @@ Code/test head `3814973ff91055cf1545a17d3bd3cdaa43474e42`:
 - Deploy Google Apps Script run [52418391890](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52418391890): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
 
 The first test attempt exposed a test-harness newline escaping issue; the harness was corrected and the subsequent full CI passed. No production deployment or data mutation occurred.
+
+
+## Reconciliation scan coverage surfaced in Recovery Center — 2026-12-29
+
+The Recovery Center now displays the number of Drive files visited and explicitly warns when the inventory is truncated by either the 200 returned-snapshot limit or the 5,000-file traversal bound. This avoids presenting a bounded partial scan as a complete folder inventory.
