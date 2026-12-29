@@ -110,6 +110,7 @@ assert.throws(
 );
 responseThrows = false;
 
+fetchStatus = 200;
 claimsTextOverride = '<html>upstream error</html>';
 const malformedClaimsNonce = vm.runInContext('issueGoogleIdentityNonceV1_()',context).nonce;
 assert.throws(
