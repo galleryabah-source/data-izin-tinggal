@@ -1755,7 +1755,7 @@ assert(dailyContractSource.includes('DAILY_INPUT_GATE_9_1') && dailyContractSour
   };
   const lifecycleSource=dailyService.replace('enabled:false,timezone:','enabled:true,timezone:');
   vm.runInNewContext(lifecycleSource,lifecycleContext);
-  assert(lifecycleContext.getDailyInputPolicyV1().enabled===true && lifecycleContext.getDailyInputPolicyV1().stagingReady===true,'Lifecycle test enables writes only with a distinct configured staging spreadsheet');
+  assert(lifecycleContext.getDailyInputPolicyV1().enabled===true && lifecycleContext.getDailyInputPolicyV1().stagingReady===true,'Lifecycle test enables writes only with a distinct configured staging spreadsheet: '+JSON.stringify(lifecycleContext.getDailyInputPolicyV1()));
   const passportMeasures={biasa_24:2,biasa_48:1,elektronik_48:0,e_polikarbonat:0};
   const payload=(id,date='2026-10-16',measures=passportMeasures,lateEntryReason='')=>({
     submissionId:id,serviceFamily:'PASSPORT',operationalDate:date,officeKey:'K-1',
