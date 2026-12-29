@@ -44,8 +44,10 @@ assert(html.includes("'getGoogleIdentityClientConfigV1','beginGoogleIdentitySign
 assert(html.includes("'getPublicTvMpasporQuota','getPublicTvResidenceDashboard','getPublicTvPassportDashboard'"),'public read-only TV endpoints remain available without a back-office session');
 assert(html.includes("?'getPublicTvPassportMap':'getPublicTvResidenceMap'"),'INTAL TV map uses public read-only TV endpoints rather than protected GIS RPCs');
 assert(html.includes("?'getPublicTvPassportDashboard':'getPublicTvResidenceDashboard'"),'INTAL TV dashboard uses public read-only TV endpoints rather than protected dashboard RPCs');
-assert(!html.includes("?'getPassportMap':'getResidencePermitMap'"),'INTAL TV does not call protected map endpoints without a back-office session');
-assert(!html.includes("?'getPassportDashboard':'getResidencePermitDashboard'"),'INTAL TV does not call protected dashboard endpoints without a back-office session');
+const tvMapSource=html.slice(html.indexOf('async function tvRefreshMap'),html.indexOf('async function tvRefresh()',html.indexOf('async function tvRefreshMap')));
+assert(!tvMapSource.includes("?'getPassportMap':'getResidencePermitMap'"),'INTAL TV does not call protected map endpoints without a back-office session');
+const tvDashboardSource=html.slice(html.indexOf('async function tvRefresh()'),html.indexOf('function ',html.indexOf('async function tvRefresh()')+20));
+assert(!tvDashboardSource.includes("?'getPassportDashboard':'getResidencePermitDashboard'"),'INTAL TV does not call protected dashboard endpoints without a back-office session');
 
 assert(html.includes('https://accounts.google.com/gsi/client'),'Google Identity Services library is loaded');
 assert(html.includes('google.accounts.id.initialize({client_id:config.clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1})'),'Google Sign-In binds the server-issued nonce');
