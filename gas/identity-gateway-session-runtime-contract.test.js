@@ -100,6 +100,7 @@ context.getRpcManifestEntryV1 = name => name === 'badAccessRpc' ? {access:'uncla
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'badAccessRpc')",context),/RPC_POLICY_INVALID/);
 context.getRpcManifestEntryV1 = name => ({
   'getDailyBootstrap':{access:'protected',permission:'daily.read'},
+  'getDailyDraft':{access:'protected',permission:'daily.draft'},
   'adminCreateUser':{access:'protected',permission:'admin.users'},
   'getPublicTvPassportDashboard':{access:'public_read_only',permission:null},
   'validateDailyInputPayloadV1':{access:'stateless_validation',permission:null},
@@ -112,6 +113,14 @@ assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringi
 assert.deepEqual(Array.from(resolved.permissions),['daily.read','daily.draft']);
 assert.equal(vm.runInContext("identityGatewayReadRolePermissionsV1_('OPERATOR').join(',')",context),'daily.read,daily.draft');
 assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_("wrong-token")',context),/SESSION_INVALID/);
+
+// Role and permission changes are re-read from server-side records on each RPC.
+sheets.PERMISSIONS.values.splice(1,2,['VIEWER','daily.read']);
+sheets.USERS.values[1][3]='VIEWER';
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getDailyDraft')",context),/FORBIDDEN/,'permission removal takes effect on the next protected RPC');
+sheets.PERMISSIONS.values.push(['VIEWER','daily.draft']);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getDailyDraft').permission",context),'daily.draft','current role and permission grants are re-read on the next protected RPC');
+
 sheets.IDENTITY_SESSIONS.values[1][6]=new Date().toISOString();
 assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_REVOKED/);
 sheets.IDENTITY_SESSIONS.values[1][6]='';
