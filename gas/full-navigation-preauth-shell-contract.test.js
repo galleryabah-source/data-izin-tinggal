@@ -37,5 +37,13 @@ assert(html.includes('function setGatewaySessionV1(sessionToken)'),'browser Iden
 assert(html.includes('function clearGatewaySessionV1()'),'browser Identity Gateway logout cleanup exists');
 assert(html.includes('identityGatewayDispatchRpcV1(token,fn,args)'),'browser RPC bridge forwards calls through the static dispatcher when a session is present');
 assert(html.includes('if(token)return callGatewayV1(fn,...args)'),'authenticated browser calls prefer the Gateway bridge');
+assert(html.includes('https://accounts.google.com/gsi/client'),'Google Identity Services library is loaded');
+assert(html.includes('google.accounts.id.initialize({client_id:config.clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1})'),'Google Sign-In binds the server-issued nonce');
+assert(html.includes("call('redeemGoogleInvitationV1',invitationToken,response.credential,INTAL_GATEWAY_NONCE_V1)"),'Google credential and invitation token are redeemed together');
+assert(html.includes("setGatewaySessionV1(result.session)"),'successful invitation redemption stores the opaque session');
+assert(html.includes("clearGatewaySessionV1();\n  window.location.reload();"),'logout clears the tab-scoped Gateway session');
+assert(html.includes('/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/'),'expired and revoked sessions return to the login gate');
+assert(html.includes("if(TV_MODE){tvStart();}else{initSidebarNavigation();if(getGatewaySessionV1()){boot();}else{initGatewayLoginV1();}}"),'back-office app requires a Gateway session before boot while TV remains a separate route');
+
 
 console.log('INTAL full navigation and pre-auth shell contract: PASS ('+unique.length+' routes)');
