@@ -1,7 +1,7 @@
 /**
- * Versioned argument contracts for the first high-risk daily-input RPC slice.
- * This registry is intentionally explicit. Unlisted RPCs remain outside this
- * staged coverage and must not be treated as G1-complete.
+ * Versioned argument contracts for dispatchable RPCs.
+ * Every dispatchable manifest entry must have an explicit case below; unknown
+ * RPC names fail closed. Update the manifest coverage test with each change.
  */
 function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
   const fail = () => { throw new Error('RPC_ARGUMENT_CONTRACT_INVALID'); };
