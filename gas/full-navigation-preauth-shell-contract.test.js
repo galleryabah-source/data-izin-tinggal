@@ -32,4 +32,10 @@ assert(!doGet.includes('requireBackOfficeAccess_'),'HtmlService shell must rende
 assert(!doGet.includes('getCurrentUser_'),'entrypoint must not depend on Session.getActiveUser identity');
 assert(doGet.includes('template.evaluate()'),'entrypoint renders the UI shell');
 assert(doGet.includes('setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)'),'iframe-compatible HtmlService response retained');
+assert(html.includes('function getGatewaySessionV1()'),'browser Identity Gateway session reader exists');
+assert(html.includes('function setGatewaySessionV1(sessionToken)'),'browser Identity Gateway session writer exists');
+assert(html.includes('function clearGatewaySessionV1()'),'browser Identity Gateway logout cleanup exists');
+assert(html.includes('identityGatewayDispatchRpcV1(token,fn,args)'),'browser RPC bridge forwards calls through the static dispatcher when a session is present');
+assert(html.includes('if(token)return callGatewayV1(fn,...args)'),'authenticated browser calls prefer the Gateway bridge');
+
 console.log('INTAL full navigation and pre-auth shell contract: PASS ('+unique.length+' routes)');
