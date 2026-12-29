@@ -22,7 +22,7 @@ const expected=[
   'getPublicTvServicePoints'
 ];
 for(const name of expected){
-  assert(new RegExp('\\b'+name+':\\{access:\\'public_read_only\\',permission:null\\}').test(manifest),
+  assert(manifest.includes(name+":{access:'public_read_only',permission:null}"),
     name+' must be explicitly classified public_read_only');
   assert(new RegExp('\\b'+name+':function\\(').test(gateway),
     name+' must be present in the static Gateway dispatcher');
