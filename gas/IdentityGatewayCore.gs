@@ -326,7 +326,7 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
     );
     if (activeDuplicate) throw new Error('INVITATION_ALREADY_PENDING');
     const expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.INVITE_TTL_SECONDS * 1000);
-    sh.appendRow([digest,normalizedEmail,normalizedRole,name,actor.userId,now.toISOString(),expires.toISOString(),'','']);
+    sh.appendRow([digest,normalizedEmail,normalizedRole,name,currentActor.userId,now.toISOString(),expires.toISOString(),'','']);
   } finally {
     lock.releaseLock();
   }
@@ -352,10 +352,21 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
     });
   } catch (error) {
     const digestToRevoke = identityGatewayDigestV1_(rawToken);
-    const inviteSheet = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
-    const inviteRows = inviteSheet.getDataRange().getValues();
-    const inviteRow = inviteRows.findIndex((row,index) => index > 0 && String(row[0]) === digestToRevoke) + 1;
-    if (inviteRow > 1) inviteSheet.getRange(inviteRow,9).setValue(new Date().toISOString());
+    const compensationLock = LockService.getScriptLock();
+    compensationLock.waitLock(30000);
+    try {
+      const inviteSheet = getDb_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+      const inviteRows = inviteSheet.getDataRange().getValues();
+      const matches = [];
+      inviteRows.slice(1).forEach((row,index) => {
+        if (String(row[0]) === digestToRevoke) matches.push({row:row,index:index+2});
+      });
+      if (matches.length === 1 && !matches[0].row[7] && !matches[0].row[8]) {
+        inviteSheet.getRange(matches[0].index,9).setValue(new Date().toISOString());
+      }
+    } finally {
+      compensationLock.releaseLock();
+    }
     throw new Error('INVITATION_EMAIL_DELIVERY_FAILED');
   }
   return {ok:true, email:normalizedEmail, role:normalizedRole,
