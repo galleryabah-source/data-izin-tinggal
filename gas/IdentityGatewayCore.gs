@@ -80,7 +80,7 @@ function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
   if (!expiresAt || !issuedAt || expiresAt <= now || issuedAt > now + 60 || issuedAt > expiresAt || (expiresAt - issuedAt) > 7200) {
     throw new Error('GOOGLE_ID_TOKEN_EXPIRED_OR_NOT_YET_VALID');
   }
-  if (!emailVerified || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!emailVerified || !String(claims.sub || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error('GOOGLE_EMAIL_NOT_VERIFIED');
   }
   if (!expectedNonce || String(claims.nonce || '') !== String(expectedNonce)) {
