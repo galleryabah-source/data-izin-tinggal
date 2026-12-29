@@ -281,3 +281,12 @@ No OAuth client properties, Apps Script deployment settings, production Script P
 - CI #1403 passed for exact code/test head `b060ba28e28ff333d5cf152aeab72baeb9ba49bb`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52521887057
 
 No OAuth settings, Script Properties, deployment settings, or production data were changed.
+### Browser credential handling contract
+
+- Added a source contract over the Gateway browser block in `gas/index.html`.
+- It verifies that the session credential is read/written/cleared only through tab-scoped `sessionStorage`, not persistent `localStorage`.
+- It verifies that the Google ID token, invitation token, and nonce are passed to the invitation redemption RPC, that the returned session is stored only after successful redemption, and that the nonce is cleared after success.
+- It also verifies the cross-tab BroadcastChannel carries only a termination signal, not credentials; the reviewed block does not log authentication material or place credentials in navigation URLs.
+- CI #1406 passed for exact head `7b4218e2c0786fe8887d05236a5048fdaea40b3a`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52522064680
+
+This remains a source-level browser contract. It does not replace browser runtime testing against the deployed Apps Script UAT project.
