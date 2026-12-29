@@ -101,8 +101,105 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
       if (v[k] !== undefined && v[k] !== null) str(v[k],0,64,false);
     });
   };
+
+  const datasetKey = (v) => {
+    str(v,1,64,false);
+    if (!['RESIDENCE_PERMIT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY_2025'].includes(v)) fail();
+  };
+  const period = (v) => {
+    str(v,7,7,false);
+    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(v)) fail();
+  };
+  const dashboardFilters = (v,allowYear) => {
+    obj(v,allowYear?['tahun','periode','kantor_imigrasi','metric']:['periode','kantor_imigrasi','metric'],2048,true);
+    if (!v) return;
+    if (v.periode !== undefined && v.periode !== '') period(v.periode);
+    if (v.kantor_imigrasi !== undefined) str(v.kantor_imigrasi,0,200,false);
+    if (v.tahun !== undefined && allowYear && !['2025','2026'].includes(String(v.tahun))) fail();
+    if (v.metric !== undefined) str(v.metric,1,64,false);
+  };
+  const drilldownFilters = (v) => {
+    obj(v,['periode','kantor_imigrasi','search','sortBy','sortDir','page','pageSize'],4096,true);
+    if (!v) return;
+    ['periode','kantor_imigrasi','search','sortBy','sortDir'].forEach(k => {
+      if (v[k] !== undefined && v[k] !== null) str(v[k],0,k==='kantor_imigrasi'?200:128,false);
+    });
+    if (v.periode) period(v.periode);
+    if (v.page !== undefined && (!Number.isSafeInteger(v.page) || v.page < 1 || v.page > 100000)) fail();
+    if (v.pageSize !== undefined && (!Number.isSafeInteger(v.pageSize) || v.pageSize < 10 || v.pageSize > 100)) fail();
+    if (v.sortDir !== undefined && !['asc','desc'].includes(String(v.sortDir).toLowerCase())) fail();
+  };
+  const exportFilters = (v) => {
+    obj(v,['periode','kantor_imigrasi'],1024,true);
+    if (!v) return;
+    if (v.periode !== undefined && v.periode !== '') period(v.periode);
+    if (v.kantor_imigrasi !== undefined) str(v.kantor_imigrasi,0,200,false);
+  };
   switch (rpcName) {
 
+
+    case 'getDashboardSummary':
+    case 'getDatasetHealthCenterV1':
+    case 'verifyDatasetRegistryIntegrityV1':
+    case 'getProductionEvidenceCenterV1':
+    case 'verifyPassportServiceMonthly':
+    case 'verifyPassportServiceMonthly2026Ytd':
+    case 'verifyPassportServiceMonthly2025':
+    case 'verifyPassportYearOverYearForensic':
+    case 'verifyOfficeReferenceCoordinatesV1':
+    case 'getOfficeReferenceStatus':
+    case 'seedOfficeReferenceDraft':
+    case 'prepareOfficeReferenceDraftMetadata':
+    case 'previewOfficeReferenceGeocoding':
+      exact(0); return;
+    case 'getResidencePermitDashboard':
+    case 'getPassportDashboard':
+    case 'getPassportMap':
+    case 'getResidencePermitMap':
+    case 'getCrossServiceReporting':
+    case 'getPublicTvResidenceDashboard':
+    case 'getPublicTvPassportDashboard':
+    case 'getPublicTvResidenceMap':
+    case 'getPublicTvPassportMap':
+    case 'getPublicTvPassportOfficeYoYContext':
+      exact(1); dashboardFilters(args[0],['getPassportDashboard','getPassportMap','getPublicTvPassportOfficeYoYContext'].includes(rpcName)); return;
+    case 'getResidencePermitDrilldown':
+    case 'getPassportDrilldown':
+      exact(1); drilldownFilters(args[0]); return;
+    case 'exportResidencePermitMonthly':
+    case 'exportPassportServiceMonthly':
+    case 'verifyPassportServiceExportV1':
+      exact(1); exportFilters(args[0]); return;
+    case 'listDatasets':
+    case 'listPeriodClosures':
+    case 'getPublicTvRunningTexts':
+    case 'getPublicTvAnalyticalRunningTexts':
+    case 'getPublicTvPassportYoYContext':
+    case 'getPublicTvPassportServiceYoYContext':
+    case 'getPublicTvServicePoints':
+    case 'getPublicTvMpasporQuota':
+      exact(0); return;
+    case 'closePeriod':
+    case 'reopenPeriod':
+      exact(3); datasetKey(args[0]); period(args[1]); str(args[2],1,2000,false); return;
+    case 'createPassportServiceSnapshot':
+    case 'createPassportServiceMonthly2025Snapshot':
+      exact(0); return;
+    case 'verifyPassportServiceSnapshot':
+    case 'verifyPassportServiceMonthly2025Snapshot':
+      exact(1); str(args[0],20,120,false);
+      if (!/^[A-Za-z0-9_-]{20,120}$/.test(args[0])) fail(); return;
+    case 'repairPassportServiceMonthly2025DerivedTotal':
+      exact(0); return;
+    case 'getPassportYearOverYearAnalytics':
+      exact(1);
+      obj(args[0],['baseYear','compareYear','periodEnd'],256,true);
+      if (args[0]) {
+        if (args[0].baseYear !== undefined && args[0].baseYear !== '2025') fail();
+        if (args[0].compareYear !== undefined && args[0].compareYear !== '2026') fail();
+        if (args[0].periodEnd !== undefined && args[0].periodEnd !== '') period(args[0].periodEnd);
+      }
+      return;
     case 'adminCreateUser':
       exact(3); adminEmail(args[0]); str(args[1],1,120,false);
       if (!['ADMIN','SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(String(args[2]).toUpperCase())) fail();
