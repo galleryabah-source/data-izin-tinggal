@@ -47,4 +47,18 @@ accepted('correctDailySubmission', ['record-1', goodPayload, 'correction reason'
 rejected('correctDailySubmission', ['record-1', goodPayload, '']);
 accepted('voidDailySubmission', ['record-1', 'reason']);
 rejected('voidDailySubmission', ['record-1', '']);
+const sourcePayload = { datasetKey: 'PASSPORT_SERVICE_MONTHLY', sheetName: 'Data 2026' };
+accepted('listGoogleSourceSheets', [{ datasetKey: 'PASSPORT_SERVICE_MONTHLY' }]);
+rejected('listGoogleSourceSheets', [{ datasetKey: 'PASSPORT_SERVICE_MONTHLY', spreadsheetId: 'attacker-controlled-spreadsheet-id-000' }]);
+accepted('previewGoogleSourceImport', [sourcePayload]);
+accepted('commitGoogleSourceImport', [sourcePayload]);
+rejected('previewGoogleSourceImport', [Object.assign({}, sourcePayload, { extra: true })]);
+rejected('commitGoogleSourceImport', [Object.assign({}, sourcePayload, { datasetKey: 'UNREGISTERED_DATASET' })]);
+accepted('previewImport', ['periode\\tkantor_imigrasi\\tbiasa_48\\n2026-12\\tKanim Bandung\\t2']);
+rejected('commitImport', ['']);
+accepted('getBackupSnapshotReconciliationPreviewV1', []);
+rejected('getBackupSnapshotReconciliationPreviewV1', ['mutate']);
+accepted('verifyBackupRecoverySnapshotV1', ['PASSPORT_SERVICE_MONTHLY', '1'.repeat(30)]);
+rejected('verifyBackupRecoverySnapshotV1', ['UNKNOWN_DATASET', '1'.repeat(30)]);
+rejected('verifyBackupRecoverySnapshotV1', ['PASSPORT_SERVICE_MONTHLY', 'short']);
 console.log('Identity Gateway staged Daily RPC argument contracts: PASS');
