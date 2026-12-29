@@ -208,3 +208,16 @@ A further boundary was added because identity-storage isolation alone does not r
 Every other RPC—including dashboard, GIS, daily input, import, backup/recovery, reporting, and business-data mutation—is rejected with `IDENTITY_UAT_BUSINESS_RPC_BLOCKED`. Production dispatch is unchanged. This prevents identity-only UAT from accidentally reading or mutating canonical business datasets through the Gateway.
 
 Consequently, full menu/data rendering in UAT remains intentionally unavailable until a separate synthetic business-data store and explicit per-service UAT adapters are implemented. Do not bypass this deny-by-default control to make pages appear populated.
+
+### Central business-storage barrier for direct Apps Script RPC — 2026-12-29
+
+The dispatcher allowlist alone does not protect functions exposed directly by `google.script.run`. To prevent identity-only UAT from reaching canonical business data through legacy or public-read handlers, `getDb_()` in `Config.gs` now resolves the trusted Apps Script project context and throws `IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED` whenever the current project is UAT.
+
+This protects legacy business services and public TV read adapters that rely on the canonical `getDb_()` helper, even when invoked outside the Gateway dispatcher. Identity Gateway UAT storage remains available only through `identityGatewayGetStorageV1_()`, which opens the configured synthetic spreadsheet directly.
+
+The storage isolation contract now evaluates the actual `getDb_()` implementation in a VM UAT context and asserts:
+- Identity provider opens only the synthetic UAT spreadsheet.
+- Direct `getDb_()` calls fail with `IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED`.
+- No canonical spreadsheet open occurs during the denied operation.
+
+This central barrier is not a substitute for auditing every direct `SpreadsheetApp.openById()` call. Any business service that bypasses `getDb_()` must remain excluded from the UAT project source bundle or receive an equivalent environment guard. Production `getDb_()` behavior is unchanged.
