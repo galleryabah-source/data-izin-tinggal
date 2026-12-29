@@ -245,3 +245,29 @@ The coverage test proves presence of a contract case, not that every contract ex
 - Runtime contract verifies production invocation is rejected before principal lookup and before any spreadsheet open. UAT fixture tests continue to verify domain policy, active principal, dedicated permission, sanitized response, and read-only behavior.
 - CI #1397 passed for `039d9ad51e9aca1892e29293fa6689737f84d8ae`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52521055288
 - This is source/VM contract evidence only. It does not prove actual Apps Script deployment IDs, Script Properties, Workspace domain policy, or live UAT fixture permissions are configured correctly. Those still require sanitized runtime evidence from the authorized UAT project.
+
+## 2026-12-29 follow-up — Invitation abuse bound and OAuth surface review
+
+### Invitation creation rate limit
+
+- Added a per-administrator limit of **5 invitation creation attempts per rolling 15-minute window**.
+- The limit counts persisted invitation rows (including redeemed and revoked invitations) by the revalidated administrator ID and creation timestamp.
+- Enforcement occurs inside the existing ScriptLock-protected check-and-append section, before the invitation row is persisted or an email is sent. Concurrent invitation calls therefore cannot bypass the count by racing.
+- The limit uses the invitation ledger as its source of truth rather than CacheService, so cache eviction cannot reset the counter.
+- Rejection code: `INVITATION_RATE_LIMITED`.
+- Session/invitation contract tests assert the limit, administrator scoping, persisted timestamp basis, and pre-persistence enforcement.
+
+CI #1399 passed for code/test head `71fe97c2a5f283093a4c0b2ca50945ea705114b3`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52521585735
+
+### OAuth and web-app surface review
+
+- `gas/appsscript.json` currently declares `webapp.executeAs=USER_DEPLOYING` and `webapp.access=ANYONE_ANONYMOUS`. This is an intentionally public web-app entry point for the sign-in shell; it means application-level authorization and the central RPC dispatcher remain mandatory. It is not evidence that anonymous access is safe by itself.
+- The manifest has no explicit `oauthScopes` list. Apps Script therefore manages scopes from code usage; exact effective scopes and consent-screen state cannot be certified from this source file alone.
+- The browser requests only the public OAuth Web Client ID and initializes Google Identity Services with the one-time server nonce. The session credential is kept in tab-scoped `sessionStorage`; no use of `localStorage` was found in the reviewed Gateway session functions.
+- The server validates token audience against the Script Property client ID and checks issuer, expiry, issued-at, verified email, subject, and nonce. Tokeninfo transport failures and invalid claims return bounded error codes; the ID token, nonce, and session credential are not intentionally logged.
+- This source review cannot verify the live OAuth client type, authorized JavaScript origins, redirect URI configuration, consent-screen publication/testing mode, Apps Script deployment access settings, effective OAuth scopes, or actual Google Workspace/Gmail account behavior. Those remain UAT evidence requirements.
+- The current anonymous public deployment also makes public nonce issuance externally callable. Apps Script RPC does not provide a trustworthy caller IP to this handler, so this change does not claim per-IP throttling for nonce issuance or token verification. Do not mistake the administrator invitation limit for a general authentication endpoint rate limit. Before public cutover, evaluate an upstream abuse-control layer or another server-verifiable request identity mechanism without trusting a browser-supplied IP/header.
+
+### Current boundary
+
+No OAuth client properties, Apps Script deployment settings, production Script Properties, production deployment, or canonical business datasets were changed. Production cutover remains HOLD pending live UAT evidence and a reviewed abuse-control decision for anonymous sign-in endpoints.
