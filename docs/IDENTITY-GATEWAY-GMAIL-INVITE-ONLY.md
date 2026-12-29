@@ -335,3 +335,16 @@ CI on code commit `d89b16ee8fd5d67083e2507599c23d191b823a4f`:
 - Production deploy job: SKIPPED (pull request).
 
 This is a server-side security boundary change. Any older client or integration that calls protected Apps Script functions directly without the Gateway dispatcher will now fail closed and must be migrated. Public read-only TV and public onboarding RPCs remain separate by manifest policy. No production deployment or canonical data mutation was performed.
+
+### Public read-only endpoint policy audit — 2026-12-29
+
+Added `gas/identity-gateway-public-endpoint-contract.test.js` to CI. The contract enumerates all 11 `public_read_only` methods in `RpcManifest.js`, confirms each is registered in the static dispatcher, checks their endpoint source blocks for direct Sheet/Drive/mail mutation primitives, and ensures they do not invoke back-office identity/permission guards as a public-access bypass.
+
+The contract also preserves fail-closed behavior for unapproved manual running text and asserts that public analytical text and M-Paspor quota are derived from their aggregate/canonical read builders.
+
+CI on code commit `27d3bff10f41f34e58b8d822a7f68bbd2ae017de`:
+- RPC Security Contract: PASS.
+- Google Apps Script validation: PASS.
+- Production deployment: SKIPPED (pull request).
+
+This is a source-level contract, not a live Apps Script permission or data-disclosure test. Runtime review of public TV output and OAuth/invitation flows remains outstanding.
