@@ -527,7 +527,19 @@ async function handleGatewayGoogleCredentialV1(response){
     try{const next=await call('beginGoogleIdentitySignInV1');INTAL_GATEWAY_NONCE_V1=next.nonce;if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.initialize({client_id:(await call('getGoogleIdentityClientConfigV1')).clientId,nonce:INTAL_GATEWAY_NONCE_V1,callback:handleGatewayGoogleCredentialV1});}catch(refreshError){}
   }finally{INTAL_GATEWAY_LOGIN_BUSY_V1=false;}
 }
-function logoutGatewayV1(){
+async function logoutGatewayV1(){
+  const button=document.querySelector('.gateway-logout');
+  if(button)button.disabled=true;
+  try{
+    if(getGatewaySessionV1())await callGatewayV1('identityGatewayLogoutV1');
+  }catch(error){
+    const message=String(error&&error.message?error.message:error||'');
+    if(!/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/.test(message)){
+      gatewayLoginStatusV1('Logout server gagal: '+message,true);
+      if(button)button.disabled=false;
+      return;
+    }
+  }
   clearGatewaySessionV1();
   window.location.reload();
 }
