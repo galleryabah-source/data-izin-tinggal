@@ -1858,7 +1858,7 @@ assert(read('DailyInputService.gs').includes('function reopenDailySubmission(rec
 /* Deny-by-default RPC inventory drift gate. */
 const rpcManifest=require('./RpcManifest.js');
 const callableDeclarations=new Set();
-for(const sourceFile of fs.readdirSync(__dirname).filter(name=>name.endsWith('.gs'))){
+for(const sourceFile of fs.readdirSync(__dirname).filter(name=>name.endsWith('.gs')||name==='DailyNarrativeReportParser.js')){
   const source=read(sourceFile);
   const declaration=/^function\s+([A-Za-z$][\w$]*)\s*\(/gm;
   let match;
