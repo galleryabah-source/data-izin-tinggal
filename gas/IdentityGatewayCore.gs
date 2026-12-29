@@ -239,7 +239,7 @@ function identityGatewayAuthorizeRpcV1_(sessionToken, rpcName) {
   }
   const entry = getRpcManifestEntryV1(name);
   if (!entry) throw new Error('RPC_NOT_ALLOWLISTED');
-  if (entry.access === 'public_read_only' || entry.access === 'stateless_validation') {
+  if (entry.access === 'public_read_only' || entry.access === 'stateless_validation' || entry.access === 'public_onboarding') {
     return {publicAccess:true, rpc:name, permission:null, user:null};
   }
   if (entry.access === 'web_entrypoint') throw new Error('RPC_ENTRYPOINT_NOT_DISPATCHABLE');
