@@ -412,7 +412,7 @@ html.mobile-runtime .admin-grid{grid-template-columns:1fr}
 <script>
 const TV_MODE=/[?&]view=tv(?:&|$)/.test(String(window.location.search||''));
 const TV_SERVICES=['RESIDENCE_PERMIT_SERVICE_MONTHLY','PASSPORT_SERVICE_MONTHLY'];
-let tvServiceIndex=0,tvRefreshTimer=null,tvRotationTimer=null,tvMapInstance=null,tvMapLayer=null;
+let tvServiceIndex=0,tvRefreshTimer=null,tvRotationTimer=null,tvMapInstance=null,tvMapLayer=null ,tvRefreshSequence=0;
 function tvServiceLabel(key){return key==='PASSPORT_SERVICE_MONTHLY'?'PASPOR':'IZIN TINGGAL';}
 function tvNow(){return new Date().toLocaleTimeString('id-ID',{hour12:false});}
 function tvFormat(value){return Number(value||0).toLocaleString('id-ID');}
@@ -421,13 +421,15 @@ function tvRenderTrend(rows){if(!rows||!rows.length)return '<div class="tv-error
 function tvRenderRanking(rows){if(!rows||!rows.length)return '<div class="tv-error">Tidak ada ranking.</div>';const top=rows.slice(0,8),max=Math.max(...top.map(x=>Number(x.total)||0),1);return top.map((x,i)=>'<div class="tv-rank-row"><div class="tv-rank-num">'+String(i+1).padStart(2,'0')+'</div><div class="tv-rank-name">'+esc(x.kantor_imigrasi)+'</div><div class="tv-rank-value">'+tvFormat(x.total)+'</div><div class="tv-rank-track"><div class="tv-rank-fill" style="width:'+Math.max(2,Math.round(Number(x.total)/max*100))+'%"></div></div></div>').join('');}
 function tvRenderServices(rows){if(!rows||!rows.length)return '<div class="tv-error">Tidak ada service metric.</div>';return rows.slice(0,8).map(x=>'<div class="tv-service-chip"><div class="tv-service-name">'+esc(label(x.key))+'</div><div class="tv-service-value">'+tvFormat(x.total)+'</div></div>').join('');}
 function tvInitMap(){if(tvMapInstance)return;if(typeof L==='undefined')throw new Error('GIS_LIBRARY_LOADING');tvMapInstance=L.map('tvMap',{zoomControl:false,attributionControl:true}).setView([-6.9,107.6],8);L.control.zoom({position:'bottomright'}).addTo(tvMapInstance);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(tvMapInstance);tvMapLayer=L.layerGroup().addTo(tvMapInstance);}
-async function tvRefreshMap(serviceKey){try{if(typeof L==='undefined'){document.getElementById('tvMapMetric').textContent='GIS LOADING';setTimeout(()=>tvRefreshMap(serviceKey),1000);return null;}tvInitMap();const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportMap':'getResidencePermitMap';const r=await callWithTimeout(fn,20000,{metric:'total'});tvMapLayer.clearLayers();const bounds=[];(r.markers||[]).forEach(m=>{const marker=L.marker([m.latitude,m.longitude]).addTo(tvMapLayer);marker.bindPopup('<b>'+esc(m.kantor_imigrasi)+'</b><br>Total layanan: <b>'+tvFormat(m.total)+'</b><br>Rows: '+m.rows);bounds.push([m.latitude,m.longitude]);});if(bounds.length)tvMapInstance.fitBounds(bounds,{padding:[25,25],maxZoom:10});document.getElementById('tvMapMetric').textContent='TOTAL';return r;}catch(e){document.getElementById('tvMapMetric').textContent='MAP ERROR';throw e;}}
+async function tvRefreshMap(serviceKey,sequence){try{if(sequence!==tvRefreshSequence)return null;if(typeof L==='undefined'){document.getElementById('tvMapMetric').textContent='GIS LOADING';setTimeout(()=>tvRefreshMap(serviceKey,sequence),1000);return null;}tvInitMap();const fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportMap':'getResidencePermitMap';const r=await callWithTimeout(fn,20000,{metric:'total'});if(sequence!==tvRefreshSequence)return null;tvMapLayer.clearLayers();const bounds=[];(r.markers||[]).forEach(m=>{const marker=L.marker([m.latitude,m.longitude]).addTo(tvMapLayer);marker.bindPopup('<b>'+esc(m.kantor_imigrasi)+'</b><br>Total layanan: <b>'+tvFormat(m.total)+'</b><br>Rows: '+m.rows);bounds.push([m.latitude,m.longitude]);});if(bounds.length)tvMapInstance.fitBounds(bounds,{padding:[25,25],maxZoom:10});document.getElementById('tvMapMetric').textContent='TOTAL';return r;}catch(e){if(sequence!==tvRefreshSequence)return null;document.getElementById('tvMapMetric').textContent='MAP ERROR';throw e;}}
 async function tvRefresh(){
+  const sequence=++tvRefreshSequence;
   const serviceKey=TV_SERVICES[tvServiceIndex],fn=serviceKey==='PASSPORT_SERVICE_MONTHLY'?'getPassportDashboard':'getResidencePermitDashboard';
   const ticker=document.getElementById('tvTicker');
   try{
     document.getElementById('tvService').textContent=tvServiceLabel(serviceKey);
     const r=await callWithTimeout(fn,20000,{});
+    if(sequence!==tvRefreshSequence)return;
     if(!r||typeof r!=='object')throw new Error('TV_DASHBOARD_EMPTY_RESPONSE');
     document.getElementById('tvGrandTotal').textContent=tvFormat(r.grandTotal);
     document.getElementById('tvRows').textContent=tvFormat(r.rowCount);
@@ -440,11 +442,13 @@ async function tvRefresh(){
     tvSetStatus(true,'LIVE SYSTEM · ONLINE','LAST READ · '+tvServiceLabel(serviceKey)+' · '+verifiedAt);
     if(ticker)ticker.innerHTML='<span>'+esc('INTAL · '+tvServiceLabel(serviceKey)+' · '+tvFormat(r.grandTotal)+' layanan · '+tvFormat(r.rowCount)+' record canonical · '+tvFormat((r.filters&&r.filters.availablePeriods||[]).length)+' periode · '+tvFormat((r.filters&&r.filters.availableOffices||[]).length)+' kantor · canonical monthly data · GIS read-only · last read '+verifiedAt)+'</span>';
     // GIS is an optional visualization; never invalidate successfully loaded KPIs.
-    tvRefreshMap(serviceKey).catch(e=>{
+    tvRefreshMap(serviceKey,sequence).catch(e=>{
+      if(sequence!==tvRefreshSequence)return;
       const metric=document.getElementById('tvMapMetric');if(metric)metric.textContent='MAP ERROR';
       const map=document.getElementById('tvMap');if(map)map.innerHTML='<div class="tv-error" style="padding:18px">GIS tidak tersedia: '+esc(e&&e.message||e)+'</div>';
     });
   }catch(e){
+    if(sequence!==tvRefreshSequence)return;
     tvSetStatus(false,'LIVE SYSTEM · ATTENTION','LAST READ · dashboard read failed');
     if(ticker)ticker.innerHTML='<span class="tv-error">INTAL · TV DASHBOARD RPC ERROR · '+esc(e&&e.message||String(e))+'</span>';
     ['tvGrandTotal','tvRows','tvPeriods','tvOffices'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='ERROR';});
