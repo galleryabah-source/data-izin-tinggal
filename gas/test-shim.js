@@ -1978,7 +1978,10 @@ const kanwilSaveEnd=kanwilShellGuardPersistence.indexOf('function ',kanwilSaveSt
 const kanwilListStart=kanwilShellGuardPersistence.indexOf('function listKanwilApplications(filters){');
 const kanwilListEnd=kanwilShellGuardPersistence.indexOf('function ',kanwilListStart+12);
 assert(kanwilSaveStart>=0&&kanwilShellGuardPersistence.slice(kanwilSaveStart,kanwilSaveEnd).includes('requireBackOfficeAccess_()')&&kanwilListStart>=0&&kanwilShellGuardPersistence.slice(kanwilListStart,kanwilListEnd).includes('requireBackOfficeAccess_()'),'Kanwil data RPCs remain protected by server-side back-office authorization');
-assert(kanwilRouteSource.includes("view==='kanwil'?'KanwilEntry'"),'Kanwil entry route serves the dedicated Kanwil workspace');
+const kanwilRouteStart=kanwilRouteSource.indexOf('function doGet(e){');
+const kanwilRouteEnd=kanwilRouteSource.indexOf('function setupApp_()',kanwilRouteStart);
+const kanwilDoGetSource=kanwilRouteSource.slice(kanwilRouteStart,kanwilRouteEnd);
+assert(kanwilDoGetSource.includes("resolvedView==='kanwil'?'KanwilEntry'")&&kanwilDoGetSource.includes("createTemplateFromFile(file)"),'Kanwil entry route serves the dedicated Kanwil workspace');
 const kanwilNavSource=read('index.html');
 assert(kanwilNavSource.includes('href="<?= WEB_APP_URL ?>?view=kanwil" target="_top"')&&kanwilNavSource.includes('Input Layanan Kanwil'),'Back-office navigation exposes the Kanwil entry workspace through the canonical same-tab route');
 const kanwilPageSource=read('KanwilEntry.html');
