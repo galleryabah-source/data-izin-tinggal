@@ -527,3 +527,14 @@ The preceding attempt at code/test head `e8d2f709317f85a1204f62fb9f9f7af6cddcdc2
 ## Audit identity conflict visibility — 2026-12-29
 
 The Recovery Center status line now exposes the `identityMismatchCount` from the reconciliation API as "konflik identitas", alongside empty and duplicate audit event IDs. The UI contract asserts the new field is rendered so conflicting audit joins are visible to operators.
+
+
+## CI result — operator visibility for audit identity conflicts — 2026-12-29
+
+Recovery Center now renders the audit `identityMismatchCount` as an explicit "konflik identitas" indicator. Its UI contract and full repository tests passed.
+
+Code/test head `251cf81957c761db937445d8cb3149533adae70d`:
+- RPC Security Contract run [52420490165](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52420490165): **success**.
+- Deploy Google Apps Script run [52420490182](https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52420490182): validation and full `npm test` **success**; production deploy job **skipped** for pull-request event.
+
+No production deployment, historical audit rewrite, or canonical dataset mutation occurred.
