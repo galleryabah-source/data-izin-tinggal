@@ -1,0 +1,121 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+
+const now = Date.now();
+const token = 'session-token-for-runtime-contract';
+const digest = crypto.createHash('sha256').update(token,'utf8').digest('base64url');
+const sheets = {
+  IDENTITY_SESSIONS: { values: [
+    ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
+    [digest,'user-1','operator@gmail.com','google-subject-1',new Date(now-1000).toISOString(),new Date(now+3600000).toISOString(),'','']
+  ]},
+  IDENTITY_INVITATIONS: { values: [['invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at']] },
+  PERMISSIONS: { values: [ ['role','permission'], ['OPERATOR','daily.read'], ['OPERATOR','daily.draft'] ] },
+  USERS: { values: [
+    ['user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at'],
+    ['user-1','operator@gmail.com','Operator','OPERATOR','ACTIVE','','','','']
+  ]}
+};
+function sheet(name){const x=sheets[name];if(!x)return null;return {
+ getLastRow:()=>x.values.length,
+ getRange:(r,c,nr,nc)=>({getValues:()=>x.values.slice(r-1,r-1+nr).map(row=>row.slice(c-1,c-1+nc))}),
+ getDataRange:()=>({getValues:()=>x.values})
+};}
+const context={
+ Date,Math,Object,String,Number,Error,JSON,
+ PropertiesService:{getScriptProperties:()=>({getProperty:key=>({
+  INTAL_PRODUCTION_SCRIPT_ID:'production-script-project-id-123456789',
+  INTAL_UAT_SCRIPT_ID:'uat-script-project-id-123456789',
+  INTAL_UAT_SPREADSHEET_ID:'synthetic-spreadsheet-id-1234567890',
+  SPREADSHEET_ID:'canonical-spreadsheet-id-1234567890'
+ }[key]||null)})},
+ ScriptApp:{getScriptId:()=>'production-script-project-id-123456789'},
+ SHEETS:{USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
+ getDb_:()=>({getSheetByName:sheet}),
+ ensureDailyPermissionMigration_:()=>{},
+ ensureBackOfficePermissionMigration_:()=>{},
+ getRolePermissions_:()=>{throw new Error('LEGACY_PERMISSION_MIGRATION_MUST_NOT_RUN');},
+ Utilities:{
+  DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},
+  computeDigest:(_alg,value)=>[...crypto.createHash('sha256').update(String(value),'utf8').digest()],
+  base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url')
+ },
+ getRpcManifestEntryV1:name=>({
+  'getDailyBootstrap':{access:'protected',permission:'daily.read'},
+  'adminCreateUser':{access:'protected',permission:'admin.users'},
+  'getPublicTvPassportDashboard':{access:'public_read_only',permission:null},
+  'getGoogleIdentityClientConfigV1':{access:'public_onboarding',permission:null},
+  'beginGoogleIdentitySignInV1':{access:'public_onboarding',permission:null},
+  'redeemGoogleInvitationV1':{access:'public_onboarding',permission:null},
+  'validateDailyInputPayloadV1':{access:'stateless_validation',permission:null},
+  'doGet':{access:'web_entrypoint',permission:null},
+  'getMyPermissions':{access:'self_scope',permission:null},
+  'getWorkspaceIdentityUatProbeV1':{access:'uat_protected',permission:'workspace.uat.probe'}
+ })[name]||null,
+ LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}
+};
+vm.createContext(context);
+context.getGoogleIdentityClientConfigV1=()=>({configured:true});
+context.beginGoogleIdentitySignInV1=()=>({nonce:'n'});
+context.redeemGoogleInvitationV1=()=>({ok:true});
+context.getBootstrap=()=>({user:vm.runInContext('requireBackOfficeAccess_()',context)});
+context.getDailyBootstrap=()=>({user:vm.runInContext("requirePermission_('daily.read')",context)});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'Auth.gs'),'utf8'),context);
+context.ensureDailyPermissionMigration_=()=>{};
+context.ensureBackOfficePermissionMigration_=()=>{};
+vm.runInContext(fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8'),context);
+const gatewayCoreSource=fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8');
+assert.equal((gatewayCoreSource.match(/identityGatewayLogoutV1:function\(\)/g)||[]).length,1,'logout handler is registered exactly once in the static dispatcher');
+assert(gatewayCoreSource.includes("if (!handler) throw new Error('RPC_DISPATCH_NOT_IMPLEMENTED');"),'dispatcher rejects any handler not present in the static registry');
+
+const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
+assert.equal(resolved.userId,'user-1');
+assert.equal(resolved.email,'operator@gmail.com');
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getDailyBootstrap').permission",context),'daily.read');
+assert.throws(()=>vm.runInContext('getCurrentUser_()',context),/GATEWAY_SESSION_REQUIRED/,'direct protected identity resolution is denied without trusted dispatcher context');
+assert.throws(()=>context.getDailyBootstrap(),/GATEWAY_SESSION_REQUIRED/,'direct protected RPC invocation is denied even when an active user record exists');
+
+const dispatched=vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap',[])",context);
+assert.equal(dispatched.user.email,'operator@gmail.com');
+assert.equal(dispatched.user.authenticated,true);
+assert.equal(vm.runInContext('INTAL_RPC_IDENTITY_CONTEXT_V1_ === null',context),true,'Dispatcher clears trusted identity context after handler execution');
+assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'adminCreateUser',[])",context),/FORBIDDEN/);
+assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap','not-an-array')",context),/RPC_ARGUMENTS_INVALID/);
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'adminCreateUser')",context),/FORBIDDEN/);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getPublicTvPassportDashboard').publicAccess",context),true);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getGoogleIdentityClientConfigV1').publicAccess",context),true);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'beginGoogleIdentitySignInV1').publicAccess",context),true);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'redeemGoogleInvitationV1').publicAccess",context),true);
+assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'validateDailyInputPayloadV1').publicAccess",context),true);
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'doGet')",context),/RPC_ENTRYPOINT_NOT_DISPATCHABLE/);
+context.getRpcManifestEntryV1 = name => name === 'malformedRpc' ? {access:'protected',permission:null} : null;
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'malformedRpc')",context),/RPC_POLICY_INVALID/);
+context.getRpcManifestEntryV1 = name => name === 'badAccessRpc' ? {access:'unclassified',permission:null} : null;
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'badAccessRpc')",context),/RPC_POLICY_INVALID/);
+context.getRpcManifestEntryV1 = name => ({
+  'getDailyBootstrap':{access:'protected',permission:'daily.read'},
+  'adminCreateUser':{access:'protected',permission:'admin.users'},
+  'getPublicTvPassportDashboard':{access:'public_read_only',permission:null},
+  'validateDailyInputPayloadV1':{access:'stateless_validation',permission:null},
+  'doGet':{access:'web_entrypoint',permission:null},
+  'getMyPermissions':{access:'self_scope',permission:null},
+  'getWorkspaceIdentityUatProbeV1':{access:'uat_protected',permission:'workspace.uat.probe'}
+})[name]||null;
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getWorkspaceIdentityUatProbeV1')",context),/RPC_UAT_ONLY/);
+assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'unknownRpc')",context),/RPC_NOT_ALLOWLISTED/);
+assert.deepEqual(Array.from(resolved.permissions),['daily.read','daily.draft']);
+assert.equal(vm.runInContext("identityGatewayReadRolePermissionsV1_('OPERATOR').join(',')",context),'daily.read,daily.draft');
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_("wrong-token")',context),/SESSION_INVALID/);
+sheets.IDENTITY_SESSIONS.values[1][6]=new Date().toISOString();
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_REVOKED/);
+sheets.IDENTITY_SESSIONS.values[1][6]='';
+sheets.IDENTITY_SESSIONS.values[1][5]=new Date(now-1000).toISOString();
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_EXPIRED/);
+sheets.IDENTITY_SESSIONS.values[1][5]=new Date(now+3600000).toISOString();
+sheets.USERS.values[1][4]='DISABLED';
+assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_USER_INACTIVE/);
+console.log('Identity Gateway session runtime contract passed.');

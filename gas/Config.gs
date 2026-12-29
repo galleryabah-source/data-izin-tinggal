@@ -1,8 +1,8 @@
 const APP = Object.freeze({NAME:'Data Izin Tinggal',VERSION:'0.2.0',TZ:'Asia/Jakarta',MAX_IMPORT_ROWS:5000,MAX_CELL_CHARS:50000,SHEET_PREFIX:'DATA_',DEPLOYMENT_ID:'AKfycbzwhcpZWp8LhyidPFsvqwBQ6ZrgXjEB60NkyNmaQYsiewsvm9uZ_pwPdrG5xZINF2NK',RELEASE_EVIDENCE_VERSION:'1'});
 const SHEETS = Object.freeze({CONFIG:'CONFIG',USERS:'USERS',ROLES:'ROLES',PERMISSIONS:'PERMISSIONS',DATA_DICTIONARY:'DATA_DICTIONARY',DATASET_REGISTRY:'DATASET_REGISTRY',IMPORT_LOG:'IMPORT_LOG',AUDIT_LOG:'AUDIT_LOG',RUNNING_TEXTS:'RUNNING_TEXTS',PERIOD_CLOSURES:'PERIOD_CLOSURES'});
 const DEFAULT_ROLES = {
-  ADMIN:['dashboard.read','dataset.read','dataset.write','dataset.import','dataset.export','dataset.approve','dataset.delete','map.read','admin.users','admin.roles','admin.config','audit.read','daily.read','daily.draft','daily.submit','daily.review','daily.approve','daily.correct','daily.void'],
-  SUPERVISOR:['dashboard.read','dataset.read','dataset.write','dataset.import','dataset.export','dataset.approve','map.read','daily.read','daily.draft','daily.submit','daily.review','daily.approve','daily.correct','daily.void','daily.reopen'],
+  ADMIN:['backoffice.access','dashboard.read','dataset.read','dataset.write','dataset.import','dataset.export','dataset.approve','dataset.delete','map.read','admin.users','admin.roles','admin.config','audit.read','daily.read','daily.draft','daily.submit','daily.review','daily.approve','daily.correct','daily.void'],
+  SUPERVISOR:['backoffice.access','dashboard.read','dataset.read','dataset.write','dataset.import','dataset.export','dataset.approve','map.read','daily.read','daily.draft','daily.submit','daily.review','daily.approve','daily.correct','daily.void','daily.reopen'],
   OPERATOR:['dashboard.read','dataset.read','dataset.write','dataset.import','map.read','daily.read','daily.draft','daily.submit','daily.correct'],
   VIEWER:['dashboard.read','dataset.read','map.read','daily.read'],
   AUDITOR:['dashboard.read','dataset.read','audit.read','daily.read']
@@ -28,7 +28,29 @@ const DATASET_CONTRACTS = Object.freeze({
     optional:['total_permohonan'],ignored:['no'],businessKey:['periode','kantor_imigrasi'],measures:['m_paspor','walk_in','prioritas','percepatan','eazy','inovasi','bap'],derived:['total_permohonan']
   })
 });
-function getDb_(){const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');if(!id)throw new Error('SPREADSHEET_ID belum dikonfigurasi. Jalankan setupApp_() dari Apps Script editor.');return SpreadsheetApp.openById(id);}
+function identityGatewayAssertBusinessStorageAllowedV1_(){
+  if(typeof identityGatewayStorageContextV1_ === 'function'){
+    const context=identityGatewayStorageContextV1_();
+    if(context.environment==='UAT')throw new Error('IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED');
+  }
+}
+function identityGatewayOpenBusinessSpreadsheetByIdV1_(spreadsheetId){
+  identityGatewayAssertBusinessStorageAllowedV1_();
+  const id=String(spreadsheetId||'').trim();
+  if(!id)throw new Error('BUSINESS_SPREADSHEET_ID_REQUIRED');
+  return SpreadsheetApp.openById(id);
+}
+function getDb_(){
+  // Central business-storage barrier: identity-only UAT must never resolve the
+  // canonical SPREADSHEET_ID through legacy services or public read endpoints.
+  if(typeof identityGatewayStorageContextV1_ === 'function') {
+    const context = identityGatewayStorageContextV1_();
+    if(context.environment === 'UAT') throw new Error('IDENTITY_UAT_BUSINESS_STORAGE_BLOCKED');
+  }
+  const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if(!id)throw new Error('SPREADSHEET_ID belum dikonfigurasi. Jalankan setupApp_() dari Apps Script editor.');
+  return SpreadsheetApp.openById(id);
+}
 const READ_CACHE_TTL_SEC=10;
 const READ_CACHE_GENERATION_KEY='INTAL_READ_CACHE_GENERATION';
 function getReadCacheGeneration_(){const value=Number(PropertiesService.getScriptProperties().getProperty(READ_CACHE_GENERATION_KEY)||0);return Number.isFinite(value)&&value>=0?value:0;}

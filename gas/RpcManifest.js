@@ -4,8 +4,14 @@
  * Any new top-level callable function must be classified here before CI passes.
  */
 const RPC_MANIFEST_V1=Object.freeze({
+  identityGatewayDispatchRpcV1:{access:'gateway_dispatch',permission:null},
+  identityGatewayLogoutV1:{access:'self_scope',permission:null},
+  getGoogleIdentityClientConfigV1:{access:'public_onboarding',permission:null},
+  beginGoogleIdentitySignInV1:{access:'public_onboarding',permission:null},
+  redeemGoogleInvitationV1:{access:'public_onboarding',permission:null},
   listAuditEventsAdmin:{access:'protected',permission:'audit.read'},
   adminCreateUser:{access:'protected',permission:'admin.users'},
+  adminCreateInvitationV1:{access:'protected',permission:'admin.users'},
   getBackupRecoveryCenterV1:{access:'protected',permission:'audit.read'},
   getBackupSnapshotReconciliationPreviewV1:{access:'protected',permission:'audit.read'},
   verifyBackupRecoverySnapshotV1:{access:'protected',permission:'audit.read'},

@@ -26,7 +26,10 @@ function ensureDailyPermissionMigration_(){
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     if(props.getProperty(flag)==='true')return;
-    const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS);
+    const storageContext = typeof identityGatewayStorageContextV1_ === 'function' ? identityGatewayStorageContextV1_() : {environment:'PRODUCTION'};
+    if (storageContext.environment === 'UAT') return;
+    const identityStorage = typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
+    const sh=identityStorage.getSheetByName(SHEETS.PERMISSIONS);
     const values=sh.getDataRange().getValues(),existing=new Set(values.slice(1).map(r=>String(r[0]||'').trim().toUpperCase()+'|'+String(r[1]||'').trim()));
     const missing=[];
     Object.keys(DEFAULT_ROLES).forEach(role=>DEFAULT_ROLES[role].filter(p=>p.indexOf('daily.')===0).forEach(permission=>{
@@ -36,27 +39,64 @@ function ensureDailyPermissionMigration_(){
     props.setProperty(flag,'true');
   }finally{lock.releaseLock();}
 }
+function ensureBackOfficePermissionMigration_(){
+  if(typeof PropertiesService==='undefined'||typeof LockService==='undefined')return;
+  const props=PropertiesService.getScriptProperties(),flag='INTAL_BACKOFFICE_ACCESS_PERMISSION_MIGRATED_V1';
+  if(props.getProperty(flag)==='true')return;
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    if(props.getProperty(flag)==='true')return;
+    const storageContext = typeof identityGatewayStorageContextV1_ === 'function' ? identityGatewayStorageContextV1_() : {environment:'PRODUCTION'};
+    if (storageContext.environment === 'UAT') return;
+    const identityStorage = typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
+    const sh=identityStorage.getSheetByName(SHEETS.PERMISSIONS);
+    if(!sh)throw new Error('PERMISSIONS_STORAGE_NOT_INITIALIZED');
+    const values=sh.getDataRange().getValues();
+    if(!values.length||String(values[0][0]||'').trim().toLowerCase()!=='role'||String(values[0][1]||'').trim().toLowerCase()!=='permission')throw new Error('PERMISSIONS_SCHEMA_INVALID');
+    const existing=new Set(values.slice(1).map(r=>String(r[0]||'').trim().toUpperCase()+'|'+String(r[1]||'').trim()));
+    const missing=['ADMIN','SUPERVISOR'].filter(role=>!existing.has(role+'|backoffice.access'));
+    if(missing.length)sh.getRange(sh.getLastRow()+1,1,missing.length,2).setValues(missing.map(role=>[role,'backoffice.access']));
+    props.setProperty(flag,'true');
+  }finally{lock.releaseLock();}
+}
 function getRolePermissions_(role){
   const normalized=String(role||'').trim().toUpperCase();
-  // Migrate legacy installations once. After the migration flag is set, PERMISSIONS
-  // is authoritative, so subsequent revocations are not silently undone.
+  if(!normalized) return [];
+  // The Gateway reader owns environment selection and reads the selected store.
+  if(typeof identityGatewayReadRolePermissionsV1_ === 'function') {
+    return identityGatewayReadRolePermissionsV1_(normalized);
+  }
+  // Legacy production fallback only when the Gateway module is not loaded.
   ensureDailyPermissionMigration_();
+  ensureBackOfficePermissionMigration_();
   const sh=getDb_().getSheetByName(SHEETS.PERMISSIONS),v=sh.getDataRange().getValues();
   const assigned=v.slice(1).filter(r=>String(r[0]).trim().toUpperCase()===normalized).map(r=>String(r[1]).trim());
   return Array.from(new Set(assigned));
 }
+// Server-only context set by the static RPC dispatcher after validating
+// the opaque Identity Gateway session. Browser arguments cannot set this value.
+if (typeof INTAL_RPC_IDENTITY_CONTEXT_V1_ === 'undefined') INTAL_RPC_IDENTITY_CONTEXT_V1_ = null;
 function getCurrentUser_(){
-  const email=getCurrentIdentity_();
-  if(!email)throw new Error('UNAUTHENTICATED');
-  const v=getDb_().getSheetByName(SHEETS.USERS).getDataRange().getValues();
-  if(v.length<2)return {authenticated:false,email,role:null,permissions:[]};
-  const h=v[0],i=Object.fromEntries(h.map((x,n)=>[x,n]));
-  const matching=v.slice(1).filter(x=>String(x[i.email]||'').trim().toLowerCase()===email);
-  if(matching.length>1)throw new Error('UNAUTHENTICATED');
-  const r=matching.find(x=>String(x[i.status]).toUpperCase()==='ACTIVE');
-  if(!r)return {authenticated:false,email,role:null,permissions:[]};
-  const role=String(r[i.role]).toUpperCase();
-  return {authenticated:true,email,userId:String(r[i.user_id]),displayName:String(r[i.display_name]),role,permissions:getRolePermissions_(role)};
+  const rpcContext = INTAL_RPC_IDENTITY_CONTEXT_V1_;
+  if (rpcContext && rpcContext.user && rpcContext.rpcName) {
+    const user = rpcContext.user;
+    if (!user.userId || !user.email || !user.role || !Array.isArray(user.permissions)) {
+      throw new Error('RPC_IDENTITY_CONTEXT_INVALID');
+    }
+    return {
+      authenticated:true,
+      email:String(user.email).trim().toLowerCase(),
+      userId:String(user.userId),
+      displayName:String(user.displayName || user.email),
+      role:String(user.role).trim().toUpperCase(),
+      permissions:user.permissions.slice()
+    };
+  }
+  // No direct Session.getActiveUser() fallback is permitted for protected
+  // RPCs. Apps Script exposes top-level functions to google.script.run;
+  // therefore every protected handler must execute inside the trusted
+  // Identity Gateway dispatcher context.
+  throw new Error('GATEWAY_SESSION_REQUIRED');
 }
 const BACKOFFICE_ROLES_ = Object.freeze(['ADMIN','SUPERVISOR']);
 function requirePermission_(permission){const u=getCurrentUser_();if(!u.authenticated)throw new Error('UNAUTHENTICATED');if(!u.permissions.includes(permission))throw new Error('FORBIDDEN: '+permission);return u;}
@@ -85,7 +125,8 @@ function adminCreateUser(email,displayName,role){
       if(!identity.domain||!domains.includes(targetDomain))throw new Error('WORKSPACE_DOMAIN_NOT_ALLOWED');
     }
 
-    const sh=getDb_().getSheetByName(SHEETS.USERS);
+    const identityStorage = typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
+    const sh=identityStorage.getSheetByName(SHEETS.USERS);
     const values=sh.getDataRange().getValues();
     const headers=values[0]||[];
     const emailIndex=headers.indexOf('email');
@@ -103,7 +144,7 @@ function adminCreateUser(email,displayName,role){
 }
 
 function bootstrapAdmin_(email,displayName){
-  const ss=getDb_(),sh=ss.getSheetByName(SHEETS.USERS),normalized=String(email||'').trim().toLowerCase();
+  const ss=typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_(),sh=ss.getSheetByName(SHEETS.USERS),normalized=String(email||'').trim().toLowerCase();
   if(!normalized||normalized.indexOf('@')<1)throw new Error('Email admin tidak valid.');
   if(sh.getLastRow()>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
   const id=Utilities.getUuid();sh.appendRow([id,normalized,String(displayName||'Administrator'),'ADMIN','ACTIVE','','',nowIso_(),nowIso_()]);

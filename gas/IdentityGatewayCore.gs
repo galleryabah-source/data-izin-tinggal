@@ -1,0 +1,744 @@
+/**
+ * Personal Gmail Identity Gateway — server-side Google ID token verification.
+ *
+ * Foundation only: public challenge/exchange RPCs and per-RPC session transport
+ * are deliberately not enabled until the complete cutover is ready.
+ * Never log ID tokens, nonces, or session credentials.
+ */
+const IDENTITY_GATEWAY_V1_ = Object.freeze({
+  CLIENT_ID_PROPERTY: 'INTAL_GOOGLE_OAUTH_WEB_CLIENT_ID',
+  NONCE_PREFIX: 'INTAL_GID_NONCE_V1_',
+  NONCE_TTL_SECONDS: 300,
+  TOKENINFO_URL: 'https://oauth2.googleapis.com/tokeninfo'
+});
+
+/**
+ * Public onboarding endpoints. They accept only a one-time invitation flow;
+ * they do not expose general user/session administration.
+ */
+function getGoogleIdentityClientConfigV1() {
+  const clientId = String(PropertiesService.getScriptProperties()
+    .getProperty(IDENTITY_GATEWAY_V1_.CLIENT_ID_PROPERTY) || '').trim();
+  // OAuth Web Client ID is a public identifier, never a client secret.
+  return {configured:!!clientId, clientId:clientId || null, provider:'google'};
+}
+
+function beginGoogleIdentitySignInV1() {
+  return issueGoogleIdentityNonceV1_();
+}
+
+function redeemGoogleInvitationV1(invitationToken, idToken, nonce) {
+  return identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce);
+}
+
+function identityGatewayDigestV1_(value) {
+  const bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(value),
+    Utilities.Charset.UTF_8
+  );
+  return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/g, '');
+}
+
+function issueGoogleIdentityNonceV1_() {
+  const nonce = Utilities.getUuid() + '.' + Utilities.getUuid();
+  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + identityGatewayDigestV1_(nonce);
+  CacheService.getScriptCache().put(key, '1', IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS);
+  return { nonce, expiresIn: IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS };
+}
+
+function consumeGoogleIdentityNonceV1_(nonce) {
+  const value = String(nonce || '');
+  if (!value || value.length > 256) throw new Error('IDENTITY_NONCE_INVALID');
+  const cache = CacheService.getScriptCache();
+  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + identityGatewayDigestV1_(value);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (cache.get(key) !== '1') throw new Error('IDENTITY_NONCE_EXPIRED_OR_REPLAYED');
+    cache.remove(key);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
+  const token = String(idToken || '');
+  if (!token || token.length > 12000) throw new Error('GOOGLE_ID_TOKEN_INVALID');
+  const clientId = String(PropertiesService.getScriptProperties()
+    .getProperty(IDENTITY_GATEWAY_V1_.CLIENT_ID_PROPERTY) || '').trim();
+  if (!clientId) throw new Error('GOOGLE_OAUTH_WEB_CLIENT_ID_NOT_CONFIGURED');
+
+  let response;
+  try {
+    response = UrlFetchApp.fetch(
+      IDENTITY_GATEWAY_V1_.TOKENINFO_URL + '?id_token=' + encodeURIComponent(token),
+      { method: 'get', muteHttpExceptions: true }
+    );
+  } catch (error) {
+    throw new Error('GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE');
+  }
+  if (response.getResponseCode() !== 200) throw new Error('GOOGLE_ID_TOKEN_INVALID');
+
+  let claims;
+  try { claims = JSON.parse(response.getContentText()); }
+  catch (error) { throw new Error('GOOGLE_ID_TOKEN_CLAIMS_INVALID'); }
+
+  const issuer = String(claims.iss || '');
+  const audience = String(claims.aud || '');
+  const expiresAt = Number(claims.exp || 0);
+  const issuedAt = Number(claims.iat || 0);
+  const now = Math.floor(Date.now() / 1000);
+  const email = String(claims.email || '').trim().toLowerCase();
+  const emailVerified = claims.email_verified === true || claims.email_verified === 'true';
+
+  if (audience !== clientId) throw new Error('GOOGLE_ID_TOKEN_AUDIENCE_MISMATCH');
+  if (issuer !== 'https://accounts.google.com' && issuer !== 'accounts.google.com') {
+    throw new Error('GOOGLE_ID_TOKEN_ISSUER_INVALID');
+  }
+  if (!expiresAt || !issuedAt || expiresAt <= now || issuedAt > now + 60 || issuedAt > expiresAt || (expiresAt - issuedAt) > 7200) {
+    throw new Error('GOOGLE_ID_TOKEN_EXPIRED_OR_NOT_YET_VALID');
+  }
+  if (!emailVerified || !String(claims.sub || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('GOOGLE_EMAIL_NOT_VERIFIED');
+  }
+  if (!expectedNonce || String(claims.nonce || '') !== String(expectedNonce)) {
+    throw new Error('GOOGLE_ID_TOKEN_NONCE_MISMATCH');
+  }
+
+  // Consume only after every signed claim has passed validation.
+  consumeGoogleIdentityNonceV1_(expectedNonce);
+  return Object.freeze({
+    provider: 'GOOGLE',
+    subject: String(claims.sub || ''),
+    email,
+    emailVerified: true
+  });
+}
+
+const IDENTITY_STORAGE_V1_ = Object.freeze({
+  PRODUCTION_SCRIPT_ID_PROPERTY: 'INTAL_PRODUCTION_SCRIPT_ID',
+  UAT_SCRIPT_ID_PROPERTY: 'INTAL_UAT_SCRIPT_ID',
+  UAT_SPREADSHEET_PROPERTY: 'INTAL_UAT_SPREADSHEET_ID'
+});
+
+/**
+ * Select identity storage by immutable Apps Script project identity.
+ * UAT must be a separate Apps Script project, not another deployment of
+ * the production project. No browser argument can select an environment.
+ */
+function identityGatewayStorageContextV1_() {
+  const props = PropertiesService.getScriptProperties();
+  const productionScriptId = String(props.getProperty(IDENTITY_STORAGE_V1_.PRODUCTION_SCRIPT_ID_PROPERTY) || '').trim();
+  const uatScriptId = String(props.getProperty(IDENTITY_STORAGE_V1_.UAT_SCRIPT_ID_PROPERTY) || '').trim();
+  const uatSpreadsheetId = String(props.getProperty(IDENTITY_STORAGE_V1_.UAT_SPREADSHEET_PROPERTY) || '').trim();
+  let currentScriptId = '';
+  try {
+    currentScriptId = String(ScriptApp.getScriptId() || '').trim();
+  } catch (error) {
+    throw new Error('IDENTITY_SCRIPT_CONTEXT_UNAVAILABLE');
+  }
+  if (!currentScriptId) throw new Error('IDENTITY_SCRIPT_CONTEXT_UNAVAILABLE');
+  if (!productionScriptId || !uatScriptId) throw new Error('IDENTITY_SCRIPT_CONTEXT_NOT_CONFIGURED');
+  if (productionScriptId === uatScriptId) throw new Error('IDENTITY_SCRIPT_CONTEXT_AMBIGUOUS');
+  if (currentScriptId === uatScriptId) {
+    const canonicalId = String(props.getProperty('SPREADSHEET_ID') || '').trim();
+    if (!uatSpreadsheetId || !/^[a-zA-Z0-9_-]{20,}$/.test(uatSpreadsheetId) ||
+        !canonicalId || uatSpreadsheetId === canonicalId) {
+      throw new Error('IDENTITY_UAT_STORAGE_NOT_ISOLATED');
+    }
+    return {environment:'UAT', spreadsheetId:uatSpreadsheetId, scriptId:currentScriptId};
+  }
+  if (currentScriptId === productionScriptId) {
+    return {environment:'PRODUCTION', spreadsheetId:null, scriptId:currentScriptId};
+  }
+  throw new Error('IDENTITY_SCRIPT_CONTEXT_UNKNOWN');
+}
+
+function identityGatewayGetStorageV1_() {
+  const context = identityGatewayStorageContextV1_();
+  if (context.environment === 'UAT') {
+    const spreadsheet = SpreadsheetApp.openById(context.spreadsheetId);
+    if (!spreadsheet || String(spreadsheet.getId()) !== context.spreadsheetId) {
+      throw new Error('IDENTITY_UAT_STORAGE_UNAVAILABLE');
+    }
+    return spreadsheet;
+  }
+  return getDb_();
+}
+
+const IDENTITY_SESSION_V1_ = Object.freeze({
+  SESSION_SHEET: 'IDENTITY_SESSIONS',
+  INVITE_SHEET: 'IDENTITY_INVITATIONS',
+  SESSION_TTL_SECONDS: 8 * 60 * 60,
+  INVITE_TTL_SECONDS: 48 * 60 * 60,
+  TOKEN_BYTES: 32
+});
+
+function identityGatewayRandomTokenV1_() {
+  // UUID entropy is generated server-side; hash at rest and never return stored digests.
+  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+}
+
+function identityGatewayEnsureStorageV1_(createIfMissing) {
+  const allowCreate = createIfMissing !== false;
+  const storageContext = identityGatewayStorageContextV1_();
+  const ss = identityGatewayGetStorageV1_();
+  if (storageContext.environment === 'UAT') {
+    // UAT is fixture-only: never create or migrate user/permission authority.
+    const users = ss.getSheetByName(SHEETS.USERS);
+    const permissions = ss.getSheetByName(SHEETS.PERMISSIONS);
+    if (!users || !permissions || users.getLastRow() < 1 || permissions.getLastRow() < 1) {
+      throw new Error('IDENTITY_UAT_FIXTURES_NOT_INITIALIZED');
+    }
+    const userHeaders = users.getRange(1,1,1,users.getLastColumn()).getValues()[0].map(String);
+    const permissionHeaders = permissions.getRange(1,1,1,permissions.getLastColumn()).getValues()[0].map(String);
+    if (['user_id','email','display_name','role','status'].some(key => userHeaders.indexOf(key) < 0) ||
+        ['role','permission'].some(key => permissionHeaders.indexOf(key) < 0)) {
+      throw new Error('IDENTITY_UAT_FIXTURE_SCHEMA_INVALID');
+    }
+  }
+  const schemas = {
+    IDENTITY_SESSIONS: ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
+    IDENTITY_INVITATIONS: ['invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at']
+  };
+  Object.keys(schemas).forEach(name => {
+    let sh = ss.getSheetByName(name);
+    if (!sh && !allowCreate) throw new Error('IDENTITY_STORAGE_NOT_INITIALIZED:' + name);
+    if (!sh) sh = ss.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.getRange(1,1,1,schemas[name].length).setValues([schemas[name]]);
+      sh.setFrozenRows(1);
+    }
+    const header = sh.getRange(1,1,1,schemas[name].length).getValues()[0].map(String);
+    if (header.join('|') !== schemas[name].join('|')) throw new Error('IDENTITY_STORAGE_SCHEMA_INVALID:' + name);
+  });
+  return schemas;
+}
+
+function identityGatewayFindUserByEmailV1_(email) {
+  const sh = identityGatewayGetStorageV1_().getSheetByName(SHEETS.USERS);
+  if (!sh) throw new Error('USERS_SCHEMA_INVALID');
+  const values = sh.getDataRange().getValues();
+  if (!values.length) throw new Error('USERS_SCHEMA_INVALID');
+  const headers = values[0].map(String);
+  const required = ['user_id','email','display_name','role','status'];
+  if (required.some(column => headers.indexOf(column) < 0)) throw new Error('USERS_SCHEMA_INVALID');
+  const emailIndex = headers.indexOf('email');
+  const statusIndex = headers.indexOf('status');
+  const matches = values.slice(1).filter(row => String(row[emailIndex] || '').trim().toLowerCase() === email);
+  if (matches.length > 1) throw new Error('USER_EMAIL_AMBIGUOUS');
+  if (!matches.length) return null;
+  const row = matches[0];
+  return {
+    userId: String(row[headers.indexOf('user_id')] || ''),
+    email,
+    displayName: String(row[headers.indexOf('display_name')] || ''),
+    role: String(row[headers.indexOf('role')] || '').toUpperCase(),
+    status: String(row[statusIndex] || '').toUpperCase()
+  };
+}
+
+function identityGatewayIssueSessionV1_(identity) {
+  if (!identity || !identity.email || !identity.subject) throw new Error('IDENTITY_REQUIRED');
+  const user = identityGatewayFindUserByEmailV1_(identity.email);
+  if (!user || user.status !== 'ACTIVE') throw new Error('USER_NOT_ACTIVE');
+  const rawToken = identityGatewayRandomTokenV1_();
+  const digest = identityGatewayDigestV1_(rawToken);
+  let expires;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    identityGatewayEnsureStorageV1_();
+    const currentUser = identityGatewayFindUserByEmailV1_(identity.email);
+    if (!currentUser || currentUser.status !== 'ACTIVE' || currentUser.userId !== user.userId) throw new Error('USER_NOT_ACTIVE');
+    const now = new Date();
+    expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000);
+    const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    sh.appendRow([digest,currentUser.userId,currentUser.email,String(identity.subject),now.toISOString(),expires.toISOString(),'',now.toISOString()]);
+  } finally {
+    lock.releaseLock();
+  }
+  return { token: rawToken, expiresAt: expires.toISOString(), user: {userId:user.userId,email:user.email,displayName:user.displayName,role:user.role} };
+}
+
+function identityGatewayReadRolePermissionsV1_(role) {
+  const storageContext = identityGatewayStorageContextV1_();
+  // Production retains the established permission migrations. UAT must use
+  // pre-seeded synthetic permission rows and must never mutate canonical setup.
+  if (storageContext.environment === 'PRODUCTION') {
+    if (typeof ensureDailyPermissionMigration_ === 'function') ensureDailyPermissionMigration_();
+    if (typeof ensureBackOfficePermissionMigration_ === 'function') ensureBackOfficePermissionMigration_();
+  }
+  const normalized = String(role || '').trim().toUpperCase();
+  if (!normalized) throw new Error('SESSION_ROLE_INVALID');
+  const sh = identityGatewayGetStorageV1_().getSheetByName(SHEETS.PERMISSIONS);
+  if (!sh) throw new Error('PERMISSIONS_STORAGE_NOT_INITIALIZED');
+  const values = sh.getDataRange().getValues();
+  if (!values.length) throw new Error('PERMISSIONS_SCHEMA_INVALID');
+  const headers = values[0].map(String);
+  const roleIndex = headers.indexOf('role');
+  const permissionIndex = headers.indexOf('permission');
+  if (roleIndex < 0 || permissionIndex < 0) throw new Error('PERMISSIONS_SCHEMA_INVALID');
+  return Array.from(new Set(values.slice(1)
+    .filter(row => String(row[roleIndex] || '').trim().toUpperCase() === normalized)
+    .map(row => String(row[permissionIndex] || '').trim())
+    .filter(Boolean)));
+}
+
+function identityGatewayResolveSessionV1_(rawToken) {
+  const token = String(rawToken || '');
+  if (!token || token.length > 256) throw new Error('SESSION_INVALID');
+  identityGatewayEnsureStorageV1_(false);
+  const digest = identityGatewayDigestV1_(token);
+  const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+  const values = sh.getDataRange().getValues();
+  const matches = values.slice(1).filter(row => String(row[0]) === digest);
+  if (matches.length !== 1) throw new Error('SESSION_INVALID');
+  const row = matches[0];
+  const now = Date.now();
+  if (row[6]) throw new Error('SESSION_REVOKED');
+  const expiresAt = Date.parse(String(row[5] || ''));
+  if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('SESSION_EXPIRED');
+  const user = identityGatewayFindUserByEmailV1_(String(row[2] || '').toLowerCase());
+  if (!user || user.status !== 'ACTIVE' || user.userId !== String(row[1])) throw new Error('SESSION_USER_INACTIVE');
+  return {userId:user.userId,email:user.email,role:user.role,permissions:identityGatewayReadRolePermissionsV1_(user.role),googleSubject:String(row[3] || '')};
+}
+
+function identityGatewayRequirePermissionV1_(sessionToken, permission) {
+  const user = identityGatewayResolveSessionV1_(sessionToken);
+  const requested = String(permission || '').trim();
+  if (!requested || !user.permissions.includes(requested)) throw new Error('FORBIDDEN');
+  return user;
+}
+
+function identityGatewayAuthorizeRpcV1_(sessionToken, rpcName) {
+  const name = String(rpcName || '').trim();
+  if (!name || name.length > 128 || typeof getRpcManifestEntryV1 !== 'function') {
+    throw new Error('RPC_MANIFEST_UNAVAILABLE');
+  }
+  const entry = getRpcManifestEntryV1(name);
+  if (!entry) throw new Error('RPC_NOT_ALLOWLISTED');
+  if (entry.access === 'public_read_only' || entry.access === 'stateless_validation' || entry.access === 'public_onboarding') {
+    return {publicAccess:true, rpc:name, permission:null, user:null};
+  }
+  if (entry.access === 'web_entrypoint') throw new Error('RPC_ENTRYPOINT_NOT_DISPATCHABLE');
+  if (entry.access === 'self_scope') {
+    const user = identityGatewayResolveSessionV1_(sessionToken);
+    return {publicAccess:false, rpc:name, permission:null, user};
+  }
+  if (entry.access === 'uat_protected') throw new Error('RPC_UAT_ONLY');
+  if (entry.access !== 'protected' || !entry.permission) throw new Error('RPC_POLICY_INVALID');
+  const user = identityGatewayResolveSessionV1_(sessionToken);
+  if (!user.permissions.includes(String(entry.permission))) throw new Error('FORBIDDEN');
+  return {publicAccess:false, rpc:name, permission:entry.permission, user};
+}
+
+function identityGatewayRequireBackOfficeV1_(sessionToken) {
+  const user = identityGatewayResolveSessionV1_(sessionToken);
+  if (!['ADMIN','SUPERVISOR'].includes(user.role)) throw new Error('BACKOFFICE_ACCESS_DENIED');
+  return user;
+}
+
+/**
+ * Initial static RPC dispatcher slice. Only listed handlers are reachable here.
+ * This is not a full frontend cutover; all other RPCs remain on their existing
+ * guarded legacy path until added with an explicit argument contract.
+ */
+const IDENTITY_UAT_RPC_ALLOWLIST_V1_ = Object.freeze([
+  'adminCreateInvitationV1',
+  'identityGatewayLogoutV1',
+  'getGoogleIdentityClientConfigV1',
+  'beginGoogleIdentitySignInV1',
+  'redeemGoogleInvitationV1',
+  'listAuditEventsAdmin'
+]);
+
+function identityGatewayAssertRpcEnvironmentV1_(rpcName) {
+  const context = identityGatewayStorageContextV1_();
+  if (context.environment === 'UAT' &&
+      IDENTITY_UAT_RPC_ALLOWLIST_V1_.indexOf(String(rpcName || '').trim()) < 0) {
+    throw new Error('IDENTITY_UAT_BUSINESS_RPC_BLOCKED');
+  }
+}
+
+function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
+  // Static registry generated from the reviewed RPC manifest. Every handler
+  // is still authorized against its own manifest policy before invocation.
+  const handlers = Object.freeze({
+    adminCreateInvitationV1:function(email,displayName,role){return adminCreateInvitationV1_(sessionToken,email,displayName,role);},
+    identityGatewayLogoutV1:function(){return identityGatewayLogoutV1_(sessionToken);},
+    getGoogleIdentityClientConfigV1:function(){if(typeof getGoogleIdentityClientConfigV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getGoogleIdentityClientConfigV1.apply(null,arguments);},
+    beginGoogleIdentitySignInV1:function(){if(typeof beginGoogleIdentitySignInV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return beginGoogleIdentitySignInV1.apply(null,arguments);},
+    redeemGoogleInvitationV1:function(){if(typeof redeemGoogleInvitationV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return redeemGoogleInvitationV1.apply(null,arguments);},
+    listAuditEventsAdmin:function(){if(typeof listAuditEventsAdmin!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listAuditEventsAdmin.apply(null,arguments);},
+    adminCreateUser:function(){if(typeof adminCreateUser!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return adminCreateUser.apply(null,arguments);},
+    getBackupRecoveryCenterV1:function(){if(typeof getBackupRecoveryCenterV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getBackupRecoveryCenterV1.apply(null,arguments);},
+    getBackupSnapshotReconciliationPreviewV1:function(){if(typeof getBackupSnapshotReconciliationPreviewV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getBackupSnapshotReconciliationPreviewV1.apply(null,arguments);},
+    verifyBackupRecoverySnapshotV1:function(){if(typeof verifyBackupRecoverySnapshotV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyBackupRecoverySnapshotV1.apply(null,arguments);},
+    setBackupFolder:function(){if(typeof setBackupFolder!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return setBackupFolder.apply(null,arguments);},
+    getBackupConfig:function(){if(typeof getBackupConfig!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getBackupConfig.apply(null,arguments);},
+    createResidencePermitSnapshot:function(){if(typeof createResidencePermitSnapshot!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return createResidencePermitSnapshot.apply(null,arguments);},
+    verifyResidencePermitSnapshot:function(){if(typeof verifyResidencePermitSnapshot!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyResidencePermitSnapshot.apply(null,arguments);},
+    getBootstrap:function(){if(typeof getBootstrap!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getBootstrap.apply(null,arguments);},
+    getDailyBootstrap:function(){if(typeof getDailyBootstrap!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getDailyBootstrap.apply(null,arguments);},
+    provisionKanwilStagingFromConfiguredId:function(){if(typeof provisionKanwilStagingFromConfiguredId!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return provisionKanwilStagingFromConfiguredId.apply(null,arguments);},
+    verifyKanwilStorageTargetsV1:function(){if(typeof verifyKanwilStorageTargetsV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyKanwilStorageTargetsV1.apply(null,arguments);},
+    getKanwilEntryStatus:function(){if(typeof getKanwilEntryStatus!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getKanwilEntryStatus.apply(null,arguments);},
+    getKanwilWorkspaceDataV1:function(){if(typeof getKanwilWorkspaceDataV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getKanwilWorkspaceDataV1.apply(null,arguments);},
+    listKanwilApplications:function(){if(typeof listKanwilApplications!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listKanwilApplications.apply(null,arguments);},
+    saveKanwilApplication:function(){if(typeof saveKanwilApplication!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return saveKanwilApplication.apply(null,arguments);},
+    saveKanwilImportBatch:function(){if(typeof saveKanwilImportBatch!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return saveKanwilImportBatch.apply(null,arguments);},
+    reviewKanwilApplication:function(){if(typeof reviewKanwilApplication!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reviewKanwilApplication.apply(null,arguments);},
+    resolveKanwilDuplicateV1:function(){if(typeof resolveKanwilDuplicateV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return resolveKanwilDuplicateV1.apply(null,arguments);},
+    cancelKanwilIncompleteEntriesV1:function(){if(typeof cancelKanwilIncompleteEntriesV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return cancelKanwilIncompleteEntriesV1.apply(null,arguments);},
+    permanentlyDeleteKanwilUatSampleV1:function(){if(typeof permanentlyDeleteKanwilUatSampleV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return permanentlyDeleteKanwilUatSampleV1.apply(null,arguments);},
+    reviseKanwilApplication:function(){if(typeof reviseKanwilApplication!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reviseKanwilApplication.apply(null,arguments);},
+    reconcileKanwilBatch:function(){if(typeof reconcileKanwilBatch!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reconcileKanwilBatch.apply(null,arguments);},
+    inspectKanwilRecovery:function(){if(typeof inspectKanwilRecovery!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return inspectKanwilRecovery.apply(null,arguments);},
+    commitKanwilApplication:function(){if(typeof commitKanwilApplication!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return commitKanwilApplication.apply(null,arguments);},
+    listRunningTextsAdmin:function(){if(typeof listRunningTextsAdmin!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listRunningTextsAdmin.apply(null,arguments);},
+    saveRunningText:function(){if(typeof saveRunningText!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return saveRunningText.apply(null,arguments);},
+    deleteRunningText:function(){if(typeof deleteRunningText!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return deleteRunningText.apply(null,arguments);},
+    getActiveRunningTexts:function(){if(typeof getActiveRunningTexts!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getActiveRunningTexts.apply(null,arguments);},
+    provisionDailyInputStorageV1:function(){if(typeof provisionDailyInputStorageV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return provisionDailyInputStorageV1.apply(null,arguments);},
+    getDailyInputPolicyV1:function(){if(typeof getDailyInputPolicyV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getDailyInputPolicyV1.apply(null,arguments);},
+    parseDailyNarrativeReportV1:function(){if(typeof parseDailyNarrativeReportV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return parseDailyNarrativeReportV1.apply(null,arguments);},
+    getDailyServiceContractV1:function(){if(typeof getDailyServiceContractV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getDailyServiceContractV1.apply(null,arguments);},
+    validateDailyInputPayloadV1:function(){if(typeof validateDailyInputPayloadV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return validateDailyInputPayloadV1.apply(null,arguments);},
+    listDailyInputOffices:function(){if(typeof listDailyInputOffices!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listDailyInputOffices.apply(null,arguments);},
+    listDailySubmissions:function(){if(typeof listDailySubmissions!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listDailySubmissions.apply(null,arguments);},
+    saveDailyDraft:function(){if(typeof saveDailyDraft!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return saveDailyDraft.apply(null,arguments);},
+    submitDailyInput:function(){if(typeof submitDailyInput!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return submitDailyInput.apply(null,arguments);},
+    reviewDailySubmission:function(){if(typeof reviewDailySubmission!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reviewDailySubmission.apply(null,arguments);},
+    correctDailySubmission:function(){if(typeof correctDailySubmission!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return correctDailySubmission.apply(null,arguments);},
+    voidDailySubmission:function(){if(typeof voidDailySubmission!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return voidDailySubmission.apply(null,arguments);},
+    reopenDailySubmission:function(){if(typeof reopenDailySubmission!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reopenDailySubmission.apply(null,arguments);},
+    getDashboardSummary:function(){if(typeof getDashboardSummary!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getDashboardSummary.apply(null,arguments);},
+    getResidencePermitDashboard:function(){if(typeof getResidencePermitDashboard!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getResidencePermitDashboard.apply(null,arguments);},
+    getPassportDashboard:function(){if(typeof getPassportDashboard!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPassportDashboard.apply(null,arguments);},
+    getPassportMap:function(){if(typeof getPassportMap!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPassportMap.apply(null,arguments);},
+    exportResidencePermitMonthly:function(){if(typeof exportResidencePermitMonthly!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return exportResidencePermitMonthly.apply(null,arguments);},
+    getResidencePermitDrilldown:function(){if(typeof getResidencePermitDrilldown!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getResidencePermitDrilldown.apply(null,arguments);},
+    getPassportDrilldown:function(){if(typeof getPassportDrilldown!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPassportDrilldown.apply(null,arguments);},
+    getResidencePermitMap:function(){if(typeof getResidencePermitMap!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getResidencePermitMap.apply(null,arguments);},
+    getCrossServiceReporting:function(){if(typeof getCrossServiceReporting!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getCrossServiceReporting.apply(null,arguments);},
+    getDatasetHealthCenterV1:function(){if(typeof getDatasetHealthCenterV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getDatasetHealthCenterV1.apply(null,arguments);},
+    verifyDatasetRegistryIntegrityV1:function(){if(typeof verifyDatasetRegistryIntegrityV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyDatasetRegistryIntegrityV1.apply(null,arguments);},
+    listDatasets:function(){if(typeof listDatasets!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listDatasets.apply(null,arguments);},
+    previewImport:function(){if(typeof previewImport!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return previewImport.apply(null,arguments);},
+    commitImport:function(){if(typeof commitImport!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return commitImport.apply(null,arguments);},
+    getMpasporQuotaDashboard:function(){if(typeof getMpasporQuotaDashboard!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getMpasporQuotaDashboard.apply(null,arguments);},
+    getPublicTvMpasporQuota:function(){if(typeof getPublicTvMpasporQuota!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvMpasporQuota.apply(null,arguments);},
+    ensureOfficeReferenceSheet:function(){if(typeof ensureOfficeReferenceSheet!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return ensureOfficeReferenceSheet.apply(null,arguments);},
+    getOfficeReferenceStatus:function(){if(typeof getOfficeReferenceStatus!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getOfficeReferenceStatus.apply(null,arguments);},
+    seedOfficeReferenceDraft:function(){if(typeof seedOfficeReferenceDraft!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return seedOfficeReferenceDraft.apply(null,arguments);},
+    prepareOfficeReferenceDraftMetadata:function(){if(typeof prepareOfficeReferenceDraftMetadata!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return prepareOfficeReferenceDraftMetadata.apply(null,arguments);},
+    previewOfficeReferenceGeocoding:function(){if(typeof previewOfficeReferenceGeocoding!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return previewOfficeReferenceGeocoding.apply(null,arguments);},
+    verifyOfficeReferenceCoordinatesV1:function(){if(typeof verifyOfficeReferenceCoordinatesV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyOfficeReferenceCoordinatesV1.apply(null,arguments);},
+    verifyPassportServiceMonthly:function(){if(typeof verifyPassportServiceMonthly!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyPassportServiceMonthly.apply(null,arguments);},
+    verifyPassportServiceMonthly2026Ytd:function(){if(typeof verifyPassportServiceMonthly2026Ytd!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyPassportServiceMonthly2026Ytd.apply(null,arguments);},
+    exportPassportServiceMonthly:function(){if(typeof exportPassportServiceMonthly!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return exportPassportServiceMonthly.apply(null,arguments);},
+    verifyPassportServiceExportV1:function(){if(typeof verifyPassportServiceExportV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyPassportServiceExportV1.apply(null,arguments);},
+    createPassportServiceSnapshot:function(){if(typeof createPassportServiceSnapshot!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return createPassportServiceSnapshot.apply(null,arguments);},
+    verifyPassportServiceSnapshot:function(){if(typeof verifyPassportServiceSnapshot!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyPassportServiceSnapshot.apply(null,arguments);},
+    verifyPassportServiceMonthly2025:function(){if(typeof verifyPassportServiceMonthly2025!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyPassportServiceMonthly2025.apply(null,arguments);},
+    createPassportServiceMonthly2025Snapshot:function(){if(typeof createPassportServiceMonthly2025Snapshot!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return createPassportServiceMonthly2025Snapshot.apply(null,arguments);},
+    verifyPassportServiceMonthly2025Snapshot:function(){if(typeof verifyPassportServiceMonthly2025Snapshot!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyPassportServiceMonthly2025Snapshot.apply(null,arguments);},
+    repairPassportServiceMonthly2025DerivedTotal:function(){if(typeof repairPassportServiceMonthly2025DerivedTotal!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return repairPassportServiceMonthly2025DerivedTotal.apply(null,arguments);},
+    verifyPassportYearOverYearForensic:function(){if(typeof verifyPassportYearOverYearForensic!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyPassportYearOverYearForensic.apply(null,arguments);},
+    getPassportYearOverYearAnalytics:function(){if(typeof getPassportYearOverYearAnalytics!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPassportYearOverYearAnalytics.apply(null,arguments);},
+    listPeriodClosures:function(){if(typeof listPeriodClosures!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listPeriodClosures.apply(null,arguments);},
+    closePeriod:function(){if(typeof closePeriod!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return closePeriod.apply(null,arguments);},
+    reopenPeriod:function(){if(typeof reopenPeriod!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reopenPeriod.apply(null,arguments);},
+    getProductionEvidenceCenterV1:function(){if(typeof getProductionEvidenceCenterV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getProductionEvidenceCenterV1.apply(null,arguments);},
+    getPublicTvResidenceDashboard:function(){if(typeof getPublicTvResidenceDashboard!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvResidenceDashboard.apply(null,arguments);},
+    getPublicTvPassportDashboard:function(){if(typeof getPublicTvPassportDashboard!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvPassportDashboard.apply(null,arguments);},
+    getPublicTvResidenceMap:function(){if(typeof getPublicTvResidenceMap!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvResidenceMap.apply(null,arguments);},
+    getPublicTvPassportMap:function(){if(typeof getPublicTvPassportMap!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvPassportMap.apply(null,arguments);},
+    getPublicTvRunningTexts:function(){if(typeof getPublicTvRunningTexts!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvRunningTexts.apply(null,arguments);},
+    getPublicTvAnalyticalRunningTexts:function(){if(typeof getPublicTvAnalyticalRunningTexts!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvAnalyticalRunningTexts.apply(null,arguments);},
+    getPublicTvPassportYoYContext:function(){if(typeof getPublicTvPassportYoYContext!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvPassportYoYContext.apply(null,arguments);},
+    getPublicTvPassportServiceYoYContext:function(){if(typeof getPublicTvPassportServiceYoYContext!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvPassportServiceYoYContext.apply(null,arguments);},
+    getPublicTvPassportOfficeYoYContext:function(){if(typeof getPublicTvPassportOfficeYoYContext!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvPassportOfficeYoYContext.apply(null,arguments);},
+    getPublicTvServicePoints:function(){if(typeof getPublicTvServicePoints!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getPublicTvServicePoints.apply(null,arguments);},
+    hasPermission:function(){if(typeof hasPermission!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return hasPermission.apply(null,arguments);},
+    getMyPermissions:function(){if(typeof getMyPermissions!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return getMyPermissions.apply(null,arguments);},
+    listGoogleSourceSheets:function(){if(typeof listGoogleSourceSheets!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listGoogleSourceSheets.apply(null,arguments);},
+    previewGoogleSourceImport:function(){if(typeof previewGoogleSourceImport!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return previewGoogleSourceImport.apply(null,arguments);},
+    commitGoogleSourceImport:function(){if(typeof commitGoogleSourceImport!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return commitGoogleSourceImport.apply(null,arguments);},
+    verifyDatasetIntegrityV1:function(){if(typeof verifyDatasetIntegrityV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyDatasetIntegrityV1.apply(null,arguments);},
+    verifyResidencePermitMonthlyIntegrity:function(){if(typeof verifyResidencePermitMonthlyIntegrity!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyResidencePermitMonthlyIntegrity.apply(null,arguments);},
+    verifyResidencePermitExportV1:function(){if(typeof verifyResidencePermitExportV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return verifyResidencePermitExportV1.apply(null,arguments);},
+    runDashboardRegressionSmokeV1:function(){if(typeof runDashboardRegressionSmokeV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return runDashboardRegressionSmokeV1.apply(null,arguments);},
+    runProductionSmokeTestV1:function(){if(typeof runProductionSmokeTestV1!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return runProductionSmokeTestV1.apply(null,arguments);}
+  });
+  const name = String(rpcName || '').trim();
+  const handler = Object.prototype.hasOwnProperty.call(handlers,name) ? handlers[name] : null;
+  if (!handler) throw new Error('RPC_DISPATCH_NOT_IMPLEMENTED');
+  const argv = args === undefined || args === null ? [] : args;
+  if (!Array.isArray(argv) || argv.length > 12) throw new Error('RPC_ARGUMENTS_INVALID');
+  identityGatewayAssertRpcEnvironmentV1_(name);
+  const authorization = identityGatewayAuthorizeRpcV1_(sessionToken,name);
+  const previousContext = typeof INTAL_RPC_IDENTITY_CONTEXT_V1_ === 'undefined'
+    ? null : INTAL_RPC_IDENTITY_CONTEXT_V1_;
+  try {
+    if (!authorization.publicAccess) {
+      INTAL_RPC_IDENTITY_CONTEXT_V1_ = {rpcName:name,user:authorization.user};
+    }
+    return handler.apply(null,argv);
+  } finally {
+    INTAL_RPC_IDENTITY_CONTEXT_V1_ = previousContext;
+  }
+}
+
+function adminCreateInvitationV1(email, displayName, role) {
+  requirePermission_('admin.users');
+  throw new Error('RPC_REQUIRES_GATEWAY_DISPATCH');
+}
+
+function adminCreateInvitationV1_(sessionToken, email, displayName, role) {
+  return identityGatewayCreateInvitationV1_(sessionToken,email,displayName,role);
+}
+
+function identityGatewayLogoutV1() {
+  getCurrentUser_();
+  throw new Error('RPC_REQUIRES_GATEWAY_DISPATCH');
+}
+
+function identityGatewayLogoutV1_(sessionToken) {
+  const result = identityGatewayRevokeSessionV1_(sessionToken,sessionToken);
+  return {ok:true,revokedAt:result.revokedAt || null,alreadyRevoked:!!result.alreadyRevoked};
+}
+
+function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  const token = String(targetSessionToken || '');
+  if (!token || token.length > 256) throw new Error('SESSION_INVALID');
+  const digest = identityGatewayDigestV1_(token);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    identityGatewayEnsureStorageV1_();
+    const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    const values = sh.getDataRange().getValues();
+    const matches = [];
+    values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
+    if (matches.length !== 1) throw new Error('SESSION_INVALID');
+    const target = matches[0];
+    const isSelf = String(target.row[1]) === currentActor.userId;
+    const isAdmin = currentActor.role === 'ADMIN' && currentActor.permissions.includes('admin.users');
+    if (!isSelf && !isAdmin) throw new Error('SESSION_REVOKE_FORBIDDEN');
+    if (target.row[6]) return {ok:true,alreadyRevoked:true,revokedAt:String(target.row[6])};
+    const now = new Date().toISOString();
+    sh.getRange(target.index,7).setValue(now);
+    return {ok:true,revokedAt:now};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayName, role) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  const name = String(displayName || normalizedEmail).trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || !name || name.length > 120) {
+    throw new Error('INVITATION_INPUT_INVALID');
+  }
+  // ADMIN bootstrap remains editor-only; routine invitations cannot grant ADMIN.
+  const inviteableRoles = ['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'];
+  if (!inviteableRoles.includes(normalizedRole)) throw new Error('INVITATION_ROLE_NOT_ALLOWED');
+  const rawToken = identityGatewayRandomTokenV1_();
+  const digest = identityGatewayDigestV1_(rawToken);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
+    identityGatewayEnsureStorageV1_();
+    const existing = identityGatewayFindUserByEmailV1_(normalizedEmail);
+    if (existing && existing.status === 'ACTIVE') throw new Error('USER_EMAIL_ALREADY_ACTIVE');
+    const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const values = sh.getDataRange().getValues();
+    const now = new Date();
+    const activeDuplicate = values.slice(1).some(row =>
+      String(row[1] || '').toLowerCase() === normalizedEmail &&
+      !row[7] && !row[8] && Date.parse(String(row[6] || '')) > now.getTime()
+    );
+    if (activeDuplicate) throw new Error('INVITATION_ALREADY_PENDING');
+    const expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.INVITE_TTL_SECONDS * 1000);
+    sh.appendRow([digest,normalizedEmail,normalizedRole,name,currentActor.userId,now.toISOString(),expires.toISOString(),'','']);
+  } finally {
+    lock.releaseLock();
+  }
+  // Deliver the one-time token only to the invited mailbox; never return it
+  // to the browser/admin RPC response or write it to logs/audit records.
+  try {
+    MailApp.sendEmail({
+      to: normalizedEmail,
+      subject: 'Undangan akses INTAL',
+      body: [
+        'Anda menerima undangan untuk mengakses INTAL.',
+        '',
+        'Email akun: ' + normalizedEmail,
+        'Peran: ' + normalizedRole,
+        'Token undangan sekali pakai:',
+        rawToken,
+        '',
+        'Token berlaku 48 jam dan hanya dapat digunakan oleh akun Google dengan alamat email di atas.',
+        'Jika Anda tidak mengharapkan undangan ini, abaikan email ini atau hubungi administrator INTAL.',
+        '',
+        'Jangan teruskan token ini kepada orang lain.'
+      ].join('\n')
+    });
+  } catch (deliveryError) {
+    const digestToRevoke = identityGatewayDigestV1_(rawToken);
+    let compensationLock = null;
+    let compensationSucceeded = false;
+    try {
+      compensationLock = LockService.getScriptLock();
+      compensationLock.waitLock(30000);
+      const inviteSheet = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+      if (!inviteSheet) throw new Error('INVITATION_STORAGE_NOT_INITIALIZED');
+      const inviteRows = inviteSheet.getDataRange().getValues();
+      const matches = [];
+      inviteRows.slice(1).forEach((row,index) => {
+        if (String(row[0]) === digestToRevoke) matches.push({row:row,index:index+2});
+      });
+      if (matches.length !== 1) throw new Error('INVITATION_COMPENSATION_TARGET_AMBIGUOUS');
+      if (matches[0].row[7]) throw new Error('INVITATION_ALREADY_REDEEMED');
+      if (!matches[0].row[8]) {
+        inviteSheet.getRange(matches[0].index,9).setValue(new Date().toISOString());
+      }
+      compensationSucceeded = true;
+    } catch (compensationError) {
+      throw new Error('INVITATION_EMAIL_DELIVERY_COMPENSATION_REQUIRED');
+    } finally {
+      if (compensationLock) {
+        try { compensationLock.releaseLock(); } catch (releaseError) {}
+      }
+    }
+    if (!compensationSucceeded) throw new Error('INVITATION_EMAIL_DELIVERY_COMPENSATION_REQUIRED');
+    throw new Error('INVITATION_EMAIL_DELIVERY_FAILED');
+  }
+  return {ok:true, email:normalizedEmail, role:normalizedRole,
+    expiresInSeconds:IDENTITY_SESSION_V1_.INVITE_TTL_SECONDS};
+}
+
+function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
+  const token = String(invitationToken || '');
+  if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
+  const identity = verifyGoogleIdTokenV1_(idToken, nonce);
+  const digest = identityGatewayDigestV1_(token);
+  const rawSessionToken = identityGatewayRandomTokenV1_();
+  const sessionDigest = identityGatewayDigestV1_(rawSessionToken);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let sessionExpiresAt = '';
+  let sessionUser = null;
+  let userSheet = null, sessionSheet = null, inviteSheet = null;
+  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0;
+  try {
+    identityGatewayEnsureStorageV1_();
+    const db = identityGatewayGetStorageV1_();
+    inviteSheet = db.getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const inviteValues = inviteSheet.getDataRange().getValues();
+    const matches = [];
+    inviteValues.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push({row,index:index+2}); });
+    if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
+    const match = matches[0], invite = match.row, now = new Date();
+    invitationRow = match.index;
+    if (invite[7] || invite[8]) throw new Error('INVITATION_ALREADY_USED_OR_REVOKED');
+    const expiresAt = Date.parse(String(invite[6] || ''));
+    if (!Number.isFinite(expiresAt) || expiresAt <= now.getTime()) throw new Error('INVITATION_EXPIRED');
+    if (String(invite[1] || '').trim().toLowerCase() !== identity.email) throw new Error('INVITATION_EMAIL_MISMATCH');
+    const role = String(invite[2] || '').toUpperCase();
+    if (!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(role)) throw new Error('INVITATION_ROLE_NOT_ALLOWED');
+    const existing = identityGatewayFindUserByEmailV1_(identity.email);
+    if (existing && existing.status === 'ACTIVE') throw new Error('USER_EMAIL_ALREADY_ACTIVE');
+    userSheet = db.getSheetByName(SHEETS.USERS);
+    if (!userSheet) throw new Error('USERS_SCHEMA_INVALID');
+    const userValues = userSheet.getDataRange().getValues();
+    if (!userValues.length) throw new Error('USERS_SCHEMA_INVALID');
+    const headers = userValues[0].map(String);
+    const required = ['user_id','email','display_name','role','status','created_at','updated_at'];
+    if (required.some(column => headers.indexOf(column) < 0)) throw new Error('USERS_SCHEMA_INVALID');
+    const userId = existing ? existing.userId : Utilities.getUuid();
+    if (existing) {
+      const matchIndex = userValues.findIndex((row,index) => index > 0 && String(row[headers.indexOf('user_id')]) === userId);
+      if (matchIndex < 1) throw new Error('USER_RECORD_NOT_FOUND');
+      createdUserRow = matchIndex + 1;
+      priorUserValues = userValues[matchIndex].slice();
+      const updated = priorUserValues.slice();
+      updated[headers.indexOf('display_name')] = String(invite[3] || identity.email);
+      updated[headers.indexOf('role')] = role;
+      updated[headers.indexOf('status')] = 'ACTIVE';
+      updated[headers.indexOf('updated_at')] = now.toISOString();
+      userSheet.getRange(createdUserRow,1,1,headers.length).setValues([updated]);
+    } else {
+      const newRow = headers.map(column => ({
+        user_id:userId,email:identity.email,display_name:String(invite[3] || identity.email),
+        role,status:'ACTIVE',password_hash:'',salt:'',
+        created_at:now.toISOString(),updated_at:now.toISOString()
+      })[column] !== undefined ? ({
+        user_id:userId,email:identity.email,display_name:String(invite[3] || identity.email),
+        role,status:'ACTIVE',password_hash:'',salt:'',
+        created_at:now.toISOString(),updated_at:now.toISOString()
+      })[column] : '');
+      userSheet.appendRow(newRow);
+      createdUserRow = userSheet.getLastRow();
+    }
+    sessionExpiresAt = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000).toISOString();
+    sessionSheet = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    sessionSheet.appendRow([sessionDigest,userId,identity.email,identity.subject,now.toISOString(),sessionExpiresAt,'',now.toISOString()]);
+    sessionRow = sessionSheet.getLastRow();
+    invitationRedeemAttempted = true;
+    inviteSheet.getRange(invitationRow,8).setValue(now.toISOString());
+    sessionUser = {userId,email:identity.email,displayName:String(invite[3] || identity.email),role};
+  } catch (error) {
+    let compensationFailed = false;
+    try {
+      if (invitationRedeemAttempted && inviteSheet) inviteSheet.getRange(invitationRow,8).setValue('');
+      if (sessionRow && sessionSheet) sessionSheet.deleteRow(sessionRow);
+      if (createdUserRow && userSheet) {
+        if (priorUserValues) userSheet.getRange(createdUserRow,1,1,priorUserValues.length).setValues([priorUserValues]);
+        else userSheet.deleteRow(createdUserRow);
+      }
+    } catch (compensationError) {
+      compensationFailed = true;
+    }
+    if (compensationFailed) throw new Error('INVITATION_REDEMPTION_COMPENSATION_REQUIRED');
+    throw error;
+  } finally {
+    lock.releaseLock();
+  }
+  return {ok:true,session:rawSessionToken,expiresAt:sessionExpiresAt,user:sessionUser};
+}
+
+function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
+  const token = String(invitationToken || '');
+  if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
+  const digest = identityGatewayDigestV1_(token);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
+    identityGatewayEnsureStorageV1_();
+    const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+    const values = sh.getDataRange().getValues();
+    const matches = [];
+    values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push(index+2); });
+    if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
+    if (values[matches[0]-1][7]) throw new Error('INVITATION_ALREADY_REDEEMED');
+    sh.getRange(matches[0],9).setValue(new Date().toISOString());
+    return {ok:true};
+  } finally {
+    lock.releaseLock();
+  }
+}

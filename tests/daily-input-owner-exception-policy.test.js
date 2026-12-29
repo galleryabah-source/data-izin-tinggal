@@ -12,6 +12,7 @@ const ledgerHeaders=[
 'correction_reason','payload_hash','late_entry_reason'
 ];
 const auditHeaders=['event_id','timestamp','actor','action','dataset_key','correlation_id','affected_rows','status','details'];
+const sourceHeaders=['source_id','record_id','submission_id','source_type','parser_version','raw_text','parsed_json','source_sha256','created_by','created_at'];
 function sheet(headers){return {
  getLastRow:()=>1,getLastColumn:()=>headers.length,getFrozenRows:()=>1,
  getRange:()=>({getValues:()=>[headers]})
@@ -26,9 +27,13 @@ function context(config,opts={}){
    SPREADSHEET_ID:opts.canonicalId||'canonical-id',
    DAILY_INPUT_SPREADSHEET_ID:opts.dailyId||'daily-staging-id'
   })[key]||''})},
+  identityGatewayOpenBusinessSpreadsheetByIdV1_:id=>({
+   getId:()=>id,
+   getSheetByName:name=>name==='DAILY_INPUT_LEDGER'?sheet(ledgerHeaders):name==='DAILY_INPUT_AUDIT'?sheet(auditHeaders):name==='DAILY_INPUT_SOURCE'?sheet(sourceHeaders):null
+  }),
   SpreadsheetApp:{openById:id=>({
    getId:()=>id,
-   getSheetByName:name=>name==='DAILY_INPUT_LEDGER'?sheet(ledgerHeaders):name==='DAILY_INPUT_AUDIT'?sheet(auditHeaders):null
+   getSheetByName:name=>name==='DAILY_INPUT_LEDGER'?sheet(ledgerHeaders):name==='DAILY_INPUT_AUDIT'?sheet(auditHeaders):name==='DAILY_INPUT_SOURCE'?sheet(sourceHeaders):null
   })}
  };
  vm.createContext(ctx);vm.runInContext(source,ctx);return ctx;

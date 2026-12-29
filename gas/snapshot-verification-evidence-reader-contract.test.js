@@ -34,12 +34,12 @@ assert(backup.includes('live.manifestRowCountMatches=Number(currentManifestMap.r
 assert(backup.includes('live.manifestSchemaVersionMatches=currentManifestMap.schema_version===schemaVersion'), 'manifest schema version is validated against active dataset contract');
 assert(backup.includes("schemaVersion=String(contract.contract.version)"), 'Passport manifest schema version follows active dataset contract');
 
-const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','LockService','sha256Hex_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
+const factory=new Function('requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities','LockService','sha256Hex_','identityGatewayOpenBusinessSpreadsheetByIdV1_',backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;');
 let auditRows=[],manifestRows=[['key','value'],['snapshot_id','550e8400-e29b-41d4-a716-446655440000'],['status','COMPLETE']];
 const auditSheet={getLastRow:()=>auditRows.length,getDataRange:()=>({getValues:()=>auditRows})};
 let openCalls=0;
 const snapshot={getSheetByName:name=>name==='SNAPSHOT_MANIFEST'?{getDataRange:()=>({getValues:()=>manifestRows})}:null};
-const fn=factory(()=>true,()=>({getSheetByName:()=>auditSheet}),{AUDIT_LOG:'AUDIT_LOG'},{openById:()=>{openCalls++;return snapshot;}},{TZ:'Asia/Jakarta'},{formatDate:value=>value.toISOString(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF-8'},computeDigest:(algorithm,value)=>Array.from(crypto.createHash('sha256').update(String(value)).digest()).map(byte=>byte>127?byte-256:byte)},{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},value=>value);
+const fn=factory(()=>true,()=>({getSheetByName:()=>auditSheet}),{AUDIT_LOG:'AUDIT_LOG'},{openById:()=>{openCalls++;return snapshot;}},{TZ:'Asia/Jakarta'},{formatDate:value=>value.toISOString(),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF-8'},computeDigest:(algorithm,value)=>Array.from(crypto.createHash('sha256').update(String(value)).digest()).map(byte=>byte>127?byte-256:byte)},{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},value=>value,(id)=>snapshot);
 const eventId='event-001',details={auditEventId:eventId,ok:true,issues:[],datasetKey:'PASSPORT_SERVICE_MONTHLY',snapshotSpreadsheetId:'snapshot-001',sourceStableDuringVerification:true,manifestFingerprint:crypto.createHash('sha256').update(JSON.stringify(manifestRows)).digest('hex'),sourceChecksum:'source-hash',snapshotChecksum:'snapshot-hash',manifestChecksum:'manifest-hash',actor:'operator@example.test',verifiedAt:'2026-12-28T00:00:00+07:00'};
 const header=['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details'];
 const row=[eventId,'2026-12-28T00:00:00+07:00','operator@example.test','BACKUP_SNAPSHOT_VERIFY','PASSPORT_SERVICE_MONTHLY','snapshot-001',3,'SUCCESS',JSON.stringify(details)];
@@ -184,7 +184,7 @@ const positiveUtilities={
 };
 const positiveFactory=new Function(
   'requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities',
-  'LockService','DriveApp','PropertiesService',
+  'LockService','DriveApp','PropertiesService','identityGatewayOpenBusinessSpreadsheetByIdV1_',
   backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;'
 );
 const positiveFn=positiveFactory(
@@ -196,7 +196,8 @@ const positiveFn=positiveFactory(
   positiveUtilities,
   {getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
   {getFileById:id=>({getParents:()=>{let done=false;return {hasNext:()=>!done,next:()=>{done=true;return {getId:()=> 'folder-positive'};}};}})},
-  {getScriptProperties:()=>({getProperty:key=>key==='BACKUP_FOLDER_ID'?'folder-positive':''})}
+  {getScriptProperties:()=>({getProperty:key=>key==='BACKUP_FOLDER_ID'?'folder-positive':''})},
+  id=>{assert.equal(id,'snapshot-positive');return positiveSnapshot;}
 );
 const positiveResult=positiveFn('RESIDENCE_PERMIT_SERVICE_MONTHLY','snapshot-positive');
 assert.equal(positiveResult.valid,true,'matching live source, snapshot, manifest, schema, audit, and folder evidence validates');
@@ -268,7 +269,7 @@ function runPositivePassportFixture(datasetKey,rowSeparator,snapshotId){
   };
   const passportFactory=new Function(
     'requirePermission_','getDb_','SHEETS','SpreadsheetApp','APP','Utilities',
-    'LockService','DriveApp','PropertiesService','getActiveDatasetContract_',
+    'LockService','DriveApp','PropertiesService','getActiveDatasetContract_','identityGatewayOpenBusinessSpreadsheetByIdV1_',
     backup+'\nreturn getLatestSnapshotVerificationEvidenceV1_;'
   );
   const reader=passportFactory(
@@ -280,7 +281,8 @@ function runPositivePassportFixture(datasetKey,rowSeparator,snapshotId){
       hasNext:()=>!done,next:()=>{done=true;return {getId:()=> 'folder-positive'};}
     };}})},
     {getScriptProperties:()=>({getProperty:key=>key==='BACKUP_FOLDER_ID'?'folder-positive':''})},
-    key=>{assert.equal(key,datasetKey);return contract;}
+    key=>{assert.equal(key,datasetKey);return contract;},
+    id=>{assert.equal(id,snapshotId);return snap;}
   );
   const result=reader(datasetKey,snapshotId);
   assert.equal(result.valid,true,datasetKey+' matching live evidence validates');

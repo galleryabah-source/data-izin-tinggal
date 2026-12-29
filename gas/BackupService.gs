@@ -71,7 +71,7 @@ function getLatestSnapshotVerificationEvidenceLockedV1_(datasetKey,snapshotSprea
   };
   let currentManifestFingerprint='',manifestStatus='',manifestStatusCount=0,manifestReadable=false,currentManifestSchemaSignature='',currentManifestContentChecksum='',currentManifestMap={},manifestKeyCounts={},duplicateManifestKeys=false;
   try{
-    const snapshot=SpreadsheetApp.openById(snapshotId),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
+    const snapshot=identityGatewayOpenBusinessSpreadsheetByIdV1_(snapshotId),manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
     if(manifest){
       const manifestValues=manifest.getDataRange().getValues();
       currentManifestFingerprint=getSnapshotManifestFingerprintV1_(manifestValues);
@@ -94,7 +94,7 @@ function getLatestSnapshotVerificationEvidenceLockedV1_(datasetKey,snapshotSprea
     }else if(key==='PASSPORT_SERVICE_MONTHLY'||key==='PASSPORT_SERVICE_MONTHLY_2025'){
       const contract=getActiveDatasetContract_(key);sourceSheet=contract.sheet;schemaSignature=String(contract.registryRow[contract.registryIndex.schema_signature]||'');schemaVersion=String(contract.contract.version);
     }
-    const snap=SpreadsheetApp.openById(snapshotId),snapData=snap.getSheetByName(snapshotSheetName);
+    const snap=identityGatewayOpenBusinessSpreadsheetByIdV1_(snapshotId),snapData=snap.getSheetByName(snapshotSheetName);
     if(sourceSheet){
       const sourceValues=sourceSheet.getDataRange().getValues(),normalizedSource=sourceValues.map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,APP.TZ,"yyyy-MM-dd'T'HH:mm:ssXXX"):v));
       const sep=key==='PASSPORT_SERVICE_MONTHLY_2025'?'\\n':'\n';
@@ -369,7 +369,7 @@ function verifyResidencePermitSnapshotLocked_(snapshotSpreadsheetId){
   // Enforce configured-folder membership before opening the supplied spreadsheet ID.
   const inConfiguredFolder=assertSnapshotInConfiguredFolderV1_(snapshotId,cfg.folderId);
   let snapshot;
-  try{snapshot=SpreadsheetApp.openById(snapshotId);}catch(e){throw new Error('SNAPSHOT_NOT_FOUND: '+snapshotId);}
+  try{snapshot=identityGatewayOpenBusinessSpreadsheetByIdV1_(snapshotId);}catch(e){throw new Error('SNAPSHOT_NOT_FOUND: '+snapshotId);}
   const dataSheet=snapshot.getSheetByName(datasetKey);
   const manifest=snapshot.getSheetByName('SNAPSHOT_MANIFEST');
   if(!dataSheet)throw new Error('SNAPSHOT_DATASET_SHEET_NOT_FOUND');

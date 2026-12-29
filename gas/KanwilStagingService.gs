@@ -33,7 +33,7 @@ function kanwilStagingSpreadsheetId_(){
 function kanwilStagingReadinessV1_(){
   try{
     const id=kanwilStagingSpreadsheetId_();
-    const ss=SpreadsheetApp.openById(id);
+    const ss=identityGatewayOpenBusinessSpreadsheetByIdV1_(id);
     if(!ss||String(ss.getId())!==id)return {ready:false,reason:'KANWIL_STAGING_IDENTITY_MISMATCH'};
     const required=Object.entries(KANWIL_STAGING_SHEETS_V1);
     for(const [key,headers] of required){
@@ -57,7 +57,7 @@ function provisionKanwilStagingSchema_(stagingSpreadsheetId){
   const canonical=String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')||'').trim();
   if(!id)throw new Error('KANWIL_STAGING_SPREADSHEET_ID_REQUIRED');
   if(!canonical||id===canonical)throw new Error('KANWIL_STAGING_MUST_BE_SEPARATE_FROM_CANONICAL');
-  const ss=SpreadsheetApp.openById(id);
+  const ss=identityGatewayOpenBusinessSpreadsheetByIdV1_(id);
   if(!ss||String(ss.getId())!==id)throw new Error('KANWIL_STAGING_IDENTITY_MISMATCH');
   // Preflight every existing tab before creating or modifying any schema.
   // A mismatch in a later tab must not leave earlier missing tabs partially provisioned.
@@ -187,7 +187,7 @@ function diagnoseKanwilStorageSchemaV1_(){
   }
   let ss;
   try{
-    ss=SpreadsheetApp.openById(stagingId);
+    ss=identityGatewayOpenBusinessSpreadsheetByIdV1_(stagingId);
     if(!ss||String(ss.getId())!==stagingId)throw new Error('KANWIL_STAGING_IDENTITY_MISMATCH');
   }catch(error){
     result.reason=String(error&&error.message||error);
