@@ -1349,7 +1349,14 @@ async function boot(){
       if(dailySection)dailySection.classList.add('page-view-hidden');
     }
   }catch(e){
-    const msg='Dashboard gagal dimuat: '+(e&&e.message?e.message:String(e));
+    const raw=String(e&&e.message?e.message:e||'');
+    if(getGatewaySessionV1()&&/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/.test(raw)){
+      clearGatewaySessionV1();
+      initGatewayLoginV1();
+      gatewayLoginStatusV1('Session berakhir atau dicabut. Silakan masuk kembali dengan undangan yang masih berlaku.',true);
+      return;
+    }
+    const msg='Dashboard gagal dimuat: '+raw;
     document.getElementById('user').innerHTML='<span class="error">ERROR</span>';
     showBootStatus(msg,true);
     const mapStatus=document.getElementById('mapStatus');if(mapStatus)mapStatus.innerHTML='<span class="error">'+esc(msg)+'</span>';
