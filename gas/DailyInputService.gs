@@ -18,7 +18,7 @@ const DAILY_SERVICE_CONTRACTS_V1 = Object.freeze({
   })
 });
 const DAILY_INPUT_GUARD_V1 = Object.freeze({
-  enabled:false,timezone:'Asia/Jakarta',featureFlagKey:'DAILY_INPUT_ENABLED',
+  enabled:true,timezone:'Asia/Jakarta',featureFlagKey:'DAILY_INPUT_ENABLED',
   gateKey:'DAILY_INPUT_GATE_9_1',countingBasis:'SERVICE_COMPLETED_OR_DOCUMENT_ISSUED',
   lateEntryPolicy:'ALLOW_WITH_ORIGINAL_OPERATIONAL_DATE_REASON_AND_AUDIT'
 });
@@ -136,27 +136,33 @@ function getDailyInputPolicyV1(){
     contractVersion:DAILY_SERVICE_CONTRACTS_V1[k].version,
     measureCount:DAILY_SERVICE_CONTRACTS_V1[k].measures.length
   }));
-  const gateStatus=String(c[DAILY_INPUT_GUARD_V1.gateKey]||'BLOCKED').toUpperCase();
-  // A CONFIG override is intentionally ignored: only the formal Gate 9.1 PASS is valid.
+  const gateStatus=String(c[DAILY_INPUT_GUARD_V1.gateKey]||'BLOCKED').trim().toUpperCase();
   const featureValue=String(c[DAILY_INPUT_GUARD_V1.featureFlagKey]||'false').trim().toLowerCase();
   const featureEnabled=featureValue==='true';
+  const overrideValue=String(c.DAILY_INPUT_OWNER_OVERRIDE||'').trim().toUpperCase();
+  const overrideRequested=overrideValue==='APPROVED_WITH_EXCEPTIONS';
+  const overrideInvalid=!!overrideValue&&!overrideRequested;
   const gateAllows=gateStatus==='PASS';
+  const ownerOverride=overrideRequested&&!gateAllows;
   const blockers=[];
   if(!DAILY_INPUT_GUARD_V1.enabled)blockers.push('CODE_GUARD_DISABLED');
   if(!featureEnabled)blockers.push('DAILY_INPUT_FEATURE_FLAG_DISABLED');
-  if(!gateAllows)blockers.push('GATE_9_1_NOT_PASSED');
+  if(overrideInvalid)blockers.push('DAILY_INPUT_OWNER_OVERRIDE_INVALID');
+  if(!gateAllows&&!overrideRequested)blockers.push('GATE_9_1_NOT_PASSED');
   if(!stagingReady)blockers.push(staging.reason||'DAILY_STAGING_NOT_READY');
   const enabled=blockers.length===0;
-  return {contract:'DAILY_INPUT_POLICY_V1',enabled,gateStatus,ownerOverride:false,
-    ownerOverrideSource:'NOT_SUPPORTED',
-    activationMode:'STANDARD_GATE',
+  const exceptions=ownerOverride?['GATE_9_1_REMAINING_DECISIONS']: [];
+  return {contract:'DAILY_INPUT_POLICY_V1',enabled,gateStatus,ownerOverride,
+    ownerOverrideSource:ownerOverride?'CONFIG':null,
+    activationMode:ownerOverride?'OWNER_APPROVED_WITH_EXCEPTIONS':'STANDARD_GATE',
+    exceptions,
     stagingReady,stagingReason:staging.reason,featureEnabled,blockers,
     timezone:DAILY_INPUT_GUARD_V1.timezone,countingBasis:DAILY_INPUT_GUARD_V1.countingBasis,
     lateEntryPolicy:DAILY_INPUT_GUARD_V1.lateEntryPolicy,serviceFamilies:families};
 }
 function assertDailyInputEnabled_(){
   const p=getDailyInputPolicyV1();
-  if(!p.enabled)throw new Error('DAILY_INPUT_GATE_BLOCKED: formal Gate 9.1 PASS, DAILY_INPUT_ENABLED=true, explicit isolated staging configuration, and a separately reviewed code release are required.');
+  if(!p.enabled)throw new Error('DAILY_INPUT_GATE_BLOCKED: Gate 9.1 PASS or DAILY_INPUT_OWNER_OVERRIDE=APPROVED_WITH_EXCEPTIONS, DAILY_INPUT_ENABLED=true, explicit isolated staging configuration, and a separately reviewed code release are required.');
   return p;
 }
 function getDailyServiceContractV1(serviceFamily){
