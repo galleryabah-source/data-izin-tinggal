@@ -115,7 +115,7 @@ jobs:
           versions="$(clasp versions)"
           deployments="$(clasp deployments)"
           printf '%s\n' "$deployments" > ../artifacts/deployments-before.txt
-          deployment_line="$(grep -F "$APPS_SCRIPT_DEPLOYMENT_ID" ../artifacts/deployments-before.txt || true)"
+          deployment_line="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' ../artifacts/deployments-before.txt)"
           match_count="$(printf '%s\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
           if [ "$match_count" -ne 1 ]; then
             echo "::error::Expected exactly one active production deployment mapping; found $match_count. Refusing deployment."
@@ -190,7 +190,7 @@ jobs:
           set -euo pipefail
           mkdir -p ../artifacts
           clasp deployments > ../artifacts/deployments-after.txt
-          deployment_line="$(grep -F "$APPS_SCRIPT_DEPLOYMENT_ID" ../artifacts/deployments-after.txt || true)"
+          deployment_line="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' ../artifacts/deployments-after.txt)"
           match_count="$(printf '%s\n' "$deployment_line" | awk 'NF { n++ } END { print n+0 }')"
           if [ "$match_count" -ne 1 ] || ! printf '%s\n' "$deployment_line" | grep -Fq "@$APPS_SCRIPT_VERSION"; then
             echo "::error::Post-deployment mapping does not uniquely show the configured production deployment at the new version."

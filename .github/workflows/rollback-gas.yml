@@ -78,7 +78,7 @@ jobs:
           fi
           deployments="$(clasp deployments)"
           printf '%s\n' "$deployments" > "$RUNNER_TEMP/deployments-before.txt"
-          deployment_matches="$(grep -F "$APPS_SCRIPT_DEPLOYMENT_ID" "$RUNNER_TEMP/deployments-before.txt" || true)"
+          deployment_matches="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' "$RUNNER_TEMP/deployments-before.txt")"
           deployment_match_count="$(printf '%s\n' "$deployment_matches" | awk 'NF { n++ } END { print n+0 }')"
           if [ "$deployment_match_count" -ne 1 ]; then
             echo "::error::Expected exactly one existing deployment matching the configured production deployment ID; found $deployment_match_count."
@@ -135,7 +135,7 @@ jobs:
           mkdir -p ../artifacts
           clasp deployments > ../artifacts/deployments-after.txt
           cp "$RUNNER_TEMP/deployments-before.txt" ../artifacts/deployments-before.txt
-          deployment_after="$(grep -F "$APPS_SCRIPT_DEPLOYMENT_ID" ../artifacts/deployments-after.txt || true)"
+          deployment_after="$(awk -v id="$APPS_SCRIPT_DEPLOYMENT_ID" '$2 == id { print }' ../artifacts/deployments-after.txt)"
           deployment_after_count="$(printf '%s\n' "$deployment_after" | awk 'NF { n++ } END { print n+0 }')"
           if [ "$deployment_after_count" -ne 1 ] || ! printf '%s\n' "$deployment_after" | grep -Fq "@$TARGET_VERSION"; then
             echo "::error::Post-rollback deployment mapping does not uniquely show the configured deployment ID at the requested version."

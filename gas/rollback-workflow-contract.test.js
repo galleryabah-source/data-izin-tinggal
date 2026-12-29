@@ -15,7 +15,9 @@ assert(workflow.includes('concurrency:'),'rollback serializes against deployment
 assert(workflow.includes('group: deploy-gas-refs/heads/main'),'rollback shares the production deployment concurrency group');
 assert(workflow.includes('clasp versions'),'rollback target is checked against retained immutable versions');
 assert(workflow.includes('deployment_match_count')&&workflow.includes('Expected exactly one existing deployment'),'rollback requires exactly one existing production deployment match');
+assert(workflow.includes("awk -v id=\"$APPS_SCRIPT_DEPLOYMENT_ID\" '$2 == id { print }'"),'rollback preflight matches the complete deployment ID field');
 assert(workflow.includes('deployment_after_count'),'rollback requires a unique post-update deployment match');
+assert(workflow.includes('[ "$deployed_version" != "$TARGET_VERSION" ]'),'rollback compares the exact numeric version, not a substring');
 assert(workflow.includes('CURRENT_APPS_SCRIPT_VERSION=$current_version'),'rollback captures the prior production version before mutation');
 assert(workflow.includes('previousAppsScriptVersion: Number(process.env.CURRENT_APPS_SCRIPT_VERSION)'),'rollback evidence records the prior production version');
 assert(workflow.includes('Upload pre-rollback evidence'),'rollback persists preflight evidence before deployment mutation');
@@ -32,7 +34,7 @@ assert(!workflow.includes('clasp push'),'rollback must not push source');
 assert(!workflow.includes('clasp version '),'rollback must not create a new Apps Script version');
 assert(workflow.includes('rollback-evidence.json'),'rollback writes an evidence manifest');
 assert(workflow.includes('deployments-before.txt')&&workflow.includes('deployments-after.txt'),'rollback captures deployment mapping before and after');
-assert(workflow.includes('grep -Fq "@$TARGET_VERSION"'),'rollback verifies the deployed mapping points to the requested version');
+assert(workflow.includes("awk -v id=\"$APPS_SCRIPT_DEPLOYMENT_ID\" '$2 == id { print }'"),'rollback postflight matches the complete deployment ID field');
 assert(workflow.includes('fs.writeFileSync("../artifacts/rollback-evidence.json"'),'rollback evidence is written to the uploaded artifact directory');
 assert(deployWorkflow.includes('APPS_SCRIPT_ID" =~ ^[A-Za-z0-9_-]+$'),'deployment validates the Apps Script project ID format');
 assert(deployWorkflow.includes('chmod 600 "$HOME/.clasprc.json"'),'deployment restricts clasp credential file permissions');
@@ -42,6 +44,8 @@ assert(deployWorkflow.includes('Upload pre-deployment rollback evidence'),'pre-d
 assert(deployWorkflow.includes('PREVIOUS_APPS_SCRIPT_VERSION'),'previous immutable version is recorded in deployment evidence');
 assert(deployWorkflow.includes('Current production version is not present in the retained immutable version list'),'deployment fails closed without a retained rollback version');
 assert(deployWorkflow.includes('Verify deployed production version and capture mapping'),'deployment verifies its post-update version mapping');
+assert(deployWorkflow.includes("awk -v id=\"$APPS_SCRIPT_DEPLOYMENT_ID\" '$2 == id { print }'"),'deployment preflight and postflight match the complete deployment ID field');
+assert(deployWorkflow.includes('[ "$deployed_version" != "$APPS_SCRIPT_VERSION" ]'),'deployment compares the exact numeric version, not a substring');
 assert(deployWorkflow.includes('deployments-before.txt')&&deployWorkflow.includes('deployments-after.txt'),'deployment evidence contains before and after mappings');
 assert(deployWorkflow.includes('artifacts/deployments-before.txt')&&deployWorkflow.includes('artifacts/deployments-after.txt'),'deployment mapping evidence is included in the uploaded artifact');
 assert(/path: \|\s+artifacts\/deployment-evidence\.json\s+artifacts\/deployments-before\.txt/.test(deployWorkflow),'deployment artifact paths use a valid YAML block scalar');
