@@ -152,7 +152,6 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
 
 
     case 'getGoogleIdentityClientConfigV1':
-    case 'beginGoogleIdentitySignInV1':
     case 'identityGatewayLogoutV1':
     case 'getBootstrap':
     case 'getDailyBootstrap':
@@ -164,6 +163,8 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     case 'runDashboardRegressionSmokeV1':
     case 'runProductionSmokeTestV1':
       exact(0); return;
+    case 'beginGoogleIdentitySignInV1':
+      exact(1); str(args[0],32,256,false); return;
     case 'hasPermission':
       exact(1); str(args[0],1,128,false); return;
     case 'getMyPermissions':
