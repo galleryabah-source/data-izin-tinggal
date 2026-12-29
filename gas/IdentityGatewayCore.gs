@@ -288,7 +288,40 @@ function identityGatewayReadRolePermissionsV1_(role) {
     .filter(Boolean)));
 }
 
-function identityGatewayResolveSessionV1_(rawToken) {
+function identityGatewayTouchSessionV1_(sheet, digest, now) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    // Re-read under the lock: concurrent requests must never write an older
+    // activity timestamp over a newer one observed by another request.
+    const values = sheet.getDataRange().getValues();
+    const matches = [];
+    values.slice(1).forEach((row,index) => {
+      if (String(row[0]) === digest) matches.push({row,rowNumber:index+2});
+    });
+    if (matches.length !== 1) throw new Error('SESSION_INVALID');
+    const current = matches[0];
+    const row = current.row;
+    if (row[6]) throw new Error('SESSION_REVOKED');
+    const expiresAt = Date.parse(String(row[5] || ''));
+    if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('SESSION_EXPIRED');
+    const issuedAt = Date.parse(String(row[4] || ''));
+    const lastSeenAt = Date.parse(String(row[7] || row[4] || ''));
+    if (!Number.isFinite(issuedAt) || !Number.isFinite(lastSeenAt) || lastSeenAt > now + 60000) {
+      throw new Error('SESSION_ACTIVITY_INVALID');
+    }
+    if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS * 1000) {
+      throw new Error('SESSION_IDLE_EXPIRED');
+    }
+    if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS * 1000) {
+      sheet.getRange(current.rowNumber,8).setValue(new Date(now).toISOString());
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function identityGatewayResolveSessionV1_(rawToken, options) {
   const token = String(rawToken || '');
   if (!token || token.length > 256) throw new Error('SESSION_INVALID');
   identityGatewayEnsureStorageV1_(false);
@@ -312,11 +345,10 @@ function identityGatewayResolveSessionV1_(rawToken) {
   }
   const user = identityGatewayFindUserByEmailV1_(String(row[2] || '').toLowerCase());
   if (!user || user.status !== 'ACTIVE' || user.userId !== String(row[1])) throw new Error('SESSION_USER_INACTIVE');
-  // Throttle activity writes. This updates only last_seen_at and deliberately
-  // does not acquire ScriptLock because the resolver is also called from
-  // revocation paths that already hold that lock.
-  if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS * 1000) {
-    sh.getRange(values.indexOf(row) + 1,8).setValue(new Date(now).toISOString());
+  // Internal revalidation paths already holding ScriptLock must not nest it.
+  if (!(options && options.skipTouch) &&
+      now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS * 1000) {
+    identityGatewayTouchSessionV1_(sh,digest,now);
   }
   return {userId:user.userId,email:user.email,role:user.role,permissions:identityGatewayReadRolePermissionsV1_(user.role),googleSubject:String(row[3] || '')};
 }
@@ -536,7 +568,7 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
     identityGatewayEnsureStorageV1_();
     const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
     const values = sh.getDataRange().getValues();
