@@ -501,10 +501,19 @@ function setLoading(active,message){document.querySelectorAll('.filterbar button
     return;
   }
   const target=document.getElementById(targetId);
-  if(target&&target.parentElement===main){
-    target.classList.remove('page-view-hidden');
-    target.style.removeProperty('display');
+  if(target){
+    // Reveal the complete ancestor chain. Some workspaces (notably analytics,
+    // GIS and future nested modules) are not direct children of <main>.
+    let node=target;
+    while(node&&node!==main){
+      node.classList.remove('page-view-hidden');
+      node.style.removeProperty('display');
+      node=node.parentElement;
+    }
+    if(node!==main)throw new Error('NAVIGATION_TARGET_OUTSIDE_WORKSPACE:'+targetId);
+    return true;
   }
+  return false;
 }
 function toggleMobileNav(){const el=document.getElementById('mobileNavBackdrop');if(el)el.classList.toggle('open');}
 function closeMobileNav(){const el=document.getElementById('mobileNavBackdrop');if(el)el.classList.remove('open');}
@@ -512,12 +521,27 @@ function mobileNavigate(event,targetId){if(event)event.preventDefault();closeMob
 function navigateTo(event,targetId){
   if(event)event.preventDefault();
   const target=document.getElementById(targetId);
-  if(!target)return;
-  document.querySelectorAll('.nav-item[data-target]').forEach(el=>el.classList.toggle('active',el.dataset.target===targetId));
-  setBackOfficePage(targetId);
-  history.replaceState(null,'','#'+targetId);
-  window.scrollTo({top:0,behavior:'smooth'});
-  if(targetId==='mpasporQuotaSection') refreshMpasporQuota();
+  if(!target){
+    const status=document.getElementById('bootStatus');
+    if(status)status.textContent='Halaman tidak ditemukan: '+String(targetId);
+    return false;
+  }
+  try{
+    const shown=setBackOfficePage(targetId);
+    if(shown===false)throw new Error('NAVIGATION_TARGET_NOT_REVEALED:'+targetId);
+    document.querySelectorAll('.nav-item[data-target]').forEach(el=>el.classList.toggle('active',el.dataset.target===targetId));
+    document.querySelectorAll('.mobile-nav-item[data-mobile-target]').forEach(el=>el.classList.toggle('active',el.dataset.mobileTarget===targetId));
+    // History APIs can be restricted in Apps Script's embedded webview; routing
+    // must still work when URL state cannot be updated.
+    try{history.replaceState(null,'','#'+targetId);}catch(historyError){try{window.location.hash=targetId;}catch(hashError){}}
+    try{window.scrollTo({top:0,behavior:'smooth'});}catch(scrollError){}
+    if(targetId==='mpasporQuotaSection')refreshMpasporQuota();
+    return true;
+  }catch(error){
+    const status=document.getElementById('bootStatus');
+    if(status)status.textContent='Navigasi gagal ('+String(targetId)+'): '+String(error&&error.message||error);
+    return false;
+  }
 }
 function initSidebarNavigation(){
   const items=[...document.querySelectorAll('.nav-item[data-target]')];
