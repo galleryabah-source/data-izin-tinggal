@@ -50,11 +50,23 @@ const context={
  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}
 };
 vm.createContext(context);
+context.getGoogleIdentityClientConfigV1=()=>({configured:true});
+context.beginGoogleIdentitySignInV1=()=>({nonce:'n'});
+context.redeemGoogleInvitationV1=()=>({ok:true});
+context.getBootstrap=()=>({user:vm.runInContext('requireBackOfficeAccess_()',context)});
+context.getDailyBootstrap=()=>({user:vm.runInContext("requirePermission_('daily.read')",context)});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'Auth.gs'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'IdentityGatewayCore.gs'),'utf8'),context);
 const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
 assert.equal(resolved.userId,'user-1');
 assert.equal(resolved.email,'operator@gmail.com');
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'getDailyBootstrap').permission",context),'daily.read');
+const dispatched=vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap',[])",context);
+assert.equal(dispatched.user.email,'operator@gmail.com');
+assert.equal(dispatched.user.authenticated,true);
+assert.equal(vm.runInContext('INTAL_RPC_IDENTITY_CONTEXT_V1_ === null',context),true,'Dispatcher clears trusted identity context after handler execution');
+assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'adminCreateUser',[])",context),/RPC_DISPATCH_NOT_IMPLEMENTED/);
+assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap','not-an-array')",context),/RPC_ARGUMENTS_INVALID/);
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'adminCreateUser')",context),/FORBIDDEN/);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getPublicTvPassportDashboard').publicAccess",context),true);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getGoogleIdentityClientConfigV1').publicAccess",context),true);
