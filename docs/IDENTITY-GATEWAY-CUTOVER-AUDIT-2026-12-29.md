@@ -147,3 +147,13 @@ The coverage test proves presence of a contract case, not that every contract ex
 - Do not add a naive `last_seen_at` write inside session resolution: session resolution is called from revocation while the script lock is held, and a nested lock/write path could create contention or deadlock. A safe implementation needs an explicit timeout policy, a throttled/serialized touch design, and tests for concurrent requests, expiry boundaries, and legacy blank timestamps.
 - G3 remains open. A proposed idle policy and backward-compatibility treatment must be reviewed before implementation. No session schema or production setting was changed in this follow-up.
 - No production deployment, production Script Properties change, or canonical dataset mutation was performed.
+
+## 2026-12-29 follow-up — session permission re-evaluation regression
+
+- Added a runtime contract test that changes the user's role and removes a permission in the backing fixture, then verifies that the next protected RPC is denied.
+- The test subsequently grants that permission to the new role and verifies the next protected RPC is allowed, proving the resolver reads current server-side role/permission records rather than relying on stale session claims.
+- CI run #1354 passed for the earlier intermediate test commit; CI run #1355 passed for commit `75a48db90606c8e54ac64a8837dbdfd6a3f1271d`.
+- Updated the argument-contract registry header to accurately describe its full dispatchable-RPC coverage. The manifest coverage test currently requires an explicit case for each dispatchable RPC; unrecognized names fail closed.
+- A static scan of literal RPC calls in `gas/index.html` found 12 distinct literal RPC names and no missing manifest or argument-contract entries. The two dynamically selected export names are the known residence and passport export RPCs and both have contracts. This is a bounded source scan, not exhaustive runtime callsite evidence.
+- G4 still has a test-coverage gap: the manifest exposes `getPublicTvMpasporQuota` as public read-only, while the current public endpoint mutation assertion list covers ten other named TV adapters. The quota endpoint's implementation file and output minimization need separate inspection and explicit test coverage before G4 can close.
+- G3 remains open because idle timeout is not implemented, and UAT lifecycle scenarios have not been executed. No idle-timeout policy, session schema change, production deployment, or production data mutation was made.
