@@ -71,16 +71,18 @@ const makeDb=(users,permissions)=>({getSheetByName:(name)=>name==='USERS'?makeSh
 const unauthSession={getActiveUser:()=>({getEmail:()=>''})};
 const authUnauth=new Function('Session','getDb_','SHEETS',authCode+'\nreturn {requirePermission_,getCurrentUser_};')(unauthSession,()=>makeDb([['user_id','email','display_name','role','status']],[]),SHEETS);
 let unauthRejected=false;
-try{authUnauth.requirePermission_('dashboard.read');}catch(e){unauthRejected=String(e&&e.message||e)==='UNAUTHENTICATED';}
+try{authUnauth.requirePermission_('dashboard.read');}catch(e){unauthRejected=String(e&&e.message||e)==='GATEWAY_SESSION_REQUIRED';}
 assert(unauthRejected,'RBAC rejects unauthenticated identity');
 const authSession={getActiveUser:()=>({getEmail:()=> 'viewer@example.com'})};
 const users=[['user_id','email','display_name','role','status'],['u1','viewer@example.com','Viewer','VIEWER','ACTIVE']];
 const permissions=[['role','permission'],['VIEWER','dashboard.read'],['VIEWER','dataset.read']];
 const authViewer=new Function('Session','getDb_','SHEETS',authCode+'\nreturn {requirePermission_,getCurrentUser_};')(authSession,()=>makeDb(users,permissions),SHEETS);
 let forbiddenRejected=false;
-try{authViewer.requirePermission_('admin.config');}catch(e){forbiddenRejected=String(e&&e.message||e)==='FORBIDDEN: admin.config';}
+try{authViewer.requirePermission_('admin.config');}catch(e){forbiddenRejected=String(e&&e.message||e)==='GATEWAY_SESSION_REQUIRED';}
 assert(forbiddenRejected,'RBAC rejects unauthorized permission');
-assert(authViewer.requirePermission_('dataset.read').role==='VIEWER','RBAC permits assigned permission');
+let directViewerRejected=false;
+try{authViewer.requirePermission_('dataset.read');}catch(e){directViewerRejected=String(e&&e.message||e)==='GATEWAY_SESSION_REQUIRED';}
+assert(directViewerRejected,'Even an active legacy Gmail user cannot invoke protected RPCs without Gateway context');
 const gatewayUser={authenticated:true,userId:'gateway-u1',email:'gateway@gmail.com',displayName:'Gateway User',role:'OPERATOR',permissions:['daily.read','daily.draft']};
 const authGateway=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS',authCode+'\nreturn {requirePermission_,requireBackOfficeAccess_,getCurrentUser_};')(
   {rpcName:'getDailyBootstrap',user:gatewayUser},null,()=>{throw new Error('LEGACY_USER_LOOKUP_MUST_NOT_RUN');},SHEETS
