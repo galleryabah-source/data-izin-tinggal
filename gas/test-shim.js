@@ -235,7 +235,7 @@ assert(backupCode.includes('if(manifestMap.backup_spreadsheet_id!==snapshotId)')
 assert(backupCode.includes("['backup_spreadsheet_id',backupId]"), 'New Residence snapshots persist their actual Drive file ID in the manifest');
 const backupVerifyAt=backupCode.indexOf('function verifyResidencePermitSnapshotLocked_');
 const backupVerifyBlock=backupCode.slice(backupVerifyAt,backupCode.indexOf('\nfunction ',backupVerifyAt+10));
-assert(backupVerifyAt>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')<backupVerifyBlock.indexOf('SpreadsheetApp.openById'), 'Residence verifier checks Drive folder membership before opening a supplied spreadsheet');
+assert(backupVerifyAt>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&backupVerifyBlock.indexOf('assertSnapshotInConfiguredFolderV1_')<backupVerifyBlock.indexOf('identityGatewayOpenBusinessSpreadsheetByIdV1_'), 'Residence verifier checks Drive folder membership before opening a supplied spreadsheet');
 assert(backupCode.includes("function verifyResidencePermitSnapshot(snapshotSpreadsheetId){")&&backupCode.includes("withSnapshotVerificationLockV1_(()=>runSnapshotVerificationWithFailureAuditV1_('RESIDENCE_PERMIT_SERVICE_MONTHLY',snapshotId,()=>verifyResidencePermitSnapshotLocked_(snapshotId)))"), 'Residence verifier public entrypoint serializes verification with the shared Script Lock');
 const passportBackupSource=read('PassportGovernanceService.gs');
 assert(passportBackupSource.includes('if(mm.backup_spreadsheet_id!==snapshotId)'), 'Passport snapshot verifiers bind manifest file ID to requested Drive file ID');
@@ -249,7 +249,7 @@ for(const fn of ['verifyPassportServiceSnapshot','verifyPassportServiceMonthly20
   const at=passportBackupSource.indexOf('function '+lockedFn);
   const end=passportBackupSource.indexOf('\nfunction ',at+10);
   const block=passportBackupSource.slice(at,end);
-  assert(at>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')<block.indexOf('SpreadsheetApp.openById'), fn+' checks folder membership before opening supplied spreadsheet');
+  assert(at>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')>=0&&block.indexOf('assertSnapshotInConfiguredFolderV1_')<block.indexOf('identityGatewayOpenBusinessSpreadsheetByIdV1_'), fn+' checks folder membership before opening supplied spreadsheet');
   assert(passportBackupSource.includes("withSnapshotVerificationLockV1_(()=>runSnapshotVerificationWithFailureAuditV1_('"+(fn==='verifyPassportServiceSnapshot'?'PASSPORT_SERVICE_MONTHLY':'PASSPORT_SERVICE_MONTHLY_2025')+"',snapshotId,()=>"+lockedFn+"(snapshotId)))"),fn+' public entrypoint serializes verification with the shared Script Lock');
 }
 assert(backupCode.includes('const manifestMap={},manifestKeys=new Set();let duplicateManifestKeys=false;'), 'Residence snapshot verifier detects duplicate manifest keys');
