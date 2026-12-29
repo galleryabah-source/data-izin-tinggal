@@ -195,5 +195,13 @@ rejected('verifyResidencePermitExportV1', [{ admin: true }]);
 accepted('runDashboardRegressionSmokeV1', []);
 accepted('runProductionSmokeTestV1', []);
 
-console.log('Identity Gateway staged Daily + Admin + Reporting + Identity RPC argument contracts: PASS');
+
+const manifestSource = fs.readFileSync(path.join(__dirname, 'RpcManifest.js'), 'utf8');
+const manifestRpcNames = [...manifestSource.matchAll(/^\\s{2}([A-Za-z0-9_]+):\\{access:/gm)].map(match => match[1]);
+const contractRpcNames = [...source.matchAll(/case '([^']+)'/g)].map(match => match[1]);
+const intentionallyOutsideDispatcher = new Set(['doGet', 'identityGatewayDispatchRpcV1']);
+const missingContracts = manifestRpcNames.filter(name => !intentionallyOutsideDispatcher.has(name) && !contractRpcNames.includes(name));
+assert.deepEqual(missingContracts, [], 'every dispatchable manifest RPC must have an explicit argument contract');
+
+console.log('Identity Gateway RPC argument contract coverage: PASS');
 
