@@ -66,4 +66,10 @@ assert.deepEqual(rejects({storageError:true},'UAT_STORAGE_UNAVAILABLE').opened,[
 assert.deepEqual(rejects({readError:'USERS'},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
 assert.deepEqual(rejects({readError:'PERMISSIONS'},'UAT_STORAGE_UNAVAILABLE').opened,['uat-sheet-id']);
 assert.throws(()=>createProbe({email:'not-an-email'}).probe(),/UNAUTHENTICATED/);
+assert.deepEqual(rejects({users:[['user_id','display_name','role','status'],['u-1','Synthetic Admin','ADMIN','ACTIVE']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({users:[['user_id','email','email','display_name','role','status'],['u-1','test@agency.go.id','test@agency.go.id','Synthetic Admin','ADMIN','ACTIVE']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({users:[['user_id','email','display_name','role','role','status'],['u-1','test@agency.go.id','Synthetic Admin','ADMIN','ADMIN','ACTIVE']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({users:[baseUsers[0],['u-1','test@agency.go.id','Synthetic Admin','','ACTIVE']]},'UNAUTHENTICATED').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({permissions:[['role'],['ADMIN']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
+assert.deepEqual(rejects({permissions:[['role','permission','permission'],['ADMIN','workspace.uat.probe','workspace.uat.probe']]},'UAT_FIXTURE_SCHEMA_INVALID').opened,['uat-sheet-id']);
 console.log('Workspace identity UAT probe contract passed: UAT-only storage, domain and identity fail-closed behavior, exact mapping, dedicated permission, and read-only response.');
