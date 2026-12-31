@@ -43,13 +43,13 @@ assert.match(source, /kanwilRestoreCellV1_\(sheets\.staging,index\+1,h\[key\]\+1
 assert.match(source, /kanwilRestoreCellV1_\(sheets\.staging,index\+1,column\+1,value,'review\/commit staging column '\+column\)/,
   'review and commit rollback must verify restored staging cells');
 const reviewStart = source.indexOf('function reviewKanwilApplication(');
-const reviewEnd = source.indexOf('\\nfunction ', reviewStart + 1);
+const reviewEnd = source.indexOf('\nfunction ', reviewStart + 1);
 const reviewBody = source.slice(reviewStart, reviewEnd);
-assert.match(reviewBody, /const correlationId=Utilities\\.getUuid\\(\\)/,
+assert.match(reviewBody, /const correlationId=Utilities\.getUuid\(\)/,
   'review/commit transaction must allocate one correlation ID before constructing the finalized record');
 assert.match(reviewBody, /correlation_id:correlationId/,
   'finalized record must share the transaction correlation ID with lifecycle and audit events');
-assert.equal((reviewBody.match(/const correlationId=Utilities\\.getUuid\\(\\)/g)||[]).length, 1,
+assert.equal((reviewBody.match(/const correlationId=Utilities\.getUuid\(\)/g)||[]).length, 1,
   'review transaction must not create a second correlation ID that disconnects record, lifecycle, and audit evidence');
 
 const commitStart = source.indexOf('function commitKanwilApplication(');
