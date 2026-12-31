@@ -13,9 +13,7 @@ const body = source.slice(start, end);
   'KANWIL_FILE_MANIFEST_COUNT_MISMATCH',
   'KANWIL_FILE_STAGING_MANIFEST_MISMATCH',
   'KANWIL_FILE_ROW_EVIDENCE_MISMATCH',
-  'archived.isTrashed()',
-  'DriveApp.getFileById(String(previous[fh.drive_file_id]))',
-  'kanwilSha256BytesV1_(archivedBytes)!==sha',
+  'kanwilVerifyDriveArchiveV1_({',
   'archiveVerified:true',
   'stagingRowsVerified:persistedRows.length'
 ].forEach(fragment => assert.ok(body.includes(fragment), 'missing retry integrity guard: ' + fragment));
@@ -70,6 +68,8 @@ assert.ok(source.includes('if(linked.length===1&&terminal){'), 'commit evidence 
 assert.ok(source.includes('FILE_ID_NOT_GLOBALLY_UNIQUE') && source.includes('DUPLICATE_SOURCE_FILE_IDENTITY'), 'batch reconciliation must detect cross-batch file identity collisions');
 assert.ok(source.includes('function kanwilVerifyDriveArchiveV1_(file,expectedFolderId){'), 'runtime reconciliation must verify the archived Drive object');
 assert.ok(source.includes('KANWIL_DRIVE_ARCHIVE_TRASHED') && source.includes('KANWIL_DRIVE_ARCHIVE_PARENT_FOLDER_MISMATCH') && source.includes('KANWIL_DRIVE_ARCHIVE_CONTENT_MISMATCH'), 'Drive archive verification must reject trashed, misplaced, or changed archive objects');
+assert.ok(source.includes('KANWIL_DRIVE_ARCHIVE_PUBLIC_SHARING_FORBIDDEN') && source.includes('DriveApp.Access.ANYONE_WITH_LINK'), 'Drive archive verification must reject public link sharing');
+assert.ok(source.includes('kanwilVerifyDriveArchiveV1_({') && source.includes('},folderId);'), 'idempotent retry must reuse the full Drive archive security verifier');
 assert.ok(source.includes('DRIVE_FILE_ID_NOT_GLOBALLY_UNIQUE') && source.includes('DRIVE_SERVER_HASH_METADATA_MISMATCH'), 'batch reconciliation must validate global Drive identity and server-verified hash metadata');
 assert.ok(source.includes('kanwilVerifyDriveArchiveV1_(file,driveFolderId)'), 'batch reconciliation must perform live Drive archive readback');
 assert.ok(source.includes('DRIVE_FILE_ID_COLLISION') && source.includes('DRIVE_SERVER_HASH_MISMATCH'), 'recovery inspection must detect duplicate Drive IDs and server hash drift');
