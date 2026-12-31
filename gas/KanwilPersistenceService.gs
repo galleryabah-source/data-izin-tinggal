@@ -376,6 +376,8 @@ function saveKanwilImportBatch(payload){
       return {ok:true,batchId:priorBatchId,fileId:priorFileId,idempotent:true,archiveVerified:true,stagingRowsVerified:persistedRows.length};
     }
     const existingKeys=kanwilBuildExistingIdempotencyIndexV1_(stagingValues.slice(1),sh.idempotency_key,sh.payload_sha256);
+    const recordRowsForUniqueness=sheets.records.getDataRange().getValues(),recordHeaderForUniqueness=kanwilHeader_(sheets.records);
+    const committedApplicationKeys=new Set(recordRowsForUniqueness.slice(1).map(row=>kanwilApplicationNumberKeyV1_(row[recordHeaderForUniqueness.application_number])).filter(Boolean));
     const batchId=Utilities.getUuid(),fileId=Utilities.getUuid(),correlationId=Utilities.getUuid(),now=nowIso_();
     const stageRows=[],eventRows=[],seenApplications=new Set(),seenSourceRows=new Set();
     let validCount=0,invalidCount=0;
@@ -409,6 +411,7 @@ function saveKanwilImportBatch(payload){
       }
       errors=errors.concat(kanwilOperationalCompletenessErrorsV1_(normalized));
     const appNo=kanwilApplicationNumberKeyV1_(normalized.nomor_permohonan);
+      if(appNo&&committedApplicationKeys.has(appNo))errors.push('DUPLICATE_APPLICATION_NUMBER_FINAL_RECORD');
       if(appNo&&seenApplications.has(appNo))errors.push('DUPLICATE_APPLICATION_NUMBER_IN_BATCH');
       if(appNo)seenApplications.add(appNo);
       let duplicateTrace=null;
