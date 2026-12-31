@@ -32,4 +32,12 @@ const recoveryBody = source.slice(recoveryStart, recoveryEnd);
 assert.ok(recoveryBody.includes("String(row.source_evidence_status||'')!==(String(batch.source_channel||'').toUpperCase()==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED')"),
   'recovery inspection must accept server-verified CSV evidence and client-attested Excel evidence according to channel');
 
+const reconciliationStart = source.indexOf('function kanwilBuildBatchReconciliationV1_(');
+const reconciliationEnd = source.indexOf('\nfunction ', reconciliationStart + 1);
+const reconciliationBody = source.slice(reconciliationStart, reconciliationEnd);
+assert.ok(reconciliationBody.includes("tabularChannel==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED'"),
+  'batch reconciliation must validate CSV server-verified and Excel client-attested source evidence');
+assert.ok(reconciliationBody.includes("mismatches.push({code:'SOURCE_ROW_MANIFEST_MISMATCH'"),
+  'batch reconciliation must verify the source-row manifest for both tabular evidence modes');
+
 console.log('Kanwil transaction recovery reporting contracts: PASS');
