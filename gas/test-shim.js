@@ -2137,6 +2137,24 @@ const kanwilReconEvents=[
  {staging_id:'S2',event_sequence:2,event_type:'COMMIT',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C2'}
 ];
 const kanwilReconAudit=[{staging_id:'S2',record_id:'R2',action:'COMMIT',correlation_id:'C2'}];
+const kanwilDriveVerifyFactory=new Function('Utilities','DriveApp',kanwilPersistenceSourceSource+'\\nreturn kanwilVerifyDriveArchiveV1_;');
+const kanwilDriveMockFile=(access)=>({
+ getId:()=> 'D1',isTrashed:()=>false,getSharingAccess:()=>access,
+ getBlob:()=>({getBytes:()=>[1,2,3]}),
+ getParents:()=>{let used=false;return {hasNext:()=>!used,next:()=>{used=true;return {getId:()=>'FOLDER-1'};}};}
+});
+const kanwilDriveUtilities={DigestAlgorithm:{SHA_256:'SHA_256'},computeDigest:()=>[1,2,3]};
+const kanwilDriveAccess={ANYONE:'ANYONE',ANYONE_WITH_LINK:'ANYONE_WITH_LINK'};
+const kanwilDriveVerifyPrivate=kanwilDriveVerifyFactory(kanwilDriveUtilities,{Access:kanwilDriveAccess,getFileById:()=>kanwilDriveMockFile('PRIVATE')});
+assert(kanwilDriveVerifyPrivate({drive_file_id:'D1',source_file_sha256:'010203',server_verified_sha256:'010203',source_file_size:3},'FOLDER-1').verified===true,'Kanwil archive verifier accepts private, hash-verified archive in configured folder');
+for(const publicAccess of ['ANYONE','ANYONE_WITH_LINK']){
+ const kanwilDriveVerifyPublic=kanwilDriveVerifyFactory(kanwilDriveUtilities,{Access:kanwilDriveAccess,getFileById:()=>kanwilDriveMockFile(publicAccess)});
+ let publicArchiveRejected=false;
+ try{kanwilDriveVerifyPublic({drive_file_id:'D1',source_file_sha256:'010203',server_verified_sha256:'010203',source_file_size:3},'FOLDER-1');}
+ catch(error){publicArchiveRejected=/KANWIL_DRIVE_ARCHIVE_PUBLIC_SHARING_FORBIDDEN/.test(String(error&&error.message||error));}
+ assert(publicArchiveRejected,'Kanwil archive verifier rejects public sharing mode '+publicAccess);
+}
+
 const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconPass.status==='PASS'&&kanwilReconPass.stagedRows===2&&kanwilReconPass.committedRows===1,'Kanwil batch reconciliation passes when source, staging, and committed records agree');
 const kanwilReconMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,[{batch_id:'B1',file_id:'F1',source_row_count:3}],kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
