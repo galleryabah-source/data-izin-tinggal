@@ -25,7 +25,8 @@ function sheet(name){const x=sheets[name];if(!x)return null;return {
  getLastRow:()=>x.values.length,
  getRange:(r,c,nr,nc)=>({
   getValues:()=>x.values.slice(r-1,r-1+nr).map(row=>row.slice(c-1,c-1+nc)),
-  setValue:value=>{if(!x.values[r-1])throw new Error('RANGE_NOT_FOUND');x.values[r-1][c-1]=value;}
+  setValue:value=>{if(!x.values[r-1])throw new Error('RANGE_NOT_FOUND');x.values[r-1][c-1]=value;},
+  setValues:matrix=>{matrix.forEach((row,ri)=>{if(!x.values[r-1+ri])throw new Error('RANGE_NOT_FOUND');row.forEach((value,ci)=>{x.values[r-1+ri][c-1+ci]=value;});});}
  }),
  getDataRange:()=>({getValues:()=>x.values})
 };}
