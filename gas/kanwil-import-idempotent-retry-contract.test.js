@@ -62,4 +62,9 @@ assert.ok(source.includes('function kanwilVerifyDriveArchiveV1_(file,expectedFol
 assert.ok(source.includes('KANWIL_DRIVE_ARCHIVE_TRASHED') && source.includes('KANWIL_DRIVE_ARCHIVE_PARENT_FOLDER_MISMATCH') && source.includes('KANWIL_DRIVE_ARCHIVE_CONTENT_MISMATCH'), 'Drive archive verification must reject trashed, misplaced, or changed archive objects');
 assert.ok(source.includes('DRIVE_FILE_ID_NOT_GLOBALLY_UNIQUE') && source.includes('DRIVE_SERVER_HASH_METADATA_MISMATCH'), 'batch reconciliation must validate global Drive identity and server-verified hash metadata');
 assert.ok(source.includes('kanwilVerifyDriveArchiveV1_(file,driveFolderId)'), 'batch reconciliation must perform live Drive archive readback');
+assert.ok(source.includes('DRIVE_FILE_ID_COLLISION') && source.includes('DRIVE_SERVER_HASH_MISMATCH'), 'recovery inspection must detect duplicate Drive IDs and server hash drift');
+assert.ok(source.includes('DRIVE_ARCHIVE_SIZE_INVALID') && source.includes('DRIVE_ARCHIVE_METADATA_INCOMPLETE'), 'recovery inspection must detect missing or invalid Drive archive metadata');
+assert.ok(source.includes("sourceRaw===''||sourceRaw===null||sourceRaw===undefined"), 'recovery inspection must not treat blank source counts as numeric zero');
+assert.ok(source.includes('kanwilVerifyDriveArchiveV1_(file,folderId)'), 'recovery inspection must perform live Drive archive readback');
+assert.ok(source.includes('DRIVE_ARCHIVE_RUNTIME_VERIFICATION_FAILED'), 'recovery inspection must surface live Drive archive failures as P0 findings');
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
