@@ -1181,6 +1181,20 @@ function kanwilRestoreCellV1_(sheet,row,column,value,label){
   if(!same)throw new Error('KANWIL_ROLLBACK_READBACK_MISMATCH: '+String(label||('R'+row+'C'+column)));
   return true;
 }
+function kanwilRestoreRowV1_(sheet,row,values,label){
+  if(!Array.isArray(values))throw new Error('KANWIL_ROLLBACK_ROW_SNAPSHOT_INVALID: '+String(label||row));
+  const range=sheet.getRange(row,1,1,values.length);
+  range.setValues([values]);
+  const actual=range.getValues()[0];
+  const same=actual.length===values.length&&values.every((expected,index)=>{
+    const observed=actual[index];
+    return observed instanceof Date&&expected instanceof Date
+      ?observed.getTime()===expected.getTime()
+      :observed===expected;
+  });
+  if(!same)throw new Error('KANWIL_ROLLBACK_READBACK_MISMATCH: '+String(label||('row '+row)));
+  return true;
+}
 function kanwilLatestReviewEventV1_(sheets,stagingId){
   const rows=sheets.events.getDataRange().getValues(),h=kanwilHeader_(sheets.events);
   return rows.slice(1).filter(r=>String(r[h.staging_id]||'')===String(stagingId)&&
@@ -1479,7 +1493,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
       const recoveryFailures=[];
       try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
       if(existingRecordIndex>0&&previousRecordRow){
-        try{sheets.records.getRange(existingRecordIndex+1,1,1,previousRecordRow.length).setValues([previousRecordRow]);}
+        try{kanwilRestoreRowV1_(sheets.records,existingRecordIndex+1,previousRecordRow,'review existing record row');}
         catch(recordRollbackError){recoveryFailures.push('record row: '+String(recordRollbackError&&recordRollbackError.message||recordRollbackError));}
       }
       [[h.review_state,previous.review],[h.state,previous.state],[h.updated_at,previous.updated]].forEach(([column,value])=>{
