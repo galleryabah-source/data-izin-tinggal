@@ -183,6 +183,14 @@ sheets.USERS.values[1][4]='INACTIVE';
 assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap',[])",context),/SESSION_USER_INACTIVE/,'inactive account cannot reuse an existing session');
 sheets.USERS.values[1][4]='ACTIVE';
 assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'adminCreateUser',[])",context),/FORBIDDEN/);
+assert.equal(vm.runInContext('INTAL_RPC_IDENTITY_CONTEXT_V1_ === null',context),true,'trusted RPC context is cleared even when the handler throws');
+
+// A nested trusted context must be restored exactly, not replaced or leaked.
+vm.runInContext("INTAL_RPC_IDENTITY_CONTEXT_V1_={rpcName:'outer-test',user:{userId:'outer-user',email:'outer@example.com',role:'ADMIN',permissions:[]}}",context);
+vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap',[])",context);
+assert.equal(vm.runInContext("INTAL_RPC_IDENTITY_CONTEXT_V1_.rpcName",context),'outer-test','dispatcher restores a pre-existing trusted context after nested dispatch');
+vm.runInContext('INTAL_RPC_IDENTITY_CONTEXT_V1_=null',context);
+assert.throws(()=>vm.runInContext('identityGatewayLogoutV1()',context),/GATEWAY_SESSION_REQUIRED/,'logout endpoint cannot be invoked directly outside the gateway dispatcher');
 assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap','not-an-array')",context),/RPC_ARGUMENTS_INVALID/);
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'adminCreateUser')",context),/FORBIDDEN/);
 assert.equal(vm.runInContext("identityGatewayAuthorizeRpcV1_('', 'getPublicTvPassportDashboard').publicAccess",context),true);
