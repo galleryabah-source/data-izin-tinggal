@@ -133,6 +133,10 @@ assert(duplicateAdminEmailRejected&&adminUsers.length===3,'User provisioning rej
 let malformedAdminEmailRejected=false;
 try{adminAuth.adminCreateUser('not-an-email','Bad','VIEWER');}catch(e){malformedAdminEmailRejected=/Email\/nama\/role tidak valid/.test(e.message);}
 assert(malformedAdminEmailRejected&&adminUsers.length===3,'User provisioning rejects malformed email before acquiring write lock');
+let routineAdminRoleRejected=false;
+try{adminAuth.adminCreateUser('new.admin@example.gov.id','New Admin','ADMIN');}catch(e){routineAdminRoleRejected=String(e.message)==='Email/nama/role tidak valid.';}
+assert(routineAdminRoleRejected&&adminUsers.length===3&&adminAuditCount===1,'Routine user provisioning cannot grant ADMIN; privileged bootstrap remains a separate editor-only operation');
+
 
 const emptyMappedUsers=[['user_id','email','display_name','role','status'],['u0','','Empty principal','ADMIN','ACTIVE']];
 const authEmptyMapping=new Function('Session','getDb_','SHEETS',authCode+'\nreturn {getCurrentUser_};')(unauthSession,()=>makeDb(emptyMappedUsers,permissions),SHEETS);
