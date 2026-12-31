@@ -2137,7 +2137,7 @@ const kanwilReconEvents=[
  {staging_id:'S2',event_sequence:2,event_type:'COMMIT',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C2'}
 ];
 const kanwilReconAudit=[{staging_id:'S2',record_id:'R2',action:'COMMIT',correlation_id:'C2'}];
-const kanwilDriveVerifyFactory=new Function('Utilities','DriveApp',kanwilPersistenceSourceSource+'\\nreturn kanwilVerifyDriveArchiveV1_;');
+const kanwilDriveVerifyFactory=new Function('Utilities','DriveApp',kanwilPersistenceSourceSource+'\nreturn kanwilVerifyDriveArchiveV1_;');
 const kanwilDriveMockFile=(access)=>({
  getId:()=> 'D1',isTrashed:()=>false,getSharingAccess:()=>access,
  getBlob:()=>({getBytes:()=>[1,2,3]}),
