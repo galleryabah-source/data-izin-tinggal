@@ -35,4 +35,11 @@ assert.ok((source.match(/kanwilApplicationNumberKeyV1_\(r\[rh\.application_numbe
 
 assert.ok(source.includes("const linkedRecords=records.slice(1).filter(r=>String(r[rh.source_staging_id]||'')===id)"), 'commit must enforce a unique staging-to-final-record link');
 assert.ok(source.includes("KANWIL_STAGING_ALREADY_HAS_FINAL_RECORD") && source.includes("KANWIL_COMMITTED_RECORD_NOT_UNIQUE"), 'commit must fail closed for existing or ambiguous final-record links');
+assert.ok(source.includes('function kanwilAssertCommittedRecordLinkV1_(sheets,stagingId,stagingRow,stagingHeader){'), 'committed retry must verify the canonical staging-to-record link');
+assert.ok(source.includes('KANWIL_COMMITTED_RECORD_LINK_MISSING') && source.includes('KANWIL_COMMITTED_RECORD_NOT_UNIQUE'), 'committed retry must fail closed for missing or duplicate final records');
+assert.ok(source.includes('KANWIL_COMMITTED_STAGING_PAYLOAD_HASH_MISMATCH') && source.includes('KANWIL_COMMITTED_RECORD_EVIDENCE_MISMATCH'), 'committed retry must verify staging and final payload evidence');
+assert.ok(source.includes("if(state==='COMMITTED'&&action==='APPROVE'){\\n      const committed=kanwilAssertCommittedRecordLinkV1_(sheets,id,row,h);"), 'review idempotency must verify the committed record before returning success');
+assert.ok(source.includes("if(state==='COMMITTED'){\\n      const committed=kanwilAssertCommittedRecordLinkV1_(sheets,id,row,h);"), 'commit idempotency must verify the committed record before returning success');
+assert.ok(source.includes("matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND'"), 'review and commit must reject duplicate staging identifiers');
+
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
