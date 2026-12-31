@@ -373,12 +373,11 @@ function saveKanwilImportBatch(payload){
          persistedRows.some((row,index)=>Number(row[sh.source_row_number])!==expectedSourceRows[index]))
         throw new Error('KANWIL_FILE_STAGING_MANIFEST_MISMATCH');
       try{
-        const archived=DriveApp.getFileById(String(previous[fh.drive_file_id]));
-        if(!archived||String(archived.getId())!==String(previous[fh.drive_file_id])||archived.isTrashed())
-          throw new Error('DRIVE_FILE_IDENTITY_MISMATCH');
-        const archivedBytes=archived.getBlob().getBytes();
-        if(archivedBytes.length!==size||kanwilSha256BytesV1_(archivedBytes)!==sha)
-          throw new Error('DRIVE_ARCHIVE_READBACK_MISMATCH');
+        kanwilVerifyDriveArchiveV1_({
+          drive_file_id:String(previous[fh.drive_file_id]),
+          source_file_sha256:sha,server_verified_sha256:String(previous[fh.server_verified_sha256]||''),
+          source_file_size:size
+        },folderId);
       }catch(archiveError){
         throw new Error('KANWIL_FILE_ARCHIVE_RECHECK_FAILED: '+String(archiveError&&archiveError.message||archiveError));
       }
@@ -756,6 +755,9 @@ function kanwilVerifyDriveArchiveV1_(file,expectedFolderId){
   const archived=DriveApp.getFileById(fileId);
   if(!archived||String(archived.getId())!==fileId)throw new Error('KANWIL_DRIVE_FILE_IDENTITY_MISMATCH');
   if(archived.isTrashed())throw new Error('KANWIL_DRIVE_ARCHIVE_TRASHED');
+  const sharingAccess=archived.getSharingAccess();
+  if(sharingAccess===DriveApp.Access.ANYONE||sharingAccess===DriveApp.Access.ANYONE_WITH_LINK)
+    throw new Error('KANWIL_DRIVE_ARCHIVE_PUBLIC_SHARING_FORBIDDEN');
   const bytes=archived.getBlob().getBytes(),actualHash=kanwilSha256BytesV1_(bytes);
   if(bytes.length!==Number(file.source_file_size)||actualHash!==expectedHash||
      String(file.server_verified_sha256||'').toLowerCase()!==actualHash)
