@@ -301,11 +301,12 @@ function identityGatewayIssueSessionV1_(identity) {
   const rawToken = identityGatewayRandomTokenV1_();
   const digest = identityGatewayDigestV1_(rawToken);
   let expires;
+  let currentUser;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     identityGatewayEnsureStorageV1_();
-    const currentUser = identityGatewayFindUserByEmailV1_(identity.email);
+    currentUser = identityGatewayFindUserByEmailV1_(identity.email);
     if (!currentUser || currentUser.status !== 'ACTIVE' || currentUser.userId !== user.userId) throw new Error('USER_NOT_ACTIVE');
     const now = new Date();
     expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000);
