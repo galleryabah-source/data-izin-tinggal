@@ -1437,6 +1437,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
     if(state==='REJECTED'&&action==='REJECT')return {ok:true,stagingId:id,state:'REJECTED',idempotent:true};
     if(state!=='REVIEW_REQUIRED'&&!(state==='VALIDATION_REQUIRED'&&action==='REJECT'))throw new Error('KANWIL_STAGING_NOT_REVIEWABLE');
     let payload=null,recordRow=null,recordId='',scope='',existingRecordIndex=-1,previousRecordRow=null,records=null,rh=null;
+    const correlationId=Utilities.getUuid();
     const isOwner=kanwilIsExplicitOwnerV1_(user);
     const ownerOverride=isOwner;
     if(action==='APPROVE'){
@@ -1473,7 +1474,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
       const batchValues=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
       scope=kanwilResolveBatchScopeV1_(batchValues,batchHeader,String(row[h.batch_id]),configuredScope);
       if(records.slice(1).some((r,i)=>i+1!==existingRecordIndex&&kanwilApplicationNumberKeyV1_(r[rh.application_number])===kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)))throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
-      if(!recordId)recordId=Utilities.getUuid();const correlationId=Utilities.getUuid();
+      if(!recordId)recordId=Utilities.getUuid();
       recordRow=KANWIL_STAGING_SHEETS_V1.records.map(k=>({
         record_id:recordId,kanwil_scope_id:scope,application_number:payload.nomor_permohonan,current_revision:Number(row[h.revision]),
         current_payload_sha256:hash,current_payload_json:JSON.stringify(payload),committed_at:now,committed_by:user.email,
@@ -1482,7 +1483,6 @@ function reviewKanwilApplication(stagingId,decision,reason){
     }
     const checkpoint=kanwilCheckpointV1_(sheets,action==='APPROVE'?['records','events','audit']:['events','audit']);
     const previous={state,review:String(row[h.review_state]||''),updated:String(row[h.updated_at]||'')};
-    const correlationId=Utilities.getUuid();
     try{
       if(action==='APPROVE'){
         if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow]);
