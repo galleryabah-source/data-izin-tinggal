@@ -1086,6 +1086,13 @@ function requestKanwilRecoveryPlanApproval(batchId,reason){
     const sheets=kanwilSheets_(ss),audit=kanwilRowsAsObjectsV1_(sheets.audit);
     const duplicate=audit.some(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlationId);
     if(duplicate)throw new Error('KANWIL_RECOVERY_CORRELATION_COLLISION');
+    const pending=audit.filter(row=>String(row.batch_id||'')===id&&
+      String(row.action||'')==='RECOVERY_PLAN_REQUESTED'&&
+      String(row.reason||'').includes('[snapshot_sha256='+inspection.snapshotSha256+']'));
+    const completed=pending.filter(request=>audit.some(row=>String(row.batch_id||'')===id&&
+      String(row.correlation_id||'')===String(request.correlation_id||'')&&
+      String(row.action||'')==='RECOVERY_PLAN_APPROVED'));
+    if(pending.length!==completed.length)throw new Error('KANWIL_RECOVERY_PLAN_APPROVAL_ALREADY_PENDING');
     kanwilAppendAuditV1_(sheets,id,'','',user.email,'RECOVERY_PLAN_REQUESTED',
       '[snapshot_sha256='+inspection.snapshotSha256+'] '+why,correlationId);
     return {ok:true,batchId:id,correlationId,snapshotSha256:inspection.snapshotSha256,
@@ -1107,6 +1114,9 @@ function approveKanwilRecoveryPlan(batchId,correlationId,snapshotSha256,reason){
     const requests=audit.filter(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlation&&
       String(row.action||'')==='RECOVERY_PLAN_REQUESTED'&&String(row.reason||'').includes('[snapshot_sha256='+expectedHash+']'));
     if(requests.length!==1)throw new Error(requests.length?'KANWIL_RECOVERY_REQUEST_AMBIGUOUS':'KANWIL_RECOVERY_REQUEST_NOT_FOUND');
+    const requester=String(requests[0].actor||requests[0].actor_email||'').trim().toLowerCase();
+    if(!requester)throw new Error('KANWIL_RECOVERY_REQUESTER_IDENTITY_MISSING');
+    if(requester===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_RECOVERY_SELF_APPROVAL_FORBIDDEN');
     const approvals=audit.filter(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlation&&
       String(row.action||'')==='RECOVERY_PLAN_APPROVED');
     if(approvals.length)throw new Error('KANWIL_RECOVERY_PLAN_ALREADY_APPROVED');
