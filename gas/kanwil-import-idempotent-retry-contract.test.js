@@ -69,6 +69,10 @@ assert.ok(source.includes('kanwilVerifyDriveArchiveV1_(file,folderId)'), 'recove
 assert.ok(source.includes('DRIVE_ARCHIVE_RUNTIME_VERIFICATION_FAILED'), 'recovery inspection must surface live Drive archive failures as P0 findings');
 assert.ok(source.includes('EVENT_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect lifecycle events linked across different batches');
 assert.ok(source.includes('RECORD_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect final records linked across different batches');
+assert.ok(source.includes('const globalStagesById=new Map();'), 'recovery inspection must resolve staging identities across every batch');
+assert.ok(source.includes('EVENT_STAGING_ID_AMBIGUOUS') && source.includes('EVENT_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect ambiguous and cross-batch lifecycle links');
+assert.ok(source.includes('RECORD_STAGING_ID_AMBIGUOUS') && source.includes('RECORD_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect ambiguous and cross-batch final record links');
+assert.ok(source.includes('AUDIT_STAGING_ID_AMBIGUOUS') && source.includes('AUDIT_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect ambiguous and cross-batch audit links');
 assert.ok(source.includes('function requestKanwilRecoveryPlanApproval(batchId,reason){'), 'recovery plan requests must be explicitly recorded');
 assert.ok(source.includes('function approveKanwilRecoveryPlan(batchId,correlationId,snapshotSha256,reason){'), 'recovery plan approval must require an explicit owner action');
 assert.ok(source.includes('KANWIL_RECOVERY_SNAPSHOT_CHANGED'), 'recovery approval must fail if the inspected evidence snapshot changed');
