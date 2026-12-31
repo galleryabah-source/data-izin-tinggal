@@ -731,13 +731,15 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records,events,re
     if(sourceExpected!==null&&Number.isFinite(sourceExpected)&&sourceExpected!==parsedExpected)
       mismatches.push({code:'SOURCE_TO_PARSER_COUNT_MISMATCH',fileId:String(file.file_id||''),expected:sourceExpected,observed:parsedExpected});
     if(observed!==parsedExpected)mismatches.push({code:'PARSER_TO_STAGING_COUNT_MISMATCH',fileId:String(file.file_id||''),expected:parsedExpected,observed});
-    if(String(file.source_evidence_status||'')==='CLIENT_ATTESTED'){
+    const tabularChannel=String(batch.source_channel||'').toUpperCase();
+    const expectedEvidenceStatus=tabularChannel==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED';
+    if(['CSV','EXCEL'].includes(tabularChannel)&&String(file.source_evidence_status||'')===expectedEvidenceStatus){
       const sourceRowNumbers=fileStages.map(row=>Number(row.source_row_number));
       const manifest=kanwilHashV1_({fileSha256:String(file.source_file_sha256||''),parserVersion:String(file.parser_version||''),
         sourceDataRowCount:sourceExpected,parsedRecordCount:parsedExpected,sourceRowNumbers});
       if(manifest!==String(file.source_row_manifest_sha256||''))
         mismatches.push({code:'SOURCE_ROW_MANIFEST_MISMATCH',fileId:String(file.file_id||''),expected:String(file.source_row_manifest_sha256||''),observed:manifest});
-    }else if(['CSV','EXCEL'].includes(String(batch.source_channel||'').toUpperCase())){
+    }else if(['CSV','EXCEL'].includes(tabularChannel)){
       mismatches.push({code:'SOURCE_EVIDENCE_UNAVAILABLE',fileId:String(file.file_id||'')});
     }
   });
