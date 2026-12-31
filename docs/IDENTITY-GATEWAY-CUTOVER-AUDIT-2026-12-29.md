@@ -321,3 +321,12 @@ No production deployment, OAuth Script Properties, deployment access settings, o
 - This prevents a future change from silently widening the identity-only UAT project to business data RPCs without an explicit test update and review.
 - CI #1431 passed for exact test commit `3964a82ccab7842ba0688f1103ab99039ff001bc`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52873422314
 - UAT invitation creation uses the real Apps Script email service if executed in a live UAT project. Runtime UAT must therefore use controlled test recipient mailboxes only; source contracts do not prove actual delivery.
+
+### Daily Input RPC semantic validation hardening
+
+- Tightened the shared Daily Input payload contract so `operationalDate` must be a real ISO calendar date (`YYYY-MM-DD`), not merely a ten-character string. Impossible dates such as `2026-02-30` and malformed dates are rejected before dispatch.
+- Numeric-string measure values must now be decimal digits and convert to a JavaScript safe integer. This prevents values above `Number.MAX_SAFE_INTEGER` from crossing the RPC boundary as apparently valid measures.
+- Added positive and negative cases for leap-day validity, impossible dates, malformed dates, the maximum safe integer, and values beyond the safe-integer boundary.
+- Exact RPC contract parity is also enforced in tests: no missing, extra, or duplicate contract entries, and unknown RPC names must fail closed.
+- Latest source/test changes are on branch `audit/identity-gateway-cutover-gates-2026-12-29`. CI status for the newest commits has not yet been returned by GitHub Actions; these changes are not reported as CI-verified until a run for the exact head SHA completes.
+- These are argument-boundary controls only. They do not replace business validation in the Daily Input service or prove live Apps Script runtime behavior.
