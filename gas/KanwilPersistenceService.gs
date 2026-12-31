@@ -1559,7 +1559,7 @@ function commitKanwilApplication(stagingId,reason){
       const recoveryFailures=[];
       try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
       [[h.state,state],[h.review_state,String(row[h.review_state]||'')]].forEach(([column,value])=>{
-        try{sheets.staging.getRange(index+1,column+1).setValue(value);}
+        try{kanwilRestoreCellV1_(sheets.staging,index+1,column+1,value,'commit staging column '+column);}
         catch(restoreError){recoveryFailures.push('staging column '+column+': '+String(restoreError&&restoreError.message||restoreError));}
       });
       try{kanwilRestoreCellV1_(sheets.staging,index+1,h.updated_at+1,previousUpdatedAt,'commit updated_at');}
