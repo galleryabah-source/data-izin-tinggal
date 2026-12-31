@@ -797,14 +797,27 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
     const fileId=String(row.file_id||'');
     if(fileRows.length&&(!fileId||!fileIds.has(fileId)))add('P1','STAGING_FILE_REFERENCE_ORPHAN','staging',row.staging_id,'Staging row references a missing or blank file_id.','Compare the original uploaded file and batch audit before restoring the file reference.');
   });
-  const fileIdsSeen=new Set();
+  const fileIdsSeen=new Set(),driveIdsSeen=new Set();
+  const globalDriveCounts=new Map();
+  (files||[]).forEach(row=>{const driveId=String(row.drive_file_id||'');if(driveId)globalDriveCounts.set(driveId,(globalDriveCounts.get(driveId)||0)+1);});
   fileRows.forEach(row=>{
-    const id=String(row.file_id||'');
+    const id=String(row.file_id||''),driveId=String(row.drive_file_id||''),sourceHash=String(row.source_file_sha256||'').toLowerCase(),serverHash=String(row.server_verified_sha256||'').toLowerCase();
     if(!id||fileIdsSeen.has(id))add('P0','FILE_ID_MISSING_OR_DUPLICATE','file',id||batchId,'File identity is blank or duplicated within the batch.','Stop intake finalization and verify file identity against its SHA-256 and parent batch.');
     fileIdsSeen.add(id);
+    if(!driveId||String(row.storage_status||'')!=='STORED')
+      add('P1','DRIVE_ARCHIVE_METADATA_INCOMPLETE','file',id,'Drive archive ID or STORED status is missing.','Do not recreate or relink the archive automatically; verify the original upload and storage audit first.');
+    if(driveId&&(driveIdsSeen.has(driveId)||(globalDriveCounts.get(driveId)||0)!==1))
+      add('P0','DRIVE_FILE_ID_COLLISION','file',id,'Drive file ID is reused by more than one file metadata row.','Freeze archive operations and resolve the collision using Drive metadata and immutable hashes.');
+    if(driveId)driveIdsSeen.add(driveId);
+    if(!sourceHash||sourceHash!==serverHash)
+      add('P0','DRIVE_SERVER_HASH_MISMATCH','file',id,'Server-verified SHA-256 does not match the source file SHA-256.','Preserve the archive and source metadata; perform a controlled byte-level verification before any repair.');
+    if(!Number.isSafeInteger(Number(row.source_file_size))||Number(row.source_file_size)<0)
+      add('P1','DRIVE_ARCHIVE_SIZE_INVALID','file',id,'Persisted source file size is missing or invalid.','Verify archive size against the original upload before updating metadata.');
     if(['CSV','EXCEL'].includes(String(batch.source_channel||'').toUpperCase())){
-      const sourceCount=Number(row.source_data_row_count),parsedCount=Number(row.parsed_record_count);
-      if(String(row.source_evidence_status||'')!=='CLIENT_ATTESTED'||!Number.isSafeInteger(sourceCount)||!Number.isSafeInteger(parsedCount))
+      const sourceRaw=row.source_data_row_count,parsedRaw=row.parsed_record_count;
+      const sourceCount=Number(sourceRaw),parsedCount=Number(parsedRaw);
+      if(sourceRaw===''||sourceRaw===null||sourceRaw===undefined||parsedRaw===''||parsedRaw===null||parsedRaw===undefined||
+         String(row.source_evidence_status||'')!=='CLIENT_ATTESTED'||!Number.isSafeInteger(sourceCount)||!Number.isSafeInteger(parsedCount))
         add('P1','SOURCE_EVIDENCE_MISSING','file',id,'Tabular source lacks complete client-attested source-row evidence.','Re-run parsing from the original file using the reviewed parser and preserve the source file hash.');
       if(Number.isFinite(sourceCount)&&Number.isFinite(parsedCount)&&sourceCount!==parsedCount)
         add('P0','SOURCE_TO_PARSER_COUNT_DRIFT','file',id,'Source data-row count '+sourceCount+' differs from parsed record count '+parsedCount+'.','Quarantine this file batch and inspect parser omissions before review or commit.');
@@ -890,10 +903,20 @@ function inspectKanwilRecovery(batchId){
     const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
     if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
     if(String(matches[0].kanwil_scope_id||'').trim()!==scope)throw new Error('KANWIL_BATCH_SCOPE_MISMATCH');
-    const result=kanwilBuildRecoveryInspectionV1_(matches[0],kanwilRowsAsObjectsV1_(sheets.files),
+    const allFiles=kanwilRowsAsObjectsV1_(sheets.files),batchFiles=allFiles.filter(row=>String(row.batch_id||'')===id);
+    const result=kanwilBuildRecoveryInspectionV1_(matches[0],allFiles,
       kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records),
       kanwilRowsAsObjectsV1_(sheets.events),kanwilRowsAsObjectsV1_(sheets.revisions),
       kanwilRowsAsObjectsV1_(sheets.audit));
+    const folderId=String(PropertiesService.getScriptProperties().getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
+    batchFiles.forEach(file=>{try{if(!folderId)throw new Error('KANWIL_DRIVE_FOLDER_NOT_CONFIGURED');kanwilVerifyDriveArchiveV1_(file,folderId);}
+      catch(error){result.findings.push({severity:'P0',code:'DRIVE_ARCHIVE_RUNTIME_VERIFICATION_FAILED',entityType:'file',
+        entityId:String(file.file_id||''),details:String(error&&error.message||error),
+        recommendedAction:'Preserve the current file and metadata. Verify original upload, Drive object, parent folder, byte length and SHA-256 before owner-approved repair.'});}});
+    result.summary={findingCount:result.findings.length,p0:result.findings.filter(x=>x.severity==='P0').length,
+      p1:result.findings.filter(x=>x.severity==='P1').length,p2:result.findings.filter(x=>x.severity==='P2').length};
+    result.recoveryPlan=result.findings.map((finding,index)=>({step:index+1,code:finding.code,entityType:finding.entityType,
+      entityId:finding.entityId,action:finding.recommendedAction,requiresOwnerApproval:true,automatic:false}));
     return {ok:true,...result,inspectedAt:nowIso_(),inspectedBy:user.email};
   }finally{lock.releaseLock();}
 }
