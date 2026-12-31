@@ -93,6 +93,12 @@ accepted('getKanwilWorkspaceDataV1', [{ periodMode: 'MONTH', periodMonth: '2026-
 rejected('getKanwilWorkspaceDataV1', [{ periodMode: 'ALL', tenantId: 'other-tenant' }]);
 accepted('reconcileKanwilBatch', ['batch-123']);
 accepted('inspectKanwilRecovery', ['batch-123']);
+accepted('requestKanwilRecoveryPlanApproval', ['batch-123', 'Perlu rekonsiliasi bukti']);
+rejected('requestKanwilRecoveryPlanApproval', ['batch-123', '']);
+rejected('requestKanwilRecoveryPlanApproval', ['batch-123', 'x'.repeat(501)]);
+accepted('approveKanwilRecoveryPlan', ['batch-123', 'correlation-123', 'a'.repeat(64), 'Disetujui setelah pemeriksaan']);
+rejected('approveKanwilRecoveryPlan', ['batch-123', 'correlation-123', 'bad-hash', 'Disetujui']);
+rejected('approveKanwilRecoveryPlan', ['batch-123', 'correlation-123', 'a'.repeat(64), '']);
 accepted('reviewKanwilApplication', ['stage-123', 'APPROVE', 'Sudah diverifikasi']);
 rejected('reviewKanwilApplication', ['stage-123', 'DELETE', 'reason']);
 accepted('reviseKanwilApplication', ['stage-123', 2, { values: { nama: 'Nama baru' } }, 'Perbaikan data', '']);
