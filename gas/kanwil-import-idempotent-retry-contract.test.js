@@ -133,7 +133,7 @@ assert.ok(recoveryBody.includes('kanwilIsExplicitOwnerV1_({email:actor})'),'owne
 assert.ok(recoveryBody.includes('auditByEventKey'),'event and audit evidence must be paired by staging, record, correlation, and action');
 assert.ok(source.includes('function kanwilAssertStagingScopeV1_'),'staging scope guard must be centralized');
 for(const endpoint of ['permanentlyDeleteKanwilUatSampleV1','cancelKanwilIncompleteEntriesV1','reviseKanwilApplication','reviewKanwilApplication','resolveKanwilDuplicateV1']){
-  const start=source.indexOf('function '+endpoint+'('),end=source.indexOf('\\nfunction ',start+12),body=source.slice(start,end<0?undefined:end);
+  const start=source.indexOf('function '+endpoint+'('),end=source.indexOf('\nfunction ',start+12),body=source.slice(start,end<0?undefined:end);
   assert.ok(body.includes('kanwilAssertStagingScopeV1_'),'endpoint must enforce configured scope: '+endpoint);
 }
 assert.ok(source.includes('KANWIL_BATCH_SCOPE_MISMATCH'),'scope mismatch must fail closed');
