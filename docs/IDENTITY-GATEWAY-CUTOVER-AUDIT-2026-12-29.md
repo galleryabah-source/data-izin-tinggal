@@ -429,3 +429,5 @@ This remains source-level protection. Runtime tests must still exercise concurre
 - Owner approval re-runs the live inspection while holding the same Apps Script lock used to append the approval audit row, closing the inspection-to-approval race for cooperating writers.
 
 - Follow-up audit found that cross-batch checks must resolve `staging_id` globally, not only within the inspected batch. Recovery inspection now detects event, audit, and final-record links that point to a staging row in another batch, plus ambiguous duplicate staging identities. These remain read-only P0 findings.
+
+- Manual Kanwil intake now rejects duplicate persisted `submissionId` values instead of accepting the first matching row. The check runs while holding ScriptLock and retains the canonical normalized application-number duplicate check shared with file-import intake. Added regression contract assertions for duplicate submission identity and lock coverage.
