@@ -19,7 +19,8 @@ const sheets = {
   USERS: { values: [
     ['user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at'],
     ['user-1','operator@gmail.com','Operator','OPERATOR','ACTIVE','','','','']
-  ]}
+  ]},
+  AUDIT_LOG: { values: [['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details']] }
 };
 function sheet(name){const x=sheets[name];if(!x)return null;return {
  getLastRow:()=>x.values.length,
@@ -39,8 +40,9 @@ const context={
   SPREADSHEET_ID:'canonical-spreadsheet-id-1234567890'
  }[key]||null)})},
  ScriptApp:{getScriptId:()=>'production-script-project-id-123456789'},
- SHEETS:{USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
+ SHEETS:{USERS:'USERS',PERMISSIONS:'PERMISSIONS',AUDIT_LOG:'AUDIT_LOG'},
  getDb_:()=>({getSheetByName:sheet}),
+ appendAudit_:(action,dataset,batch,affected,status,details,eventId)=>{sheets.AUDIT_LOG.values.push([eventId,new Date().toISOString(),'admin@example.gov.id',action,dataset,batch,affected,status,details]);},
  ensureDailyPermissionMigration_:()=>{},
  ensureBackOfficePermissionMigration_:()=>{},
  getRolePermissions_:()=>{throw new Error('LEGACY_PERMISSION_MIGRATION_MUST_NOT_RUN');},
