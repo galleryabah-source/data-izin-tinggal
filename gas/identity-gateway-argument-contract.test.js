@@ -203,8 +203,17 @@ const manifestSource = fs.readFileSync(path.join(__dirname, 'RpcManifest.js'), '
 const manifestRpcNames = [...manifestSource.matchAll(/^\s{2}([A-Za-z0-9_]+):\{access:/gm)].map(match => match[1]);
 const contractRpcNames = [...source.matchAll(/case '([^']+)'/g)].map(match => match[1]);
 const intentionallyOutsideDispatcher = new Set(['doGet', 'identityGatewayDispatchRpcV1']);
-const missingContracts = manifestRpcNames.filter(name => !intentionallyOutsideDispatcher.has(name) && !contractRpcNames.includes(name));
+const dispatchableManifestNames = manifestRpcNames.filter(name => !intentionallyOutsideDispatcher.has(name));
+const missingContracts = dispatchableManifestNames.filter(name => !contractRpcNames.includes(name));
+const extraContracts = contractRpcNames.filter(name => !dispatchableManifestNames.includes(name));
+const duplicateManifestNames = manifestRpcNames.filter((name,index) => manifestRpcNames.indexOf(name) !== index);
+const duplicateContractNames = contractRpcNames.filter((name,index) => contractRpcNames.indexOf(name) !== index);
 assert.deepEqual(missingContracts, [], 'every dispatchable manifest RPC must have an explicit argument contract');
+assert.deepEqual(extraContracts, [], 'every argument contract must correspond to a dispatchable manifest RPC');
+assert.deepEqual(duplicateManifestNames, [], 'RPC manifest entries must be unique');
+assert.deepEqual(duplicateContractNames, [], 'each RPC must have exactly one explicit argument contract');
+assert.throws(() => validate('__unknown_rpc__', []), /RPC_ARGUMENT_CONTRACT_INVALID/,
+  'unknown RPC names must fail closed');
 
-console.log('Identity Gateway RPC argument contract coverage: PASS');
+console.log('Identity Gateway RPC argument contract coverage and exact parity: PASS');
 
