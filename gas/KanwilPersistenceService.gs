@@ -864,7 +864,7 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
       const sourceRaw=row.source_data_row_count,parsedRaw=row.parsed_record_count;
       const sourceCount=Number(sourceRaw),parsedCount=Number(parsedRaw);
       if(sourceRaw===''||sourceRaw===null||sourceRaw===undefined||parsedRaw===''||parsedRaw===null||parsedRaw===undefined||
-         String(row.source_evidence_status||'')!=='CLIENT_ATTESTED'||!Number.isSafeInteger(sourceCount)||!Number.isSafeInteger(parsedCount))
+         String(row.source_evidence_status||'')!==(String(batch.source_channel||'').toUpperCase()==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED')||!Number.isSafeInteger(sourceCount)||!Number.isSafeInteger(parsedCount))
         add('P1','SOURCE_EVIDENCE_MISSING','file',id,'Tabular source lacks complete client-attested source-row evidence.','Re-run parsing from the original file using the reviewed parser and preserve the source file hash.');
       if(Number.isFinite(sourceCount)&&Number.isFinite(parsedCount)&&sourceCount!==parsedCount)
         add('P0','SOURCE_TO_PARSER_COUNT_DRIFT','file',id,'Source data-row count '+sourceCount+' differs from parsed record count '+parsedCount+'.','Quarantine this file batch and inspect parser omissions before review or commit.');
