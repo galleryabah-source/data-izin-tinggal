@@ -421,7 +421,10 @@ function saveKanwilImportBatch(payload){
       const hash=kanwilHashV1_(normalized);
       if(existingKeys.has(key)){
         if(existingKeys.get(key)!==hash)throw new Error('KANWIL_IMPORT_IDEMPOTENCY_CONFLICT');
-        return;
+        // A normal retry is handled by the verified prior-file branch above.
+        // A surviving staging key without its file manifest is an orphaned/partial transaction;
+        // never skip it and create a new batch with an incomplete source manifest.
+        throw new Error('KANWIL_IMPORT_ORPHAN_STAGING_IDEMPOTENCY_KEY');
       }
       errors=errors.concat(kanwilOperationalCompletenessErrorsV1_(normalized));
     const appNo=kanwilApplicationNumberKeyV1_(normalized.nomor_permohonan);
