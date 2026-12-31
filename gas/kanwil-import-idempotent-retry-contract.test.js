@@ -131,6 +131,12 @@ for(const code of ['EVENT_ACTOR_REASON_CORRELATION_INCOMPLETE','EVENT_AUDIT_PAIR
   assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
 assert.ok(recoveryBody.includes('kanwilIsExplicitOwnerV1_({email:actor})'),'owner override must be checked against configured owner identities');
 assert.ok(recoveryBody.includes('auditByEventKey'),'event and audit evidence must be paired by staging, record, correlation, and action');
+assert.ok(source.includes('function kanwilAssertStagingScopeV1_'),'staging scope guard must be centralized');
+for(const endpoint of ['permanentlyDeleteKanwilUatSampleV1','cancelKanwilIncompleteEntriesV1','reviseKanwilApplication','reviewKanwilApplication','resolveKanwilDuplicateV1']){
+  const start=source.indexOf('function '+endpoint+'('),end=source.indexOf('\\nfunction ',start+12),body=source.slice(start,end<0?undefined:end);
+  assert.ok(body.includes('kanwilAssertStagingScopeV1_'),'endpoint must enforce configured scope: '+endpoint);
+}
+assert.ok(source.includes('KANWIL_BATCH_SCOPE_MISMATCH'),'scope mismatch must fail closed');
 assert.ok(recoveryBody.includes('kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||\'\')'),'recovery inspection must recompute canonical final payload hash');
 
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
