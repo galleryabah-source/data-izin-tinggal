@@ -313,6 +313,7 @@ function saveKanwilImportBatch(payload){
   try{
     const sheets=kanwilSheets_(ss),files=sheets.files.getDataRange().getValues(),fh=kanwilHeader_(sheets.files);
     const batchRows=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
+    const stagingValues=sheets.staging.getDataRange().getValues(),sh=kanwilHeader_(sheets.staging);
     const priorFileMatches=files.slice(1).filter(r=>
       String(r[fh.source_file_sha256]||'').toLowerCase()===sha&&
       String(r[fh.parser_version]||'')===parserVersion
@@ -327,10 +328,38 @@ function saveKanwilImportBatch(payload){
       if(String(parent[batchHeader.kanwil_scope_id]||'').trim()!==scope||
          String(parent[batchHeader.source_channel]||'').toUpperCase()!==channel)
         throw new Error('KANWIL_FILE_IDENTITY_SCOPE_OR_CHANNEL_CONFLICT');
-      if(!String(previous[fh.file_id]||'').trim())throw new Error('KANWIL_FILE_IDENTITY_INVALID');
-      return {ok:true,batchId:String(previous[fh.batch_id]),fileId:String(previous[fh.file_id]),idempotent:true};
+      const priorBatchId=String(previous[fh.batch_id]||''),priorFileId=String(previous[fh.file_id]||'');
+      if(!priorFileId)throw new Error('KANWIL_FILE_IDENTITY_INVALID');
+      if(String(previous[fh.storage_status]||'')!=='STORED'||
+         String(previous[fh.server_verified_sha256]||'').toLowerCase()!==sha||
+         !String(previous[fh.drive_file_id]||'').trim())
+        throw new Error('KANWIL_FILE_ARCHIVE_EVIDENCE_INCOMPLETE');
+      const expectedRows=Number(previous[fh.source_row_count]),expectedSize=Number(previous[fh.source_file_size]);
+      if(!Number.isSafeInteger(expectedRows)||expectedRows!==records.length||
+         !Number.isSafeInteger(expectedSize)||expectedSize!==size||
+         Number(previous[fh.parsed_record_count])!==records.length)
+        throw new Error('KANWIL_FILE_MANIFEST_COUNT_MISMATCH');
+      const expectedSourceRows=records.map((record,index)=>
+        Number(record&&record.sourceRowNumber!==undefined?record.sourceRowNumber:index+1));
+      const persistedRows=stagingValues.slice(1).filter(row=>
+        String(row[sh.file_id]||'')===priorFileId
+      );
+      if(persistedRows.length!==expectedRows||
+         persistedRows.some(row=>String(row[sh.batch_id]||'')!==priorBatchId)||
+         persistedRows.some((row,index)=>Number(row[sh.source_row_number])!==expectedSourceRows[index]))
+        throw new Error('KANWIL_FILE_STAGING_MANIFEST_MISMATCH');
+      try{
+        const archived=DriveApp.getFileById(String(previous[fh.drive_file_id]));
+        if(!archived||String(archived.getId())!==String(previous[fh.drive_file_id]))
+          throw new Error('DRIVE_FILE_IDENTITY_MISMATCH');
+        const archivedBytes=archived.getBlob().getBytes();
+        if(archivedBytes.length!==size||kanwilSha256BytesV1_(archivedBytes)!==sha)
+          throw new Error('DRIVE_ARCHIVE_READBACK_MISMATCH');
+      }catch(archiveError){
+        throw new Error('KANWIL_FILE_ARCHIVE_RECHECK_FAILED: '+String(archiveError&&archiveError.message||archiveError));
+      }
+      return {ok:true,batchId:priorBatchId,fileId:priorFileId,idempotent:true,archiveVerified:true,stagingRowsVerified:persistedRows.length};
     }
-    const stagingValues=sheets.staging.getDataRange().getValues(),sh=kanwilHeader_(sheets.staging);
     const existingKeys=kanwilBuildExistingIdempotencyIndexV1_(stagingValues.slice(1),sh.idempotency_key,sh.payload_sha256);
     const batchId=Utilities.getUuid(),fileId=Utilities.getUuid(),correlationId=Utilities.getUuid(),now=nowIso_();
     const stageRows=[],eventRows=[],seenApplications=new Set(),seenSourceRows=new Set();
