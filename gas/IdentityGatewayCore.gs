@@ -633,6 +633,11 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
     if (target.row[6]) return {ok:true,alreadyRevoked:true,revokedAt:String(target.row[6])};
     const now = new Date().toISOString();
     sh.getRange(target.index,7).setValue(now);
+    const verifiedRows = sh.getDataRange().getValues();
+    const verifiedMatches = verifiedRows.slice(1).filter(row => String(row[0] || '') === digest);
+    if (verifiedMatches.length !== 1 || String(verifiedMatches[0][6] || '') !== now) {
+      throw new Error('SESSION_REVOCATION_NOT_CONFIRMED');
+    }
     return {ok:true,revokedAt:now};
   } finally {
     lock.releaseLock();
@@ -952,8 +957,14 @@ function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) 
     values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push(index+2); });
     if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
     if (values[matches[0]-1][7]) throw new Error('INVITATION_ALREADY_REDEEMED');
-    sh.getRange(matches[0],9).setValue(new Date().toISOString());
-    return {ok:true};
+    const revokedAt = new Date().toISOString();
+    sh.getRange(matches[0],9).setValue(revokedAt);
+    const verifiedRows = sh.getDataRange().getValues();
+    const verifiedMatches = verifiedRows.slice(1).filter(row => String(row[0] || '') === digest);
+    if (verifiedMatches.length !== 1 || String(verifiedMatches[0][8] || '') !== revokedAt) {
+      throw new Error('INVITATION_REVOCATION_NOT_CONFIRMED');
+    }
+    return {ok:true,revokedAt};
   } finally {
     lock.releaseLock();
   }
