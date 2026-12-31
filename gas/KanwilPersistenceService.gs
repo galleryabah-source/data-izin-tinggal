@@ -1171,6 +1171,16 @@ function approveKanwilRecoveryPlan(batchId,correlationId,snapshotSha256,reason){
   }finally{lock.releaseLock();}
 }
 
+function kanwilRestoreCellV1_(sheet,row,column,value,label){
+  const range=sheet.getRange(row,column);
+  range.setValue(value);
+  const actual=range.getValue();
+  const same=actual instanceof Date&&value instanceof Date
+    ?actual.getTime()===value.getTime()
+    :actual===value;
+  if(!same)throw new Error('KANWIL_ROLLBACK_READBACK_MISMATCH: '+String(label||('R'+row+'C'+column)));
+  return true;
+}
 function kanwilLatestReviewEventV1_(sheets,stagingId){
   const rows=sheets.events.getDataRange().getValues(),h=kanwilHeader_(sheets.events);
   return rows.slice(1).filter(r=>String(r[h.staging_id]||'')===String(stagingId)&&
@@ -1238,9 +1248,9 @@ function cancelKanwilIncompleteEntriesV1(reason){
       try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
       changes.forEach(({index,row})=>{
         try{
-          sheets.staging.getRange(index,h.state+1).setValue(row[h.state]);
-          sheets.staging.getRange(index,h.review_state+1).setValue(row[h.review_state]);
-          sheets.staging.getRange(index,h.updated_at+1).setValue(row[h.updated_at]);
+          kanwilRestoreCellV1_(sheets.staging,index,h.state+1,row[h.state],'cancellation state');
+          kanwilRestoreCellV1_(sheets.staging,index,h.review_state+1,row[h.review_state],'cancellation review_state');
+          kanwilRestoreCellV1_(sheets.staging,index,h.updated_at+1,row[h.updated_at],'cancellation updated_at');
         }catch(restoreError){recoveryFailures.push('staging row '+index+': '+String(restoreError&&restoreError.message||restoreError));}
       });
       throw kanwilRecoveryErrorV1_('KANWIL_CANCELLATION_RECOVERY_REQUIRED',error,recoveryFailures);
@@ -1310,7 +1320,7 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
         validation_errors_json:previous.errors,validation_warnings_json:previous.warnings,
         review_state:previous.review,state:previous.state,revision:previous.revision,
         payload_sha256:previous.hash,updated_at:previous.updated}).forEach(([key,value])=>{
-          try{sheets.staging.getRange(index+1,h[key]+1).setValue(value);}
+          try{kanwilRestoreCellV1_(sheets.staging,index+1,h[key]+1,value,'revision '+key);}
           catch(restoreError){recoveryFailures.push(key+': '+String(restoreError&&restoreError.message||restoreError));}
         });
       throw kanwilRecoveryErrorV1_('KANWIL_REVISION_RECOVERY_REQUIRED',error,recoveryFailures);
@@ -1473,7 +1483,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
         catch(recordRollbackError){recoveryFailures.push('record row: '+String(recordRollbackError&&recordRollbackError.message||recordRollbackError));}
       }
       [[h.review_state,previous.review],[h.state,previous.state],[h.updated_at,previous.updated]].forEach(([column,value])=>{
-        try{sheets.staging.getRange(index+1,column+1).setValue(value);}
+        try{kanwilRestoreCellV1_(sheets.staging,index+1,column+1,value,'review/commit staging column '+column);}
         catch(restoreError){recoveryFailures.push('staging column '+column+': '+String(restoreError&&restoreError.message||restoreError));}
       });
       throw kanwilRecoveryErrorV1_('KANWIL_REVIEW_TRANSACTION_RECOVERY_REQUIRED',error,recoveryFailures);
@@ -1552,7 +1562,7 @@ function commitKanwilApplication(stagingId,reason){
         try{sheets.staging.getRange(index+1,column+1).setValue(value);}
         catch(restoreError){recoveryFailures.push('staging column '+column+': '+String(restoreError&&restoreError.message||restoreError));}
       });
-      try{sheets.staging.getRange(index+1,h.updated_at+1).setValue(previousUpdatedAt);}
+      try{kanwilRestoreCellV1_(sheets.staging,index+1,h.updated_at+1,previousUpdatedAt,'commit updated_at');}
       catch(timestampRestoreError){recoveryFailures.push('staging updated_at: '+String(timestampRestoreError&&timestampRestoreError.message||timestampRestoreError));}
       throw kanwilRecoveryErrorV1_('KANWIL_COMMIT_RECOVERY_REQUIRED',error,recoveryFailures);
     }
