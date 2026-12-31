@@ -114,11 +114,11 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
         if (cell.words !== undefined && (!Array.isArray(cell.words) || cell.words.length > 2000)) fail();
         if (cell.reviewFlags !== undefined && (!Array.isArray(cell.reviewFlags) || cell.reviewFlags.length > 100 || cell.reviewFlags.some(x => typeof x !== 'string' || x.length > 120))) fail();
         if (cell.cellStatus !== undefined && !['CAPTURED','EMPTY','REVIEW'].includes(cell.cellStatus)) fail();
-        if (cell.meanConfidence !== undefined && cell.meanConfidence !== null && (!Number.isFinite(cell.meanConfidence) || cell.meanConfidence < 0 || cell.meanConfidence > 1)) fail();
+        if (cell.meanConfidence !== undefined && cell.meanConfidence !== null && (!Number.isFinite(cell.meanConfidence) || cell.meanConfidence < 0 || cell.meanConfidence > 100)) fail();
         if (cell.words !== undefined) cell.words.forEach(word => {
           obj(word,['text','confidence','bbox'],2048,false);
           str(word.text,0,500,false);
-          if (word.confidence !== undefined && word.confidence !== null && (!Number.isFinite(word.confidence) || word.confidence < 0 || word.confidence > 1)) fail();
+          if (word.confidence !== undefined && word.confidence !== null && (!Number.isFinite(word.confidence) || word.confidence < 0 || word.confidence > 100)) fail();
           if (word.bbox !== undefined && word.bbox !== null) {
             obj(word.bbox,['x0','y0','x1','y1'],256,false);
             ['x0','y0','x1','y1'].forEach(k => { if (word.bbox[k] !== undefined && !Number.isFinite(word.bbox[k])) fail(); });
