@@ -559,9 +559,13 @@ function listKanwilApplications(filters){
   if(values.length<2){kanwilAuditSensitiveReadV1_('KANWIL_STAGING',0,0,f);return {ok:true,rows:[]};}
   const files=kanwilRowsAsObjectsV1_(sheets.files).filter(file=>scopedBatchIds.has(String(file.batch_id||'')));
   const fileById=new Map(files.map(file=>[String(file.file_id||''),file]));
-  const status=String(f.state||'').trim().toUpperCase(),limit=Math.min(200,Math.max(1,Number(f.limit)||100));
+  const status=String(f.state||'').trim().toUpperCase();
+  const rawLimit=f.limit===undefined||f.limit===null||String(f.limit).trim()===''?100:Number(f.limit);
+  if(!Number.isSafeInteger(rawLimit)||rawLimit<1||rawLimit>200)throw new Error('KANWIL_STAGING_PAGE_LIMIT_INVALID');
+  const limit=rawLimit;
   const rows=values.slice(1).filter(r=>r[h.staging_id]&&(status?String(r[h.state]).toUpperCase()===status:!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())))
     .slice(-limit).reverse().map(r=>{
+      kanwilAssertStagingScopeV1_(sheets,r,h);
       const evidence=JSON.parse(String(r[h.field_evidence_json]||'{}')),file=fileById.get(String(r[h.file_id]||''))||{};
       const normalized=JSON.parse(String(r[h.normalized_values_json]||'{}'));
       let duplicateTrace=evidence.duplicateTrace||null;
