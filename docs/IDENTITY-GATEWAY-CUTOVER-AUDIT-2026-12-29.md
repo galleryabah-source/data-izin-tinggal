@@ -350,3 +350,13 @@ No production deployment, OAuth Script Properties, deployment access settings, o
 - Implementation commit: `e2bfcb3419a13818df7f4e341ecfa9b886f6da2a`; test commit: `63d3f79db66801a34a60b060cf92a0a9b669c46b`; package test registration: `74ebc1c14f15bb983f8908271ce0a141ba6e9972`.
 - The parser check is a source-level import-integrity control. It does not replace row-schema validation, duplicate detection, transaction rollback, or authorization.
 - Latest workflow status must be checked against the final branch head before claiming CI success. No production deployment or canonical dataset mutation was performed.
+
+
+## 2026-12-31 follow-up — Kanwil source-evidence RPC contract alignment
+
+- Cross-layer review compared the Kanwil browser parsers (`KanwilPermitContract.js` and `KanwilXlsxAdapter.js`), the `saveKanwilImportBatch` RPC argument contract, and `saveKanwilImportBatch` server persistence.
+- Found a concrete contract mismatch: the RPC allowlist accepted stale `sourceRowManifestSha256`/`rows` evidence fields, while the active CSV/XLSX parsers and persistence path use `sourceRowNumbers` (and XLSX additionally supplies `measurement`, `sheetName`, and `headerRowNumber`). Because the dispatcher rejects unknown object keys, valid tabular import payloads could fail before reaching the persistence handler.
+- Updated the RPC contract to accept the actual parser evidence shape and validate evidence version, exact source/parsed row counts, source row number array length, positive integer row identities, and row-by-row alignment with submitted records. XLSX metadata fields are validated when supplied. Tabular CSV/EXCEL imports now require evidence at the dispatcher boundary; screenshot/camera flows may omit tabular evidence.
+- Added positive and negative regression cases to `gas/identity-gateway-argument-contract.test.js`, covering CSV, XLSX, screenshot, row-number mismatch, count mismatch, and the obsolete evidence shape.
+- Implementation commit: `20839a6bf83dad0af8f0973face646448c1ee27a`; regression test commit: `af3ad74e34d327aac601de99d3103f4d0923b502`.
+- This is source-level contract alignment only. The repository workflow has not yet returned a run for the latest head; no live Kanwil import, staging spreadsheet, Drive archive, canonical dataset, or production deployment was changed.
