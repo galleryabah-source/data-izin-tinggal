@@ -877,6 +877,40 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
     if(id&&linkedStages.length===1&&String(row.batch_id)!==String(linkedStages[0].batch_id||''))
       add('P0','AUDIT_BATCH_STAGING_MISMATCH','audit',row.audit_id,'Audit batch_id does not match its globally resolved staging row batch_id.','Preserve audit and staging evidence; resolve the cross-batch identity conflict with owner approval.');
   });
+  const recordIds=new Map();
+  (records||[]).forEach(row=>{
+    const id=String(row.record_id||'');
+    if(!id)add('P0','RECORD_ID_MISSING','record',row.source_staging_id||batchId,'A committed record has no record_id.','Freeze downstream use and reconcile the final record against its source staging row and commit evidence.');
+    else if(recordIds.has(id))add('P0','DUPLICATE_RECORD_ID','record',id,'record_id is reused by more than one final-record row.','Freeze downstream use of both rows and resolve the identity collision from immutable commit evidence.');
+    else recordIds.set(id,String(row.source_staging_id||''));
+  });
+  const eventIds=new Map();
+  (events||[]).forEach(row=>{
+    const id=String(row.event_id||'');
+    if(!id)add('P0','EVENT_ID_MISSING','event',row.staging_id||batchId,'A lifecycle event has no event_id.','Preserve the event row and verify its correlation and sequence evidence before repair.');
+    else if(eventIds.has(id))add('P0','DUPLICATE_EVENT_ID','event',id,'event_id is reused by more than one lifecycle event.','Preserve both event rows and resolve the collision without rewriting audit history.');
+    else eventIds.set(id,String(row.staging_id||''));
+  });
+  const auditIds=new Map();
+  (audit||[]).forEach(row=>{
+    const id=String(row.audit_id||'');
+    if(!id)add('P0','AUDIT_ID_MISSING','audit',row.staging_id||batchId,'An audit row has no audit_id.','Preserve the audit row and verify its correlation and actor evidence before repair.');
+    else if(auditIds.has(id))add('P0','DUPLICATE_AUDIT_ID','audit',id,'audit_id is reused by more than one audit row.','Preserve both audit rows and resolve the identity collision without deleting evidence.');
+    else auditIds.set(id,String(row.staging_id||''));
+  });
+  const eventSequences=new Map();
+  (events||[]).forEach(row=>{
+    const stageId=String(row.staging_id||'');
+    if(!stageId)return;
+    const seq=Number(row.event_sequence);
+    if(!Number.isSafeInteger(seq)||seq<1){
+      if(globalStagesById.has(stageId))add('P0','EVENT_SEQUENCE_INVALID','event',row.event_id,'Lifecycle event sequence is missing or invalid.','Preserve the event and reconstruct sequence only from verified chronological and correlation evidence.');
+      return;
+    }
+    const key=stageId+'::'+seq;
+    if(eventSequences.has(key))add('P0','EVENT_SEQUENCE_DUPLICATE','event',row.event_id,'A staging lifecycle stream contains duplicate event_sequence '+seq+'.','Freeze lifecycle transitions and compare all event and audit rows before controlled repair.');
+    else eventSequences.set(key,String(row.event_id||''));
+  });
   const batchRecords=(records||[]).filter(row=>stageById.has(String(row.source_staging_id||'')));
   const recordsByStage=new Map();
   (records||[]).forEach(row=>{
