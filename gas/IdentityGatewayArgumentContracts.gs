@@ -314,6 +314,12 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     case 'reconcileKanwilBatch':
     case 'inspectKanwilRecovery':
       exact(1); str(args[0],1,80,false); return;
+    case 'requestKanwilRecoveryPlanApproval':
+      exact(2); str(args[0],1,80,false); kanwilReason(args[1]); return;
+    case 'approveKanwilRecoveryPlan':
+      exact(4); str(args[0],1,80,false); str(args[1],1,120,false);
+      str(args[2],64,64,false); if(!/^[a-f0-9]{64}$/i.test(args[2])) fail();
+      kanwilReason(args[3]); return;
     case 'cancelKanwilIncompleteEntriesV1':
       exact(1); kanwilReason(args[0]); return;
     case 'permanentlyDeleteKanwilUatSampleV1':
