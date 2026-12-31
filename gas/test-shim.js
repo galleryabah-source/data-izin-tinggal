@@ -2512,7 +2512,7 @@ assert(kanwilPersistenceSource.includes("!/^\\d{4}-\\d{2}$/.test(month)"),'Kanwi
 assert(kanwilPersistenceSource.includes("!/^\\d{4}$/.test(year)"),'Kanwil YEAR filter accepts four-digit year input');
 assert(kanwilPersistenceSource.includes('record_revision:Number(record.current_revision||0)'),'Kanwil workspace exposes the current revision number for optimistic record correction');
 assert(kanwilPersistenceSource.includes('if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow])'),'Approved Kanwil correction updates the existing finalized record instead of creating a duplicate');
-assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
+assert(kanwilEntryHtml.includes("kanwilRpcV1('getKanwilWorkspaceDataV1',kanwilWorkspaceFilters())"),'Kanwil workspace UI calls protected finalized-record analytics API through Identity Gateway');
 
 assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1_()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
 
