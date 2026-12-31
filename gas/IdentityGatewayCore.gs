@@ -268,18 +268,29 @@ function identityGatewayFindUserByEmailV1_(email) {
   const headers = values[0].map(String);
   const required = ['user_id','email','display_name','role','status'];
   if (required.some(column => headers.indexOf(column) < 0)) throw new Error('USERS_SCHEMA_INVALID');
+  const userIdIndex = headers.indexOf('user_id');
   const emailIndex = headers.indexOf('email');
+  const displayNameIndex = headers.indexOf('display_name');
+  const roleIndex = headers.indexOf('role');
   const statusIndex = headers.indexOf('status');
   const matches = values.slice(1).filter(row => String(row[emailIndex] || '').trim().toLowerCase() === email);
   if (matches.length > 1) throw new Error('USER_EMAIL_AMBIGUOUS');
   if (!matches.length) return null;
   const row = matches[0];
+  const userId = String(row[userIdIndex] || '').trim();
+  const role = String(row[roleIndex] || '').trim().toUpperCase();
+  const status = String(row[statusIndex] || '').trim().toUpperCase();
+  if (!userId || !role || !['ACTIVE','INACTIVE'].includes(status)) {
+    throw new Error('USER_IDENTITY_RECORD_INVALID');
+  }
+  const userIdMatches = values.slice(1).filter(candidate => String(candidate[userIdIndex] || '').trim() === userId);
+  if (userIdMatches.length !== 1) throw new Error('USER_IDENTITY_ID_AMBIGUOUS');
   return {
-    userId: String(row[headers.indexOf('user_id')] || ''),
+    userId,
     email,
-    displayName: String(row[headers.indexOf('display_name')] || ''),
-    role: String(row[headers.indexOf('role')] || '').toUpperCase(),
-    status: String(row[statusIndex] || '').toUpperCase()
+    displayName: String(row[displayNameIndex] || ''),
+    role,
+    status
   };
 }
 
