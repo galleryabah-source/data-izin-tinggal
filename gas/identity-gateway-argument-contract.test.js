@@ -69,6 +69,23 @@ rejected('verifyBackupRecoverySnapshotV1', ['PASSPORT_SERVICE_MONTHLY', 'short']
 const kanwilPayload = { submissionId: 'submission-1234567890', values: { nomor_permohonan: 'KW-001', nama: 'Pemohon Uji' } };
 accepted('getKanwilEntryStatus', []);
 accepted('saveKanwilApplication', [kanwilPayload]);
+
+const kanwilImportFile = { name: 'kanwil.csv', sha256: 'a'.repeat(64), size: 10, mime: 'text/csv', base64Data: 'YWJjZGVmZ2hpamts' };
+const kanwilImportRecords = [{ sourceRowNumber: 2, values: { nomor_permohonan: 'KW-001' } }, { sourceRowNumber: 4, values: { nomor_permohonan: 'KW-002' } }];
+const kanwilImportEvidence = {
+  version: 'KANWIL_SOURCE_ROW_EVIDENCE_V1',
+  sourceDataRowCount: 2,
+  parsedRecordCount: 2,
+  sourceRowNumbers: [2, 4],
+  measurement: 'NON_EMPTY_LOGICAL_DATA_ROWS_AFTER_HEADER'
+};
+accepted('saveKanwilImportBatch', [{ sourceChannel: 'CSV', sourceFile: kanwilImportFile, records: kanwilImportRecords, sourceEvidence: kanwilImportEvidence }]);
+accepted('saveKanwilImportBatch', [{ sourceChannel: 'EXCEL', sourceFile: Object.assign({}, kanwilImportFile, { name: 'kanwil.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), records: kanwilImportRecords, sourceEvidence: Object.assign({}, kanwilImportEvidence, { sheetName: 'Data', headerRowNumber: 1, measurement: 'NON_EMPTY_WORKSHEET_ROWS_AFTER_HEADER' }) }]);
+accepted('saveKanwilImportBatch', [{ sourceChannel: 'SCREENSHOT', sourceFile: Object.assign({}, kanwilImportFile, { name: 'kanwil.png', mime: 'image/png' }), records: kanwilImportRecords }]);
+rejected('saveKanwilImportBatch', [{ sourceChannel: 'CSV', sourceFile: kanwilImportFile, records: kanwilImportRecords, sourceEvidence: Object.assign({}, kanwilImportEvidence, { sourceRowNumbers: [2, 3] }) }]);
+rejected('saveKanwilImportBatch', [{ sourceChannel: 'CSV', sourceFile: kanwilImportFile, records: kanwilImportRecords, sourceEvidence: Object.assign({}, kanwilImportEvidence, { sourceDataRowCount: 3 }) }]);
+rejected('saveKanwilImportBatch', [{ sourceChannel: 'CSV', sourceFile: kanwilImportFile, records: kanwilImportRecords, sourceEvidence: { version: 'KANWIL_SOURCE_ROW_EVIDENCE_V1', sourceDataRowCount: 2, parsedRecordCount: 2, sourceRowManifestSha256: 'b'.repeat(64), rows: [] } }]);
+
 rejected('saveKanwilApplication', [Object.assign({}, kanwilPayload, { injected: true })]);
 accepted('listKanwilApplications', [{ state: 'REVIEW_REQUIRED', limit: 50 }]);
 rejected('listKanwilApplications', [{ state: 'REVIEW_REQUIRED', userId: 'spoofed' }]);
