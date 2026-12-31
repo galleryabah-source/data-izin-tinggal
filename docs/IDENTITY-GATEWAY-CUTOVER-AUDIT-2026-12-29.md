@@ -371,3 +371,28 @@ No production deployment, OAuth Script Properties, deployment access settings, o
 - Added `gas/kanwil-rollback-verification-contract.test.js` and registered it first in `npm test`. The test exercises successful multi-sheet rollback, continued rollback after one sheet fails, and import recovery error signaling.
 - Implementation commit: `5e691eda57541b22c0262f7677eba0c77622165b`; regression test: `e4c568fa390632760a75c4285ec6936e7ec2f99e`; test registration: `ea8bab8e38355f8c3a84aa355e8206643519132b`.
 - Source-level limitation: this helper still relies on append-only writes and last-row checkpoints under the Apps Script lock. It is not a database transaction, and live fault-injection tests against the actual Kanwil staging spreadsheet and Drive folder remain outstanding. No UAT or production storage was modified.
+
+
+## Kanwil transaction recovery hardening — 2026-12-31
+
+The Kanwil staging transaction paths now surface rollback and row-restoration failures instead of suppressing them. The shared recovery error formatter preserves the initiating failure and appends every observed recovery failure.
+
+Covered write paths:
+- Manual application intake
+- Batch reconciliation
+- Owner cancellation of incomplete entries
+- Application revision
+- Review / approval / rejection (including committed-record row restoration)
+- Final commit
+
+A successful append rollback is reported distinctly as `*_WRITE_FAILED_ROLLED_BACK`; an unconfirmed rollback or cell restoration is reported as `*_RECOVERY_REQUIRED` with recovery details. The helper continues attempting rollback across all checkpointed sheets and verifies each resulting row count.
+
+Regression coverage is registered in `npm test` via `gas/kanwil-transaction-recovery-contract.test.js`. This is a source-contract test; it does not establish Apps Script runtime atomicity or Drive/Sheets fault-injection behavior.
+
+## Remaining Kanwil runtime gates
+
+- Execute controlled staging fault-injection for each transaction path, including failures during row restoration.
+- Verify concurrent retries and duplicate-key conflicts under Apps Script ScriptLock.
+- Verify Drive archive cleanup and sheet rollback together under injected failures.
+- Confirm latest-head CI and inspect its job results before treating source changes as validated.
+- Production cutover remains HOLD; no canonical monthly dataset or production Script Properties were changed by this work.
