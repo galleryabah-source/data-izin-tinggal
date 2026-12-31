@@ -288,7 +288,24 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
       str(args[0].sourceFile.base64Data,1,14000000,false);
       if (!Array.isArray(args[0].records) || args[0].records.length < 1 || args[0].records.length > 500) fail();
       if (JSON.stringify(args[0].records).length > 12000000) fail();
-      obj(args[0].sourceEvidence,['version','sourceDataRowCount','parsedRecordCount','sourceRowManifestSha256','rows'],2000000,true);
+      const channel = String(args[0].sourceChannel || '').toUpperCase();
+      const evidence = args[0].sourceEvidence;
+      if (['CSV','EXCEL'].includes(channel)) {
+        obj(evidence,['version','sourceDataRowCount','parsedRecordCount','sourceRowNumbers','measurement','sheetName','headerRowNumber'],2000000,false);
+        if (evidence.version !== 'KANWIL_SOURCE_ROW_EVIDENCE_V1') fail();
+        if (!Number.isSafeInteger(evidence.sourceDataRowCount) || evidence.sourceDataRowCount !== args[0].records.length) fail();
+        if (!Number.isSafeInteger(evidence.parsedRecordCount) || evidence.parsedRecordCount !== args[0].records.length) fail();
+        if (!Array.isArray(evidence.sourceRowNumbers) || evidence.sourceRowNumbers.length !== args[0].records.length) fail();
+        evidence.sourceRowNumbers.forEach((rowNumber,index) => {
+          if (!Number.isSafeInteger(rowNumber) || rowNumber < 1) fail();
+          if (Number(args[0].records[index] && args[0].records[index].sourceRowNumber) !== rowNumber) fail();
+        });
+        if (evidence.measurement !== undefined) str(evidence.measurement,1,120,false);
+        if (evidence.sheetName !== undefined) str(evidence.sheetName,1,120,false);
+        if (evidence.headerRowNumber !== undefined && (!Number.isSafeInteger(evidence.headerRowNumber) || evidence.headerRowNumber < 1)) fail();
+      } else if (evidence !== undefined && evidence !== null) {
+        obj(evidence,['version','sourceDataRowCount','parsedRecordCount','sourceRowNumbers','measurement','sheetName','headerRowNumber'],2000000,false);
+      }
       return;
     case 'listKanwilApplications':
       exact(1); kanwilFilters(args[0],['state','limit'],1024); return;
