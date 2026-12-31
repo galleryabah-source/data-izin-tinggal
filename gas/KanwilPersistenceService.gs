@@ -636,6 +636,13 @@ function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,allStaging,records,ev
 function kanwilBuildBatchReconciliationV1_(batch,files,staging,records,events,revisions,audit){
   const batchId=String(batch.batch_id||''),fileRows=(files||[]).filter(row=>String(row.batch_id||'')===batchId);
   const stageRows=(staging||[]).filter(row=>String(row.batch_id||'')===batchId);
+  const globalFileIdCounts=new Map(),globalFileContentCounts=new Map();
+  (files||[]).forEach(row=>{
+    const fileId=String(row.file_id||'');
+    if(fileId)globalFileIdCounts.set(fileId,(globalFileIdCounts.get(fileId)||0)+1);
+    const digest=String(row.source_file_sha256||'').toLowerCase(),parser=String(row.parser_version||'');
+    if(digest&&parser){const key=digest+'|'+parser;globalFileContentCounts.set(key,(globalFileContentCounts.get(key)||0)+1);}
+  });
   const stageIds=new Set(),duplicateStagingIds=[];
   stageRows.forEach(row=>{const id=String(row.staging_id||'');if(stageIds.has(id))duplicateStagingIds.push(id);stageIds.add(id);});
   const fileIds=new Set(fileRows.map(row=>String(row.file_id||'')));
@@ -654,6 +661,14 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records,events,re
   if(fileRows.length!==Math.max(0,Number(batch.file_count)||0))mismatches.push({code:'FILE_COUNT_MISMATCH',expected:Number(batch.file_count)||0,observed:fileRows.length});
   if(stageRows.length!==Math.max(0,Number(batch.record_count)||0))mismatches.push({code:'BATCH_RECORD_COUNT_MISMATCH',expected:Number(batch.record_count)||0,observed:stageRows.length});
   if(sourceRowsExpected!==stageRows.length)mismatches.push({code:'SOURCE_TO_STAGING_COUNT_MISMATCH',expected:sourceRowsExpected,observed:stageRows.length});
+  fileRows.forEach(file=>{
+    const fileId=String(file.file_id||''),digest=String(file.source_file_sha256||'').toLowerCase(),parser=String(file.parser_version||'');
+    if(!fileId||(globalFileIdCounts.get(fileId)||0)!==1)
+      mismatches.push({code:'FILE_ID_NOT_GLOBALLY_UNIQUE',fileId:fileId||'(blank)',observed:globalFileIdCounts.get(fileId)||0});
+    if(digest&&parser&&(globalFileContentCounts.get(digest+'|'+parser)||0)!==1)
+      mismatches.push({code:'DUPLICATE_SOURCE_FILE_IDENTITY',fileId,sourceFileSha256:digest,parserVersion:parser,
+        observed:globalFileContentCounts.get(digest+'|'+parser)});
+  });
   fileRows.forEach(file=>{
     const fileStages=stageRows.filter(row=>String(row.file_id||'')===String(file.file_id||''));
     const observed=fileStages.length;
