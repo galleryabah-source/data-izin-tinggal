@@ -115,4 +115,11 @@ assert.ok(commitBody.includes('KANWIL_STAGING_ALREADY_HAS_FINAL_RECORD'), 'commi
 assert.ok(commitBody.includes('KANWIL_DUPLICATE_APPLICATION_NUMBER'), 'commit must enforce final application-number uniqueness');
 assert.ok(source.includes('KANWIL_EVENT_SEQUENCE_GAP_OR_DUPLICATE'), 'committed history verification must reject event sequence gaps and duplicates');
 assert.ok(source.includes('KANWIL_COMMIT_AUDIT_CORRELATION_MISMATCH'), 'committed history verification must bind terminal event to one audit row');
+const recoveryStart=source.indexOf('function kanwilBuildRecoveryInspectionV1_(');
+const recoveryEnd=source.indexOf('\nfunction ',recoveryStart+1);
+assert.ok(recoveryStart>=0&&recoveryEnd>recoveryStart,'recovery inspection builder must exist');
+const recoveryBody=source.slice(recoveryStart,recoveryEnd);
+for(const code of ['DUPLICATE_RECORD_ID','RECORD_ID_MISSING','DUPLICATE_EVENT_ID','EVENT_ID_MISSING','DUPLICATE_AUDIT_ID','AUDIT_ID_MISSING','EVENT_SEQUENCE_INVALID','EVENT_SEQUENCE_DUPLICATE'])
+  assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
+
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
