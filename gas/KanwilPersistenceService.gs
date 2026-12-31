@@ -832,6 +832,8 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
     }
   });
   const allStageIds=new Set((staging||[]).map(row=>String(row.staging_id||'')).filter(Boolean));
+  const globalStagesById=new Map();
+  (staging||[]).forEach(row=>{const id=String(row.staging_id||'');if(!id)return;const list=globalStagesById.get(id)||[];list.push(row);globalStagesById.set(id,list);});
   const batchRevisions=(revisions||[]).filter(row=>{
     const stage=stageById.get(String(row.staging_id||''));return !!stage;
   });
@@ -853,24 +855,30 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
   (events||[]).forEach(row=>{
     const id=String(row.staging_id||''),stage=stageById.get(id);
     if(id&&!allStageIds.has(id))add('P1','EVENT_STAGING_ORPHAN','event',row.event_id,'Lifecycle event references a missing staging_id.','Retain the event as evidence and investigate the missing staging row; do not synthesize a replacement.');
-    if(stage&&String(row.batch_id||'')&&String(row.batch_id)!==String(stage.batch_id||''))
-      add('P0','EVENT_BATCH_STAGING_MISMATCH','event',row.event_id,'Lifecycle event batch_id does not match its staging row batch_id.','Preserve the event and staging evidence; resolve the cross-batch identity conflict with owner approval.');
+    const linkedStages=globalStagesById.get(id)||[];
+    if(id&&linkedStages.length>1)add('P0','EVENT_STAGING_ID_AMBIGUOUS','event',row.event_id,'Lifecycle event staging_id resolves to multiple staging rows.','Preserve all evidence and resolve the duplicate staging identity before any repair.');
+    if(id&&String(row.batch_id||'')&&linkedStages.length===1&&String(row.batch_id)!==String(linkedStages[0].batch_id||''))
+      add('P0','EVENT_BATCH_STAGING_MISMATCH','event',row.event_id,'Lifecycle event batch_id does not match its globally resolved staging row batch_id.','Preserve the event and staging evidence; resolve the cross-batch identity conflict with owner approval.');
     if(String(row.to_state||'')==='COMMITTED'&&!String(row.record_id||''))
       add('P0','COMMIT_EVENT_RECORD_MISSING','event',row.event_id,'COMMIT event has no record_id.','Block further finalization and reconcile the event with records and audit history.');
   });
   (audit||[]).filter(row=>String(row.batch_id||'')===batchId).forEach(row=>{
-    const id=String(row.staging_id||'');
+    const id=String(row.staging_id||''),linkedStages=globalStagesById.get(id)||[];
     if(id&&!allStageIds.has(id))add('P1','AUDIT_STAGING_ORPHAN','audit',row.audit_id,'Audit row references a missing staging_id.','Preserve audit evidence and investigate the referenced identity; do not rewrite audit history.');
+    if(id&&linkedStages.length>1)add('P0','AUDIT_STAGING_ID_AMBIGUOUS','audit',row.audit_id,'Audit staging_id resolves to multiple staging rows.','Preserve audit history and resolve the duplicate staging identity before any repair.');
+    if(id&&linkedStages.length===1&&String(row.batch_id)!==String(linkedStages[0].batch_id||''))
+      add('P0','AUDIT_BATCH_STAGING_MISMATCH','audit',row.audit_id,'Audit batch_id does not match its globally resolved staging row batch_id.','Preserve audit and staging evidence; resolve the cross-batch identity conflict with owner approval.');
   });
   const batchRecords=(records||[]).filter(row=>stageById.has(String(row.source_staging_id||'')));
   const recordsByStage=new Map();
   (records||[]).forEach(row=>{
     const id=String(row.source_staging_id||'');
+    const linkedStages=globalStagesById.get(id)||[];
     if(id&&!allStageIds.has(id))add('P1','RECORD_STAGING_ORPHAN','record',row.record_id,'Committed record references a missing staging_id.','Do not delete the record; verify the original approval and commit evidence with the owner.');
+    if(id&&linkedStages.length>1)add('P0','RECORD_STAGING_ID_AMBIGUOUS','record',row.record_id,'Record source_staging_id resolves to multiple staging rows.','Freeze downstream use and resolve the duplicate staging identity before any repair.');
+    if(id&&String(row.batch_id||'')&&linkedStages.length===1&&String(row.batch_id)!==String(linkedStages[0].batch_id||''))
+      add('P0','RECORD_BATCH_STAGING_MISMATCH','record',row.record_id,'Final record batch_id does not match its globally resolved source staging batch_id.','Freeze downstream use and resolve the cross-batch link against the commit event and audit evidence.');
     if(stageById.has(id)){
-      const stage=stageById.get(id);
-      if(String(row.batch_id||'')&&String(row.batch_id)!==String(stage.batch_id||''))
-        add('P0','RECORD_BATCH_STAGING_MISMATCH','record',row.record_id,'Final record batch_id does not match its source staging batch_id.','Freeze downstream use and resolve the cross-batch link against the commit event and audit evidence.');
       const list=recordsByStage.get(id)||[];list.push(row);recordsByStage.set(id,list);
     }
   });
