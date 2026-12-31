@@ -9,6 +9,7 @@ const now = Date.now();
 const token = 'session-token-for-runtime-contract';
 const digest = crypto.createHash('sha256').update(token,'utf8').digest('base64url');
 let onLockWait = null;
+let auditFailureMode = null;
 const sheets = {
   IDENTITY_SESSIONS: { values: [
     ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
@@ -42,7 +43,7 @@ const context={
  ScriptApp:{getScriptId:()=>'production-script-project-id-123456789'},
  SHEETS:{USERS:'USERS',PERMISSIONS:'PERMISSIONS',AUDIT_LOG:'AUDIT_LOG'},
  getDb_:()=>({getSheetByName:sheet}),
- appendAudit_:(action,dataset,batch,affected,status,details,eventId)=>{sheets.AUDIT_LOG.values.push([eventId,new Date().toISOString(),'admin@example.gov.id',action,dataset,batch,affected,status,details]);},
+ appendAudit_:(action,dataset,batch,affected,status,details,eventId)=>{if(auditFailureMode==='throw_before_write')throw new Error('SIMULATED_AUDIT_WRITE_FAILURE');sheets.AUDIT_LOG.values.push([eventId,new Date().toISOString(),'admin@example.gov.id',action,dataset,batch,affected,status,details]);if(auditFailureMode==='write_then_throw')throw new Error('SIMULATED_AUDIT_ACK_FAILURE');},
  ensureDailyPermissionMigration_:()=>{},
  ensureBackOfficePermissionMigration_:()=>{},
  getRolePermissions_:()=>{throw new Error('LEGACY_PERMISSION_MIGRATION_MUST_NOT_RUN');},
@@ -282,7 +283,27 @@ assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.strin
  assert.equal(sheets.USERS.values.filter(row=>row[0]==='user-3')[0][3],'AUDITOR','role mutation is persisted');
  assert.equal(sheets.USERS.values.filter(row=>row[0]==='user-3')[0][4],'DISABLED','status mutation is persisted');
  assert(sheets.IDENTITY_SESSIONS.values.filter(row=>row[1]==='user-3').every(row=>Boolean(row[6])),'all prior sessions are persisted as revoked');
+ assert.equal(sheets.AUDIT_LOG.values.filter(row=>row[3]==='USER_LIFECYCLE_UPDATE'&&row[8].includes('user-3')).length,1,'successful lifecycle mutation persists exactly one audit event');
  assert.throws(()=>vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-1','INACTIVE','VIEWER')",context),/USER_SELF_MUTATION_FORBIDDEN/,'administrator cannot mutate own account through routine lifecycle path');
  assert.throws(()=>vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-3','ACTIVE','ADMIN')",context),/USER_ROLE_INVALID/,'routine lifecycle mutation cannot grant ADMIN');
+ // A conclusively absent lifecycle audit event compensates both user and sessions.
+ sheets.USERS.values.push(['user-4','audit-fail@example.gov.id','Audit Fail','VIEWER','ACTIVE','','','','']);
+ const auditFailDigest=crypto.createHash('sha256').update('lifecycle-audit-fail','utf8').digest('base64url');
+ sheets.IDENTITY_SESSIONS.values.push([auditFailDigest,'user-4','audit-fail@example.gov.id','google-subject-fail',issued,expires,'','']);
+ const beforeAuditFailUsers=sheets.USERS.values.find(row=>row[0]==='user-4').slice();
+ auditFailureMode='throw_before_write';
+ assert.throws(()=>vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-4','DISABLED','AUDITOR')",context),/USER_LIFECYCLE_AUDIT_NOT_PERSISTED/,'missing lifecycle audit event rejects the mutation');
+ auditFailureMode=null;
+ const restoredAuditFailUser=sheets.USERS.values.find(row=>row[0]==='user-4');
+ assert.deepEqual(restoredAuditFailUser,beforeAuditFailUsers,'missing audit event restores original user row');
+ assert.equal(sheets.IDENTITY_SESSIONS.values.find(row=>row[1]==='user-4')[6],'','missing audit event restores prior active session state');
+ // If append acknowledgement is lost after persistence, readback must recognize the event and retain the mutation.
+ sheets.USERS.values.push(['user-5','audit-ack@example.gov.id','Audit Ack','VIEWER','ACTIVE','','','','']);
+ auditFailureMode='write_then_throw';
+ const ackResult=vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-5','INACTIVE','AUDITOR')",context);
+ auditFailureMode=null;
+ assert.equal(ackResult.status,'INACTIVE','persisted audit event is verified despite append acknowledgement failure');
+ assert.equal(sheets.AUDIT_LOG.values.filter(row=>row[3]==='USER_LIFECYCLE_UPDATE'&&row[8].includes('user-5')).length,1,'audit acknowledgement recovery preserves exactly one event');
+
 
 console.log('Identity Gateway session runtime contract passed.');
