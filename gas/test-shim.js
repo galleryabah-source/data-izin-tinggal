@@ -2124,7 +2124,7 @@ const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSourceSou
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]
 });
 const kanwilReconBatch={batch_id:'B1',file_count:1,record_count:2};
-const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_row_count:2}];
+const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_file_sha256:'a'.repeat(64),parser_version:'parser-v1',parsed_record_count:2,source_row_count:2}];
 const kanwilReconStage=[
  {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'},
  {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',revision:1,payload_sha256:'H2',validation_errors_json:'[]'}
@@ -2139,6 +2139,15 @@ assert(kanwilReconMismatch.status==='MISMATCH'&&kanwilReconMismatch.mismatches.s
 const kanwilReconOrphan=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,
  [{...kanwilReconStage[0],file_id:''},kanwilReconStage[1]],kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconOrphan.mismatches.some(x=>x.code==='STAGING_FILE_REFERENCE_ORPHAN'),'Kanwil batch reconciliation detects staged rows without a source file reference');
+const kanwilDuplicateFileIdRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ kanwilReconBatch,[...kanwilReconFiles,{batch_id:'B2',file_id:'F1',source_file_sha256:'b'.repeat(64),parser_version:'parser-v2'}],
+ kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilDuplicateFileIdRecon.mismatches.some(x=>x.code==='FILE_ID_NOT_GLOBALLY_UNIQUE'),'Kanwil reconciliation detects file_id reuse across batches');
+const kanwilDuplicateFileContentRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ kanwilReconBatch,[...kanwilReconFiles,{batch_id:'B2',file_id:'F2',source_file_sha256:'a'.repeat(64),parser_version:'parser-v1'}],
+ kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilDuplicateFileContentRecon.mismatches.some(x=>x.code==='DUPLICATE_SOURCE_FILE_IDENTITY'),'Kanwil reconciliation detects repeated source hash and parser identity across batches');
+
 
 const kanwilEvidenceFile={batch_id:'B2',file_id:'F2',source_file_sha256:'a'.repeat(64),parser_version:'parser-v2',
  source_data_row_count:2,parsed_record_count:2,source_row_count:2,source_row_manifest_sha256:'010203',source_evidence_status:'CLIENT_ATTESTED'};
