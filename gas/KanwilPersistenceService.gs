@@ -640,6 +640,14 @@ function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,allStaging,records,ev
           add('FINAL_RECORD_PAYLOAD_HASH_MISMATCH',id,'Canonical final record payload does not match the approved staging payload hash.');
         if(finalPayload&&kanwilApplicationNumberKeyV1_(record.application_number)!==kanwilApplicationNumberKeyV1_(finalPayload.nomor_permohonan))
           add('FINAL_RECORD_APPLICATION_NUMBER_MISMATCH',id,'Final record application number does not match its canonical payload.');
+        const approvalType=String(terminal.event_type||'')==='REVISE_COMMIT'?'REVISE_APPROVE':
+          (String(terminal.event_type||'')==='OWNER_OVERRIDE_COMMIT'?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE');
+        const approvals=stageEvents.filter(row=>String(row.event_type||'')===approvalType&&
+          String(row.to_state||'')==='APPROVED'&&Number(row.revision)===revision&&
+          String(row.payload_sha256||'')===String(stage.payload_sha256||'')&&
+          Number(row.event_sequence)<Number(terminal.event_sequence));
+        if(approvals.length!==1)
+          add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS',id,'event','Terminal commit must have exactly one preceding approval for the same revision and payload hash.','Freeze downstream use and reconcile approval actor, revision, payload hash, and event ordering before any repair.');
         const correlated=(audit||[]).filter(row=>String(row.staging_id||'')===id&&
           String(row.record_id||'')===String(record.record_id||'')&&
           String(row.correlation_id||'')===String(terminal.correlation_id||'')&&
