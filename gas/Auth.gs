@@ -144,9 +144,24 @@ function adminCreateUser(email,displayName,role){
 }
 
 function bootstrapAdmin_(email,displayName){
-  const ss=typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_(),sh=ss.getSheetByName(SHEETS.USERS),normalized=String(email||'').trim().toLowerCase();
-  if(!normalized||normalized.indexOf('@')<1)throw new Error('Email admin tidak valid.');
-  if(sh.getLastRow()>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
-  const id=Utilities.getUuid();sh.appendRow([id,normalized,String(displayName||'Administrator'),'ADMIN','ACTIVE','','',nowIso_(),nowIso_()]);
-  return {ok:true,email:normalized,role:'ADMIN',userId:id};
+  const normalized=String(email||'').trim().toLowerCase();
+  const name=String(displayName||'Administrator').trim();
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)||!name||name.length>120)throw new Error('Email admin/nama tidak valid.');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const ss=typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
+    const sh=ss.getSheetByName(SHEETS.USERS);
+    if(!sh)throw new Error('USERS_SCHEMA_INVALID');
+    const values=sh.getDataRange().getValues();
+    if(values.length>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
+    const id=Utilities.getUuid(),now=nowIso_();
+    sh.appendRow([id,normalized,name,'ADMIN','ACTIVE','','',now,now]);
+    const persisted=sh.getDataRange().getValues();
+    const matches=persisted.slice(1).filter(row=>String(row[0]||'')===id&&String(row[1]||'').trim().toLowerCase()===normalized&&String(row[3]||'').toUpperCase()==='ADMIN'&&String(row[4]||'').toUpperCase()==='ACTIVE');
+    if(matches.length!==1)throw new Error('BOOTSTRAP_ADMIN_WRITE_NOT_CONFIRMED');
+    return {ok:true,email:normalized,role:'ADMIN',userId:id};
+  }finally{
+    lock.releaseLock();
+  }
 }
