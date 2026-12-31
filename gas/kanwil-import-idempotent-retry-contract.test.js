@@ -161,4 +161,23 @@ const listStart=source.indexOf('function listKanwilApplications('),listEnd=sourc
 assert.ok(listBody.includes('kanwilAssertStagingScopeV1_(sheets,r,h)'),'staging list must revalidate each returned row scope');
 assert.ok(listBody.includes('KANWIL_STAGING_PAGE_LIMIT_INVALID'),'staging list limit must be a safe bounded integer');
 
+const rowNumberHelperStart = source.indexOf('function kanwilSourceRowNumberV1_(');
+const rowNumberHelperEnd = source.indexOf('\nfunction ', rowNumberHelperStart + 1);
+assert.ok(rowNumberHelperStart >= 0 && rowNumberHelperEnd > rowNumberHelperStart, 'canonical source row normalizer must exist');
+const rowNumberContext = {};
+vm.runInNewContext(source.slice(rowNumberHelperStart, rowNumberHelperEnd) +
+  '\nthis.normalizeSourceRow = kanwilSourceRowNumberV1_;', rowNumberContext);
+assert.equal(rowNumberContext.normalizeSourceRow({ sourceRowNumber: null }, 4), 5,
+  'null source row must use the same deterministic fallback as staging');
+assert.equal(rowNumberContext.normalizeSourceRow({ sourceRowNumber: '' }, 2), 3,
+  'blank source row must use the same deterministic fallback as staging');
+assert.equal(rowNumberContext.normalizeSourceRow({ sourceRowNumber: 17 }, 2), 17,
+  'explicit source row must be preserved');
+assert.throws(() => rowNumberContext.normalizeSourceRow({ sourceRowNumber: 0 }, 2),
+  /KANWIL_SOURCE_ROW_NUMBER_INVALID/, 'invalid explicit source row must fail closed');
+assert.ok(source.includes('const expectedSourceRows=records.map((record,index)=>\n        kanwilSourceRowNumberV1_(record,index))'),
+  'retry manifest must use canonical source row normalization');
+assert.ok(source.includes('const sourceRowNumbers=records.map((record,index)=>kanwilSourceRowNumberV1_(record,index))'),
+  'persisted manifest must use canonical source row normalization');
+
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
