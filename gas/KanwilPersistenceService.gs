@@ -950,10 +950,13 @@ function kanwilAssertCommittedRecordLinkV1_(sheets,stagingId,stagingRow,stagingH
   const linked=records.slice(1).filter(row=>String(row[header.source_staging_id]||'')===String(stagingId));
   if(linked.length!==1)throw new Error(linked.length?'KANWIL_COMMITTED_RECORD_NOT_UNIQUE':'KANWIL_COMMITTED_RECORD_LINK_MISSING');
   const record=linked[0];
-  let payload;
-  try{payload=kanwilPayloadV1_({values:JSON.parse(String(record[header.current_payload_json]||'{}'))});}
-  catch(error){throw new Error('KANWIL_COMMITTED_RECORD_PAYLOAD_INVALID');}
+  let payload,stagingPayload;
+  try{
+    payload=kanwilPayloadV1_({values:JSON.parse(String(record[header.current_payload_json]||'{}'))});
+    stagingPayload=kanwilPayloadV1_({values:JSON.parse(String(stagingRow[stagingHeader.normalized_values_json]||'{}'))});
+  }catch(error){throw new Error('KANWIL_COMMITTED_RECORD_PAYLOAD_INVALID');}
   const expectedHash=String(stagingRow[stagingHeader.payload_sha256]||'');
+  if(kanwilHashV1_(stagingPayload)!==expectedHash)throw new Error('KANWIL_COMMITTED_STAGING_PAYLOAD_HASH_MISMATCH');
   const configuredScope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
   if(!configuredScope||String(record[header.kanwil_scope_id]||'').trim()!==configuredScope)
     throw new Error('KANWIL_COMMITTED_RECORD_SCOPE_MISMATCH');
