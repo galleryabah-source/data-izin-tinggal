@@ -2126,16 +2126,18 @@ const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSourceSou
 const kanwilReconBatch={batch_id:'B1',file_count:1,record_count:2};
 const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_row_count:2}];
 const kanwilReconStage=[
- {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',validation_errors_json:'[]'},
- {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',validation_errors_json:'[]'}
+ {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'},
+ {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',revision:1,payload_sha256:'H2',validation_errors_json:'[]'}
 ];
-const kanwilReconRecords=[{source_staging_id:'S2'}];
-const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords);
+const kanwilReconRecords=[{record_id:'R2',source_staging_id:'S2'}];
+const kanwilReconEvents=[{staging_id:'S2',event_sequence:1,event_type:'COMMIT',record_id:'R2',revision:1,payload_sha256:'H2',correlation_id:'C2'}];
+const kanwilReconAudit=[{staging_id:'S2',record_id:'R2',action:'COMMIT',correlation_id:'C2'}];
+const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconPass.status==='PASS'&&kanwilReconPass.stagedRows===2&&kanwilReconPass.committedRows===1,'Kanwil batch reconciliation passes when source, staging, and committed records agree');
-const kanwilReconMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,[{batch_id:'B1',file_id:'F1',source_row_count:3}],kanwilReconStage,kanwilReconRecords);
+const kanwilReconMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,[{batch_id:'B1',file_id:'F1',source_row_count:3}],kanwilReconStage,kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconMismatch.status==='MISMATCH'&&kanwilReconMismatch.mismatches.some(x=>x.code==='SOURCE_TO_STAGING_COUNT_MISMATCH'),'Kanwil batch reconciliation fails closed when source row counts diverge from staging');
 const kanwilReconOrphan=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,
- [{...kanwilReconStage[0],file_id:''},kanwilReconStage[1]],kanwilReconRecords);
+ [{...kanwilReconStage[0],file_id:''},kanwilReconStage[1]],[{...kanwilReconStage[0],file_id:''},kanwilReconStage[1]],kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconOrphan.mismatches.some(x=>x.code==='STAGING_FILE_REFERENCE_ORPHAN'),'Kanwil batch reconciliation detects staged rows without a source file reference');
 
 const kanwilEvidenceFile={batch_id:'B2',file_id:'F2',source_file_sha256:'a'.repeat(64),parser_version:'parser-v2',
@@ -2145,20 +2147,21 @@ const kanwilEvidenceStage=[
  {batch_id:'B2',staging_id:'E2',file_id:'F2',source_row_number:7,state:'REVIEW_REQUIRED',validation_errors_json:'[]'}
 ];
 const kanwilEvidenceRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
- {batch_id:'B2',file_count:1,record_count:2,source_channel:'EXCEL'},[kanwilEvidenceFile],kanwilEvidenceStage,[]);
+ {batch_id:'B2',file_count:1,record_count:2,source_channel:'EXCEL'},[kanwilEvidenceFile],kanwilEvidenceStage,kanwilEvidenceStage,[],[],[],[]);
 assert(kanwilEvidenceRecon.status==='PASS'&&kanwilEvidenceRecon.sourceRowsExpected===2&&kanwilEvidenceRecon.parsedRows===2,'Kanwil reconciliation distinguishes source-data rows from parsed records');
 const kanwilEvidenceMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
  {batch_id:'B2',file_count:1,record_count:2,source_channel:'EXCEL'},
- [{...kanwilEvidenceFile,source_data_row_count:3}],kanwilEvidenceStage,[]);
+ [{...kanwilEvidenceFile,source_data_row_count:3}],kanwilEvidenceStage,kanwilEvidenceStage,[],[],[],[]);
 assert(kanwilEvidenceMismatch.mismatches.some(x=>x.code==='SOURCE_TO_PARSER_COUNT_MISMATCH'),'Kanwil reconciliation flags source-to-parser row count drift');
 const kanwilEvidenceStagingMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
- {batch_id:'B2',file_count:1,record_count:1,source_channel:'EXCEL'},[kanwilEvidenceFile],kanwilEvidenceStage.slice(0,1),[]);
+ {batch_id:'B2',file_count:1,record_count:1,source_channel:'EXCEL'},[kanwilEvidenceFile],kanwilEvidenceStage.slice(0,1),kanwilEvidenceStage.slice(0,1),[],[],[],[]);
 assert(kanwilEvidenceStagingMismatch.mismatches.some(x=>x.code==='PARSER_TO_STAGING_COUNT_MISMATCH'),'Kanwil reconciliation flags parser-to-staging row count drift');
 
 const kanwilScreenshotRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
  {batch_id:'B3',file_count:1,record_count:1,source_channel:'SCREENSHOT'},
  [{batch_id:'B3',file_id:'F3',source_row_count:1,source_data_row_count:'',parsed_record_count:1,source_evidence_status:'UNAVAILABLE'}],
- [{batch_id:'B3',staging_id:'S3',file_id:'F3',source_row_number:1,state:'REVIEW_REQUIRED',validation_errors_json:'[]'}],[]);
+ [{batch_id:'B3',staging_id:'S3',file_id:'F3',source_row_number:1,state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'}],
+ [{batch_id:'B3',staging_id:'S3',file_id:'F3',source_row_number:1,state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'}],[],[],[],[]);
 assert(!kanwilScreenshotRecon.mismatches.some(x=>x.code==='SOURCE_TO_PARSER_COUNT_MISMATCH'),'Screenshot/OCR intake does not claim unavailable physical source-row evidence');
 
 
