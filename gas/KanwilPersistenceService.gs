@@ -647,7 +647,7 @@ function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,allStaging,records,ev
           String(row.payload_sha256||'')===String(stage.payload_sha256||'')&&
           Number(row.event_sequence)<Number(terminal.event_sequence));
         if(approvals.length!==1)
-          add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS',id,'event','Terminal commit must have exactly one preceding approval for the same revision and payload hash.','Freeze downstream use and reconcile approval actor, revision, payload hash, and event ordering before any repair.');
+          add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS','event',id,'Terminal commit must have exactly one preceding approval for the same revision and payload hash.','Freeze downstream use and reconcile approval actor, revision, payload hash, and event ordering before any repair.');
         const correlated=(audit||[]).filter(row=>String(row.staging_id||'')===id&&
           String(row.record_id||'')===String(record.record_id||'')&&
           String(row.correlation_id||'')===String(terminal.correlation_id||'')&&
