@@ -146,7 +146,7 @@ function adminCreateUser(email,displayName,role){
 function bootstrapAdmin_(email,displayName){
   const normalized=String(email||'').trim().toLowerCase();
   const name=String(displayName||'Administrator').trim();
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)||!name||name.length>120)throw new Error('Email admin/nama tidak valid.');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)||!name||name.length>120)throw new Error('Email admin/nama tidak valid.');
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try{
