@@ -98,7 +98,7 @@ const yoyReport={
  privateIdentity:{email:'private@example.com'}
 };
 const yoyApi=new Function('getPassportYearOverYearAnalytics_',source+
- '\\nreturn {getPublicTvPassportYoYContext,getPublicTvPassportOfficeYoYContext};')(
+ '\nreturn {getPublicTvPassportYoYContext,getPublicTvPassportOfficeYoYContext};')(
  ()=>yoyReport
 );
 const yoy=yoyApi.getPublicTvPassportYoYContext();
@@ -113,7 +113,7 @@ for(const row of [...yoy.monthly,...yoy.offices]){
  assert.equal(Object.hasOwn(row,'email'),false,'Public YoY rows exclude identity fields');
 }
 const serviceYoYApi=new Function('getServiceDashboard_',source+
- '\\nreturn getPublicTvPassportServiceYoYContext;')(()=>({
+ '\nreturn getPublicTvPassportServiceYoYContext;')(()=>({
  services:[{key:'biasa_24',total:50,email:'private@example.com'}],grandTotal:50,rawRows:['secret']
 }));
 const serviceYoY=serviceYoYApi();
@@ -126,7 +126,7 @@ for(const item of serviceYoY.services){
  assert.equal(item.delta,null);
 }
 const officeYoYApi=new Function('getPassportYearOverYearAnalytics_','getServiceDashboard_',source+
- '\\nreturn getPublicTvPassportOfficeYoYContext;')(
+ '\nreturn getPublicTvPassportOfficeYoYContext;')(
  ()=>yoyReport,
  (dataset,keys,filters,metric)=>({
   monthly:[{periode:filters.kantor_imigrasi==='KANIM TEST'?'2025-01':'2026-01',total:filters.kantor_imigrasi==='KANIM TEST'?40:45}],
@@ -143,7 +143,7 @@ assert.equal(Object.hasOwn(officeYoY,'rawRows'),false);
 assert.throws(()=>officeYoYApi({periodEnd:'2026-02'}),/PASSPORT_YOY_OFFICE_REQUIRED/,
  'Office YoY requires an explicit office scope');
 const unknownOfficeApi=new Function('getPassportYearOverYearAnalytics_','getServiceDashboard_',source+
- '\\nreturn getPublicTvPassportOfficeYoYContext;')(
+ '\nreturn getPublicTvPassportOfficeYoYContext;')(
  ()=>({...yoyReport,offices:{rows:[],comparableCount:0,new2026:[]}}),
  ()=>({monthly:[],grandTotal:0})
 );
