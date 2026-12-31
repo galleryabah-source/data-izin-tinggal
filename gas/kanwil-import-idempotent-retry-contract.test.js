@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'KanwilPersistenceService.gs'), 'utf8');
 const start = source.indexOf('function saveKanwilImportBatch(');
@@ -28,6 +29,13 @@ assert.ok(manualBody.includes('LockService.getScriptLock()'), 'manual intake mus
 assert.ok(manualBody.includes('const applicationNumberKey=kanwilApplicationNumberKeyV1_(p.nomor_permohonan)') && manualBody.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===applicationNumberKey'), 'manual intake must use canonical application number normalization');
 assert.ok(manualBody.includes('duplicateFinal') && manualBody.includes('recordHeader.application_number'), 'manual intake must check application-number uniqueness against final records');
 assert.ok(body.includes('committedApplicationKeys') && body.includes('DUPLICATE_APPLICATION_NUMBER_FINAL_RECORD'), 'file import must reject application numbers already present in final records');
+assert.ok(!/no_paspor/.test(body), 'file import duplicate identity evidence must use canonical no_passport field');
+assert.ok(body.includes('saved.no_passport') && body.includes('normalized.no_passport'), 'file import duplicate identity comparison must use canonical passport field');
+const duplicateListStart = source.indexOf('function listKanwilApplications(');
+const duplicateListEnd = source.indexOf('\nfunction ', duplicateListStart + 12);
+const duplicateListBody = source.slice(duplicateListStart, duplicateListEnd);
+assert.ok(!/no_paspor/.test(duplicateListBody), 'staging duplicate trace must use canonical no_passport field');
+assert.ok(duplicateListBody.includes('originalPayload.no_passport') && duplicateListBody.includes('normalized.no_passport'), 'staging duplicate trace must compare canonical passport field');
 const keyStart = source.indexOf('function kanwilApplicationNumberKeyV1_(value){');
 const keyEnd = source.indexOf('\nfunction kanwilPayloadV1_', keyStart);
 assert.ok(keyStart >= 0 && keyEnd > keyStart, 'canonical application-number key helper must exist');
@@ -153,5 +161,29 @@ assert.ok(workspaceBody.includes('KANWIL_PAGE_OFFSET_INVALID'),'workspace page o
 const listStart=source.indexOf('function listKanwilApplications('),listEnd=source.indexOf('\nfunction ',listStart+12),listBody=source.slice(listStart,listEnd);
 assert.ok(listBody.includes('kanwilAssertStagingScopeV1_(sheets,r,h)'),'staging list must revalidate each returned row scope');
 assert.ok(listBody.includes('KANWIL_STAGING_PAGE_LIMIT_INVALID'),'staging list limit must be a safe bounded integer');
+
+const rowNumberHelperStart = source.indexOf('function kanwilSourceRowNumberV1_(');
+const rowNumberHelperEnd = source.indexOf('\nfunction ', rowNumberHelperStart + 1);
+assert.ok(rowNumberHelperStart >= 0 && rowNumberHelperEnd > rowNumberHelperStart, 'canonical source row normalizer must exist');
+const rowNumberContext = {};
+vm.runInNewContext(source.slice(rowNumberHelperStart, rowNumberHelperEnd) +
+  '\nthis.normalizeSourceRow = kanwilSourceRowNumberV1_;', rowNumberContext);
+assert.equal(rowNumberContext.normalizeSourceRow({ sourceRowNumber: null }, 4), 5,
+  'null source row must use the same deterministic fallback as staging');
+assert.equal(rowNumberContext.normalizeSourceRow({ sourceRowNumber: '' }, 2), 3,
+  'blank source row must use the same deterministic fallback as staging');
+assert.equal(rowNumberContext.normalizeSourceRow({ sourceRowNumber: 17 }, 2), 17,
+  'explicit source row must be preserved');
+assert.throws(() => rowNumberContext.normalizeSourceRow({ sourceRowNumber: 0 }, 2),
+  /KANWIL_SOURCE_ROW_NUMBER_INVALID/, 'invalid explicit source row must fail closed');
+assert.ok(source.includes('const expectedSourceRows=records.map((record,index)=>\n        kanwilSourceRowNumberV1_(record,index))'),
+  'retry manifest must use canonical source row normalization');
+assert.ok(source.includes('const sourceRowNumbers=records.map((record,index)=>kanwilSourceRowNumberV1_(record,index))'),
+  'persisted manifest must use canonical source row normalization');
+
+assert.ok(body.includes("KANWIL_IMPORT_ORPHAN_STAGING_IDEMPOTENCY_KEY"),
+  'a staging idempotency key without its verified file manifest must fail closed rather than silently skip a row');
+assert.ok(body.includes('A normal retry is handled by the verified prior-file branch above.'),
+  'normal idempotent retry must be distinguished from an orphan staging key');
 
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');

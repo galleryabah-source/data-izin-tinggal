@@ -31,6 +31,15 @@ assert.throws(() => context.rollback(failed, { batches: 2, files: 2, staging: 5 
 assert.equal(failed.files.rows, 2, 'rollback continues after one sheet fails');
 assert.equal(failed.batches.rows, 4, 'failed sheet is reported, not silently treated as restored');
 
+const noOpDelete = { batches: {
+  rows: 4,
+  getLastRow() { return this.rows; },
+  deleteRows() { /* simulate a silent/no-op spreadsheet rollback */ }
+} };
+assert.throws(() => context.rollback(noOpDelete, { batches: 2 }), /KANWIL_ROLLBACK_INCOMPLETE/,
+  'rollback must verify the resulting row count and reject a silent/no-op delete');
+assert.equal(noOpDelete.batches.rows, 4, 'no-op rollback must not be reported as restored');
+
 const importStart = source.indexOf('function saveKanwilImportBatch(');
 const importEnd = source.indexOf('\nfunction kanwilLoosePayloadV1_', importStart);
 const importBody = source.slice(importStart, importEnd);
