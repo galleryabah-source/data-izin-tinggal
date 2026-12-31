@@ -1,0 +1,179 @@
+name: Recover Apps Script Production from Historical Commit
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Full 40-character Git commit SHA to reconstruct and deploy"
+        required: true
+        type: string
+      confirm:
+        description: "Type RESTORE_PRODUCTION to authorize this manual recovery run"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  APPS_SCRIPT_DEPLOYMENT_ID: "AKfycbzwhcpZWp8LhyidPFsvqwBQ6ZrgXjEB60NkyNmaQYsiewsvm9uZ_pwPdrG5xZINF2NK"
+
+concurrency:
+  group: apps-script-production-recovery
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      target_sha: ${{ steps.target.outputs.target_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate explicit recovery authorization and commit ancestry
+        id: target
+        env:
+          TARGET_SHA_INPUT: ${{ inputs.target_sha }}
+          CONFIRM_INPUT: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if [ "$CONFIRM_INPUT" != "RESTORE_PRODUCTION" ]; then
+            echo "::error::Explicit confirmation string is missing."
+            exit 1
+          fi
+          if ! printf '%s' "$TARGET_SHA_INPUT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::target_sha must be a full 40-character lowercase commit SHA."
+            exit 1
+          fi
+          git cat-file -e "${TARGET_SHA_INPUT}^{commit}"
+          if ! git merge-base --is-ancestor "$TARGET_SHA_INPUT" origin/main; then
+            echo "::error::Recovery target is not an ancestor of origin/main."
+            exit 1
+          fi
+          echo "target_sha=$TARGET_SHA_INPUT" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout exact historical source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.target.outputs.target_sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Run repository contract tests against historical source
+        run: npm test
+
+  recover-production:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.target_sha }}
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install clasp CLI
+        run: npm install -g @google/clasp
+
+      - name: Configure clasp credentials
+        working-directory: gas
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLASPRC_JSON"
+          test -n "$APPS_SCRIPT_ID"
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '%s' "{\"scriptId\":\"$APPS_SCRIPT_ID\"}" > .clasp.json
+
+      - name: Verify source exclusions and available version capacity
+        working-directory: gas
+        run: |
+          set -euo pipefail
+          grep -Fxq 'test-shim.js' .claspignore
+          grep -Fxq '*.test.js' .claspignore
+          grep -Fxq '**/*.test.js' .claspignore
+          deployments="$(clasp deployments)"
+          printf '%s\n' "$deployments"
+          if ! printf '%s\n' "$deployments" | grep -Fq "$APPS_SCRIPT_DEPLOYMENT_ID"; then
+            echo "::error::Configured canonical deployment ID was not found in the target Apps Script project; refusing recovery."
+            exit 1
+          fi
+          versions="$(clasp versions)"
+          printf '%s\n' "$versions"
+          count="$(printf '%s\n' "$versions" | awk '/^[[:space:]]*[0-9]+[[:space:]]*-/ { n++ } END { print n+0 }')"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Unable to parse clasp versions output; refusing recovery."
+            exit 1
+          fi
+          echo "Apps Script versions currently retained: $count / 200"
+          if [ "$count" -ge 200 ]; then
+            echo "::error title=Apps Script version limit reached::No source push or deployment was performed. Retention cleanup is required first."
+            exit 1
+          fi
+
+      - name: Push exact historical source
+        working-directory: gas
+        run: clasp push --force
+
+      - name: Create immutable recovery version
+        working-directory: gas
+        env:
+          TARGET_SHA: ${{ needs.validate.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          VERSION="$(clasp version "Recovery from $TARGET_SHA" | tail -n 1 | tr -cd '0-9')"
+          test -n "$VERSION"
+          echo "APPS_SCRIPT_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Update canonical production deployment
+        working-directory: gas
+        run: |
+          set -euo pipefail
+          test -n "$APPS_SCRIPT_VERSION"
+          clasp deploy --deploymentId "$APPS_SCRIPT_DEPLOYMENT_ID" --versionNumber "$APPS_SCRIPT_VERSION" --description "Recovery from ${{ needs.validate.outputs.target_sha }}"
+
+      - name: Write recovery evidence manifest
+        env:
+          TARGET_SHA: ${{ needs.validate.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          node <<'NODE'
+          const fs = require('fs');
+          const evidence = {
+            evidenceVersion: "1",
+            operation: "MANUAL_HISTORICAL_SOURCE_RECOVERY",
+            repository: process.env.GITHUB_REPOSITORY,
+            workflowRunId: Number(process.env.GITHUB_RUN_ID),
+            workflowRunAttempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+            workflowCommitSha: process.env.GITHUB_SHA,
+            restoredSourceCommitSha: process.env.TARGET_SHA,
+            environment: "production",
+            appsScriptDeploymentId: process.env.APPS_SCRIPT_DEPLOYMENT_ID,
+            appsScriptVersion: Number(process.env.APPS_SCRIPT_VERSION),
+            createdAt: new Date().toISOString()
+          };
+          fs.writeFileSync("artifacts/apps-script-recovery-evidence.json", JSON.stringify(evidence, null, 2) + "\n");
+          NODE
+
+      - name: Upload recovery evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: apps-script-recovery-evidence-${{ github.run_id }}
+          path: artifacts/apps-script-recovery-evidence.json
+          if-no-files-found: error
+          retention-days: 365
