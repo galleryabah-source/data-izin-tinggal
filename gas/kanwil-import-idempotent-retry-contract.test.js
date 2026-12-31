@@ -58,4 +58,8 @@ assert.ok(source.includes("STAGING_ID_NOT_GLOBALLY_UNIQUE"), 'reconciliation mus
 assert.ok(source.includes('kanwilBatchHistoryMismatchesV1_(batchId,stageRows,staging,records,events,revisions,audit)'), 'reconciliation must provide the complete staging set for global identity checks');
 assert.ok(source.includes('if(linked.length===1&&terminal){'), 'commit evidence validation must not dereference a missing final record');
 assert.ok(source.includes('FILE_ID_NOT_GLOBALLY_UNIQUE') && source.includes('DUPLICATE_SOURCE_FILE_IDENTITY'), 'batch reconciliation must detect cross-batch file identity collisions');
+assert.ok(source.includes('function kanwilVerifyDriveArchiveV1_(file,expectedFolderId){'), 'runtime reconciliation must verify the archived Drive object');
+assert.ok(source.includes('KANWIL_DRIVE_ARCHIVE_TRASHED') && source.includes('KANWIL_DRIVE_ARCHIVE_PARENT_FOLDER_MISMATCH') && source.includes('KANWIL_DRIVE_ARCHIVE_CONTENT_MISMATCH'), 'Drive archive verification must reject trashed, misplaced, or changed archive objects');
+assert.ok(source.includes('DRIVE_FILE_ID_NOT_GLOBALLY_UNIQUE') && source.includes('DRIVE_SERVER_HASH_METADATA_MISMATCH'), 'batch reconciliation must validate global Drive identity and server-verified hash metadata');
+assert.ok(source.includes('kanwilVerifyDriveArchiveV1_(file,driveFolderId)'), 'batch reconciliation must perform live Drive archive readback');
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
