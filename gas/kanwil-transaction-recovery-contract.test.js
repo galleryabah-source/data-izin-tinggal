@@ -60,6 +60,25 @@ assert.ok(reconciliationBody.includes("tabularChannel==='CSV'?'SERVER_VERIFIED_C
   'batch reconciliation must validate CSV server-verified and Excel client-attested source evidence');
 assert.ok(reconciliationBody.includes("mismatches.push({code:'SOURCE_ROW_MANIFEST_MISMATCH'"),
   'batch reconciliation must verify the source-row manifest for both tabular evidence modes');
+assert.match(source, /function kanwilVerifyDriveArchiveV1_\(file,expectedFolderId\)/,
+  'archive verification must be centralized');
+const archiveStart = source.indexOf('function kanwilVerifyDriveArchiveV1_(');
+const archiveEnd = source.indexOf('\nfunction ', archiveStart + 1);
+const archiveBody = source.slice(archiveStart, archiveEnd);
+assert.match(archiveBody, /DriveApp\.getFolderById\(folderId\)/,
+  'archive verification must resolve the configured folder identity');
+assert.match(archiveBody, /folder\.getSharingAccess\(\)/,
+  'archive verification must check inherited folder sharing exposure');
+assert.match(archiveBody, /KANWIL_DRIVE_ARCHIVE_INHERITED_PUBLIC_SHARING_FORBIDDEN/,
+  'public sharing inherited from the archive folder must fail closed');
+assert.match(archiveBody, /parentIds\.length!==1\|\|parentIds\[0\]!==folderId/,
+  'archive file must have exactly the configured parent folder');
+assert.match(archiveBody, /folder\.isTrashed\(\)/,
+  'archive verification must reject a trashed configured folder');
+assert.match(reconciliationBody, /SOURCE_ROW_IDENTITY_INVALID_OR_DUPLICATE/,
+  'batch reconciliation must reject duplicate or invalid persisted source row identities');
+assert.match(recoveryBody, /SOURCE_ROW_IDENTITY_INVALID_OR_DUPLICATE/,
+  'recovery inspection must reject duplicate or invalid persisted source row identities');
 
 assert.ok(recoveryBody.includes("if(String(row.source_evidence_status||'')===(String(batch.source_channel||'').toUpperCase()==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED'))"),
   'recovery inspection must verify source-row manifest for both CSV server-verified and Excel client-attested evidence');
