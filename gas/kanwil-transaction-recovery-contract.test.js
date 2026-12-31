@@ -1,0 +1,29 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const source = fs.readFileSync(path.join(__dirname, 'KanwilPersistenceService.gs'), 'utf8');
+assert.match(source, /function kanwilRecoveryErrorV1_\(/);
+const functions = [
+  'saveKanwilApplication',
+  'reconcileKanwilBatch',
+  'cancelKanwilIncompleteEntriesV1',
+  'reviseKanwilApplication',
+  'reviewKanwilApplication',
+  'commitKanwilApplication'
+];
+for (const name of functions) {
+  const start = source.indexOf('function ' + name + '(');
+  assert.ok(start >= 0, name + ' must exist');
+  const next = source.slice(start + 1).search(/\nfunction [A-Za-z0-9_]+\(/);
+  const body = source.slice(start, next < 0 ? source.length : start + 1 + next);
+  assert.match(body, /kanwilRecoveryErrorV1_\(/, name + ' must surface recovery outcome');
+  assert.doesNotMatch(body, /catch\s*\(rollbackError\)\s*\{\s*\}/,
+    name + ' must not swallow rollback failure');
+}
+assert.match(source, /KANWIL_STAGING_WRITE_FAILED_ROLLED_BACK/);
+assert.match(source, /KANWIL_RECONCILIATION_WRITE_FAILED_ROLLED_BACK/);
+assert.match(source, /record row:/);
+assert.match(source, /staging column/);
+console.log('Kanwil transaction recovery reporting contracts: PASS');
