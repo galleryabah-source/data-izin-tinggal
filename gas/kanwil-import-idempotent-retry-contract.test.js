@@ -123,6 +123,10 @@ for(const code of ['DUPLICATE_RECORD_ID','RECORD_ID_MISSING','DUPLICATE_EVENT_ID
   assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
 for(const code of ['FINAL_RECORD_REVISION_HASH_MISMATCH','FINAL_RECORD_PAYLOAD_INVALID','FINAL_RECORD_PAYLOAD_HASH_MISMATCH','FINAL_RECORD_APPLICATION_NUMBER_MISMATCH'])
   assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
+for(const code of ['REVISION_IDENTITY_EVIDENCE_MISSING','REVISION_HASH_CHAIN_INCOMPLETE','REVISION_HASH_CHAIN_BROKEN','REVISION_PRIOR_PAYLOAD_INVALID','REVISION_NEXT_PAYLOAD_INVALID','REVISION_PRIOR_PAYLOAD_HASH_MISMATCH','REVISION_NEXT_PAYLOAD_HASH_MISMATCH','REVISION_CHAIN_CURRENT_HASH_MISMATCH','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS'])
+  assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
+assert.ok(recoveryBody.includes('prior_payload_sha256')&&recoveryBody.includes('prior_payload_json'),'revision chain must verify previous payload evidence');
+assert.ok(recoveryBody.includes('Number(row.event_sequence)<Number(terminal.event_sequence)'),'approval must precede terminal commit');
 assert.ok(recoveryBody.includes('kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||\'\')'),'recovery inspection must recompute canonical final payload hash');
 
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
