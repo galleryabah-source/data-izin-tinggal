@@ -1100,10 +1100,12 @@ function commitKanwilApplication(stagingId,reason){
     }catch(error){
       const recoveryFailures=[];
       try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
-      [[h.state,state],[h.review_state,String(row[h.review_state]||'')],[h.updated_at,previousUpdatedAt]].forEach(([column,value])=>{
+      [[h.state,state],[h.review_state,String(row[h.review_state]||'')]].forEach(([column,value])=>{
         try{sheets.staging.getRange(index+1,column+1).setValue(value);}
         catch(restoreError){recoveryFailures.push('staging column '+column+': '+String(restoreError&&restoreError.message||restoreError));}
       });
+      try{sheets.staging.getRange(index+1,h.updated_at+1).setValue(previousUpdatedAt);}
+      catch(timestampRestoreError){recoveryFailures.push('staging updated_at: '+String(timestampRestoreError&&timestampRestoreError.message||timestampRestoreError));}
       throw kanwilRecoveryErrorV1_('KANWIL_COMMIT_RECOVERY_REQUIRED',error,recoveryFailures);
     }
     return {ok:true,recordId,stagingId:id,state:'COMMITTED'};
