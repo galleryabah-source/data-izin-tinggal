@@ -49,6 +49,12 @@ const invitationBody = source.slice(source.indexOf('function identityGatewayCrea
 assert.ok(invitationBody.includes('identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation authority is revalidated after acquiring lock');
 assert.ok(source.includes(".join('\\n')"), 'Invitation email body uses real line breaks');
 const redeemBody = source.slice(source.indexOf('function identityGatewayRedeemInvitationV1_'), source.indexOf('function identityGatewayRevokeInvitationV1_'));
+assert.ok(redeemBody.includes("if (String(row[1] || '') === userId && !row[6])"), 'Reactivation locates active sessions belonging to the inactive user');
+assert.ok(redeemBody.includes('sessionRevocationsAttempted = true'), 'Reactivation tracks session revocation for rollback');
+assert.ok(redeemBody.includes('USER_SESSION_REVOCATION_NOT_CONFIRMED'), 'Reactivation verifies that all prior sessions were revoked');
+assert.ok(redeemBody.includes('prior_session_restore_verify'), 'Failed reactivation restores and verifies prior session revocation markers');
+assert.ok(redeemBody.includes('PRIOR_SESSION_ROLLBACK_NOT_CONFIRMED'), 'Unverified restoration of prior sessions fails closed');
+assert.ok(redeemBody.indexOf('sessionRevocationsAttempted = true') < redeemBody.indexOf('userSheet.getRange(createdUserRow,1,1,headers.length).setValues([updated])'), 'Prior sessions are revoked before the inactive account is reactivated');
 assert.ok(redeemBody.includes('sessionSheet.appendRow([sessionDigest,userId,identity.email,identity.subject'), 'Invitation redemption persists session within the redemption lock');
 assert.ok(redeemBody.indexOf('sessionSheet.appendRow(') < redeemBody.indexOf('inviteSheet.getRange(invitationRow,8).setValue'), 'Invitation is marked redeemed only after session persistence');
 assert.ok(!redeemBody.includes('identityGatewayIssueSessionV1_('), 'Invitation redemption does not acquire a nested session lock');
