@@ -581,6 +581,11 @@ async function handleGatewayGoogleCredentialV1(response){
     if(!result||!result.ok||!result.session)throw new Error('INVITATION_REDEMPTION_FAILED');
     setGatewaySessionV1(result.session);
     INTAL_GATEWAY_NONCE_V1='';
+    const returnView=new URLSearchParams(window.location.search).get('returnView');
+    if(returnView==='kanwil'){
+      window.top.location.href=WEB_APP_URL+'?view=kanwil';
+      return;
+    }
     hideGatewayLoginV1();
     gatewayLoginStatusV1('Berhasil masuk.',false);
     await boot();
