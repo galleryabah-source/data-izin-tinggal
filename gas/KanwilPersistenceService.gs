@@ -1084,6 +1084,8 @@ function commitKanwilApplication(stagingId,reason){
       throw new Error('KANWIL_SEPARATION_OF_DUTIES');
 
     const records=sheets.records.getDataRange().getValues(),rh=kanwilHeader_(sheets.records);
+    const linkedRecords=records.slice(1).filter(r=>String(r[rh.source_staging_id]||'')===id);
+    if(linkedRecords.length)throw new Error(linkedRecords.length===1?'KANWIL_STAGING_ALREADY_HAS_FINAL_RECORD':'KANWIL_COMMITTED_RECORD_NOT_UNIQUE');
     if(records.slice(1).some(r=>kanwilApplicationNumberKeyV1_(r[rh.application_number])===kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)))throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
     const recordId=Utilities.getUuid(),correlationId=Utilities.getUuid(),now=nowIso_(),hash=String(row[h.payload_sha256]);
     const recordRow=KANWIL_STAGING_SHEETS_V1.records.map(k=>({
