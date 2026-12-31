@@ -73,6 +73,8 @@ assert.ok(source.includes('function requestKanwilRecoveryPlanApproval(batchId,re
 assert.ok(source.includes('function approveKanwilRecoveryPlan(batchId,correlationId,snapshotSha256,reason){'), 'recovery plan approval must require an explicit owner action');
 assert.ok(source.includes('KANWIL_RECOVERY_SNAPSHOT_CHANGED'), 'recovery approval must fail if the inspected evidence snapshot changed');
 assert.ok(source.includes('KANWIL_RECOVERY_REQUEST_NOT_FOUND') && source.includes('KANWIL_RECOVERY_PLAN_ALREADY_APPROVED'), 'recovery approval must require one unique request and reject duplicate approval');
+assert.ok(source.includes('function kanwilInspectRecoveryLockedV1_(ss,id,inspectedBy){'), 'recovery inspection must expose a lock-scoped internal verifier');
+assert.ok(source.includes('const inspection=kanwilInspectRecoveryLockedV1_(ss,id,user.email);'), 'owner approval must re-inspect under the same script lock used to append approval');
 assert.ok(source.includes('repairExecuted:false') && source.includes('mutationsApplied:false') && source.includes('canonicalWrites:false'), 'approval must not execute a repair or mutate canonical records');
 assert.ok(source.includes("result.snapshotSha256=kanwilHashV1_({batchId:id,findings:result.findings,summary:result.summary})"), 'recovery approval must bind to a deterministic findings snapshot');
 
