@@ -965,7 +965,7 @@ function kanwilAssertCommittedRecordLinkV1_(sheets,stagingId,stagingRow,stagingH
      String(record[header.current_payload_sha256]||'')!==expectedHash||
      kanwilHashV1_(payload)!==expectedHash||
      kanwilApplicationNumberKeyV1_(record[header.application_number])!==kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)||
-     kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)!==kanwilApplicationNumberKeyV1_(JSON.parse(String(stagingRow[stagingHeader.normalized_values_json]||'{}')).nomor_permohonan))
+     kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)!==kanwilApplicationNumberKeyV1_(stagingPayload.nomor_permohonan))
     throw new Error('KANWIL_COMMITTED_RECORD_EVIDENCE_MISMATCH');
   return {recordId:String(record[header.record_id]),record};
 }
