@@ -873,7 +873,7 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
         add('P1','SOURCE_EVIDENCE_MISSING','file',id,'Tabular source lacks complete client-attested source-row evidence.','Re-run parsing from the original file using the reviewed parser and preserve the source file hash.');
       if(Number.isFinite(sourceCount)&&Number.isFinite(parsedCount)&&sourceCount!==parsedCount)
         add('P0','SOURCE_TO_PARSER_COUNT_DRIFT','file',id,'Source data-row count '+sourceCount+' differs from parsed record count '+parsedCount+'.','Quarantine this file batch and inspect parser omissions before review or commit.');
-      if(String(row.source_evidence_status||'')==='CLIENT_ATTESTED'){
+      if(String(row.source_evidence_status||'')===(String(batch.source_channel||'').toUpperCase()==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED')){
         const fileStages=stageRows.filter(stage=>String(stage.file_id||'')===id);
         const sourceRowNumbers=fileStages.map(stage=>Number(stage.source_row_number));
         const manifest=kanwilHashV1_({fileSha256:String(row.source_file_sha256||''),parserVersion:String(row.parser_version||''),
