@@ -411,3 +411,11 @@ A retry that matches an existing source-file SHA-256 and parser version no longe
 If any check fails, the retry fails closed with a specific integrity error instead of masking partial or damaged persisted state as an idempotent success. The new source-contract regression test is registered in `npm test`.
 
 This remains source-level protection. Runtime tests must still exercise concurrent duplicate retries, deleted/trashed archive recovery, and partial staging corruption against a controlled Apps Script staging environment. No production storage or canonical dataset was modified.
+
+## 2026-12-31 follow-up — cross-batch orphan identity checks
+
+- Extended Kanwil recovery inspection to flag lifecycle events whose batch_id differs from the batch owning their referenced staging row.
+- Extended recovery inspection to flag final records whose batch_id differs from the batch owning their referenced staging row.
+- Both conditions are P0 findings and require owner-reviewed reconciliation; the inspection remains read-only and does not relink or rewrite evidence.
+- Added source-contract assertions for both cross-batch identity guards.
+- CI evidence must be evaluated against the exact resulting branch head. Apps Script live Drive/Sheets fault-injection remains outstanding; production cutover remains HOLD.
