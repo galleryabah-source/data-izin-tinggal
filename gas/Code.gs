@@ -11,7 +11,7 @@ function doGet(e){
   const title=resolvedView==='tv'?'INTAL TV · Command Display':resolvedView==='tv-mobile'?'INTAL TV Mobile · Command Display':resolvedView==='daily'?'Input Harian · Data Izin Tinggal':resolvedView==='kanwil'?'Entri Data Kanwil · INTAL':APP.NAME;
   const template=HtmlService.createTemplateFromFile(file);
   template.WEB_APP_URL=ScriptApp.getService().getUrl();
-  return template.evaluate().setTitle(title).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  return template.evaluate().setTitle(title).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
 function setupApp_(){
   identityGatewayAssertBusinessStorageAllowedV1_();
