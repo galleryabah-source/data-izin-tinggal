@@ -30,11 +30,11 @@ assert.ok(manualBody.includes('duplicateFinal') && manualBody.includes('recordHe
 assert.ok(body.includes('committedApplicationKeys') && body.includes('DUPLICATE_APPLICATION_NUMBER_FINAL_RECORD'), 'file import must reject application numbers already present in final records');
 assert.ok(!/no_paspor/.test(body), 'file import duplicate identity evidence must use canonical no_passport field');
 assert.ok(body.includes('saved.no_passport') && body.includes('normalized.no_passport'), 'file import duplicate identity comparison must use canonical passport field');
-const duplicateRevisionStart = source.indexOf('function reviseKanwilApplication(');
-const duplicateRevisionEnd = source.indexOf('\nfunction ', duplicateRevisionStart + 12);
-const duplicateRevisionBody = source.slice(duplicateRevisionStart, duplicateRevisionEnd);
-assert.ok(!/no_paspor/.test(duplicateRevisionBody), 'revision duplicate identity evidence must use canonical no_passport field');
-assert.ok(duplicateRevisionBody.includes('originalPayload.no_passport') && duplicateRevisionBody.includes('normalized.no_passport'), 'revision duplicate identity comparison must use canonical passport field');
+const duplicateListStart = source.indexOf('function listKanwilApplications(');
+const duplicateListEnd = source.indexOf('\nfunction ', duplicateListStart + 12);
+const duplicateListBody = source.slice(duplicateListStart, duplicateListEnd);
+assert.ok(!/no_paspor/.test(duplicateListBody), 'staging duplicate trace must use canonical no_passport field');
+assert.ok(duplicateListBody.includes('originalPayload.no_passport') && duplicateListBody.includes('normalized.no_passport'), 'staging duplicate trace must compare canonical passport field');
 const keyStart = source.indexOf('function kanwilApplicationNumberKeyV1_(value){');
 const keyEnd = source.indexOf('\nfunction kanwilPayloadV1_', keyStart);
 assert.ok(keyStart >= 0 && keyEnd > keyStart, 'canonical application-number key helper must exist');
