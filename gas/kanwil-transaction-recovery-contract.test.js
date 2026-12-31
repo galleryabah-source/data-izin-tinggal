@@ -36,6 +36,11 @@ assert.match(source, /kanwilRestoreCellV1_\(sheets\.staging,index\+1,h\[key\]\+1
   'revision rollback must verify every restored staging cell');
 assert.match(source, /kanwilRestoreCellV1_\(sheets\.staging,index\+1,column\+1,value,'review\/commit staging column '\+column\)/,
   'review and commit rollback must verify restored staging cells');
+const commitStart = source.indexOf('function commitKanwilApplication(');
+const commitEnd = source.indexOf('\nfunction ', commitStart + 1);
+const commitBody = source.slice(commitStart, commitEnd);
+assert.match(commitBody, /kanwilRestoreCellV1_\(sheets\.staging,index\+1,column\+1,value,'commit staging column '\+column\)/,
+  'commit rollback must verify each restored staging cell');
 const recoveryStart = source.indexOf('function kanwilBuildRecoveryInspectionV1_(');
 const recoveryEnd = source.indexOf('\nfunction ', recoveryStart + 1);
 const recoveryBody = source.slice(recoveryStart, recoveryEnd);
