@@ -44,7 +44,8 @@ const touchBody = source.slice(source.indexOf('function identityGatewayTouchSess
 assert.ok(touchBody.includes('lock.waitLock(30000)') && touchBody.includes('sheet.getDataRange().getValues()'), 'Session activity touch re-reads the persisted row under ScriptLock');
 assert.ok(touchBody.includes("if (row[6]) throw new Error('SESSION_REVOKED')") && touchBody.includes("throw new Error('SESSION_IDLE_EXPIRED')"), 'Locked activity touch revalidates revocation and idle expiry');
 const issueBody = source.slice(source.indexOf('function identityGatewayIssueSessionV1_'), source.indexOf('function identityGatewayResolveSessionV1_'));
-assert.ok(issueBody.includes('const currentUser = identityGatewayFindUserByEmailV1_(identity.email)'), 'Session issuance rechecks account status under lock');
+assert.ok(issueBody.includes('currentUser = identityGatewayFindUserByEmailV1_(identity.email)'), 'Session issuance rechecks account status under lock');
+assert.ok(issueBody.includes('user:{userId:currentUser.userId,email:currentUser.email,displayName:currentUser.displayName,role:currentUser.role}'), 'Session issuance returns the identity revalidated under lock rather than a stale pre-lock snapshot');
 const invitationBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayRedeemInvitationV1_'));
 assert.ok(invitationBody.includes('identityGatewayResolveSessionV1_(actorSessionToken)'), 'Invitation authority is revalidated after acquiring lock');
 assert.ok(source.includes(".join('\\n')"), 'Invitation email body uses real line breaks');
