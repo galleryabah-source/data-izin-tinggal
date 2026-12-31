@@ -280,7 +280,7 @@ function identityGatewayFindUserByEmailV1_(email) {
   const userId = String(row[userIdIndex] || '').trim();
   const role = String(row[roleIndex] || '').trim().toUpperCase();
   const status = String(row[statusIndex] || '').trim().toUpperCase();
-  if (!userId || !role || !['ACTIVE','INACTIVE'].includes(status)) {
+  if (!userId || !role || !['ACTIVE','INACTIVE','DISABLED'].includes(status)) {
     throw new Error('USER_IDENTITY_RECORD_INVALID');
   }
   const userIdMatches = values.slice(1).filter(candidate => String(candidate[userIdIndex] || '').trim() === userId);
