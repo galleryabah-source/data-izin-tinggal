@@ -251,8 +251,11 @@ function saveKanwilApplication(payload){
       validation_errors_json:JSON.stringify(completenessErrors),validation_warnings_json:'[]',review_state:'PENDING',state:intakeState,revision:1,
       payload_sha256:hash,created_by:user.email,created_at:now,updated_at:now
     }[k]??''));
-    const duplicate=values.slice(1).some(r=>{let saved={};try{saved=JSON.parse(String(r[h.normalized_values_json]||'{}'));}catch(e){}return kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===kanwilApplicationNumberKeyV1_(p.nomor_permohonan)&&!['REJECTED','CANCELLED'].includes(String(r[h.state]||''));});
-    if(duplicate)throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
+    const applicationNumberKey=kanwilApplicationNumberKeyV1_(p.nomor_permohonan);
+    const duplicateStaging=values.slice(1).some(r=>{let saved={};try{saved=JSON.parse(String(r[h.normalized_values_json]||'{}'));}catch(e){}return kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===applicationNumberKey&&!['REJECTED','CANCELLED'].includes(String(r[h.state]||''));});
+    const recordValues=sheets.records.getDataRange().getValues(),recordHeader=kanwilHeader_(sheets.records);
+    const duplicateFinal=recordValues.slice(1).some(r=>kanwilApplicationNumberKeyV1_(r[recordHeader.application_number])===applicationNumberKey);
+    if(duplicateStaging||duplicateFinal)throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
     const checkpoint=kanwilCheckpointV1_(sheets,['batches','staging','events','audit']);
     try{
       sheets.batches.appendRow(batchRow);
