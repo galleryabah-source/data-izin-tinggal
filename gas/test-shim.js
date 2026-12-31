@@ -149,6 +149,42 @@ try{adminAuth.adminCreateUser('new.admin@example.gov.id','New Admin','ADMIN');}c
 assert(routineAdminRoleRejected&&adminUsers.length===3&&adminAuditCount===1,'Routine user provisioning cannot grant ADMIN; privileged bootstrap remains a separate editor-only operation');
 
 
+// Partial USERS append and missing audit writes must be compensated and verified.
+const makeFaultAdminHarness=(userAppendMode,auditMode)=>{
+  const users=[['user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at'],['admin-1','admin@example.gov.id','Admin','ADMIN','ACTIVE','','','','']];
+  const audits=[['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details']];
+  const userSheet={
+    getDataRange:()=>({getValues:()=>users.map(row=>row.slice())}),
+    appendRow:(row)=>{users.push(row.slice());if(userAppendMode==='write_then_throw')throw new Error('simulated append acknowledgement loss');},
+    deleteRow:(row)=>users.splice(row-1,1)
+  };
+  const auditSheet={getDataRange:()=>({getValues:()=>audits.map(row=>row.slice())})};
+  const db=()=>({getSheetByName:(name)=>name==='USERS'?userSheet:name==='AUDIT_LOG'?auditSheet:makeSheet(adminPermissionRows)});
+  let id=0;
+  const fn=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS','DEFAULT_ROLES','LockService','Utilities','nowIso_','appendAudit_',authCode+'\nreturn {adminCreateUser};')(
+    {rpcName:'adminCreateUser',user:{authenticated:true,userId:'admin-1',email:'admin@example.gov.id',displayName:'Admin',role:'ADMIN',permissions:['admin.users']}},
+    {getActiveUser:()=>({getEmail:()=>'admin@example.gov.id'})},db,
+    {USERS:'USERS',PERMISSIONS:'PERMISSIONS',AUDIT_LOG:'AUDIT_LOG'},
+    {ADMIN:['admin.users'],VIEWER:['dashboard.read']},
+    {getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
+    {getUuid:()=> 'fault-id-'+(++id)},()=> '2026-11-28T10:00:00+07:00',
+    (action,dataset,batch,affected,status,details,eventId)=>{
+      if(auditMode==='throw_before_write')throw new Error('simulated audit write failure');
+      audits.push([eventId,'2026-11-28T10:00:00+07:00','admin@example.gov.id',action,dataset,batch,affected,status,details]);
+    }
+  );
+  return {fn,users,audits};
+};
+const partialAppend=makeFaultAdminHarness('write_then_throw','ok');
+let partialAppendRecovery=false;
+try{partialAppend.fn.adminCreateUser('partial@example.gov.id','Partial','VIEWER');}catch(e){partialAppendRecovery=String(e.message).includes('simulated append acknowledgement loss');}
+assert(partialAppendRecovery&&partialAppend.users.length===1,'A USERS append that persists and then throws is located, removed, and verified');
+const auditFailure=makeFaultAdminHarness('ok','throw_before_write');
+let auditFailureRecovery=false;
+try{auditFailure.fn.adminCreateUser('audit-fail@example.gov.id','Audit Fail','VIEWER');}catch(e){auditFailureRecovery=String(e.message).includes('USER_CREATE_AUDIT_NOT_PERSISTED');}
+assert(auditFailureRecovery&&auditFailure.users.length===1&&auditFailure.audits.length===1,'A conclusively missing audit event causes verified removal of the newly created user');
+
+
 const emptyMappedUsers=[['user_id','email','display_name','role','status'],['u0','','Empty principal','ADMIN','ACTIVE']];
 const authEmptyMapping=new Function('Session','getDb_','SHEETS',authCode+'\nreturn {getCurrentUser_};')(unauthSession,()=>makeDb(emptyMappedUsers,permissions),SHEETS);
 let emptyPrincipalRejected=false;
