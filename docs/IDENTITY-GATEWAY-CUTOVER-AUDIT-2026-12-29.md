@@ -340,3 +340,13 @@ No production deployment, OAuth Script Properties, deployment access settings, o
 - Code commit: `f0d0f7e25c75e17fd6a9c055e9a9484e80cb858f`; test commit/head: `baebc9c0263af833d11b458d3ce9346714c6dc9a`.
 - Workflow status for the exact latest head had not been returned at the time of this addendum. Do not infer CI success from earlier runs.
 - This is argument-boundary hardening only; it does not replace handler-level authorization or audit query semantics. No production configuration, deployment, or canonical dataset was changed.
+
+
+## 2026-12-31 follow-up — malformed delimited import rejection
+
+- Source review of `ImportService.gs` found that `parseDelimitedLine_` toggled quoted-field state but did not reject a line ending while still inside a quoted field. A malformed input could therefore be normalized into a seemingly valid row when its resulting column count happened to match the detected schema.
+- The parser now fails closed with `IMPORT_DELIMITED_QUOTE_UNCLOSED` when a quoted field is not closed.
+- Added a focused parser contract test for ordinary quoted delimiters, escaped double quotes, and unterminated quoted fields; wired it into the repository `npm test` script.
+- Implementation commit: `e2bfcb3419a13818df7f4e341ecfa9b886f6da2a`; test commit: `63d3f79db66801a34a60b060cf92a0a9b669c46b`; package test registration: `74ebc1c14f15bb983f8908271ce0a141ba6e9972`.
+- The parser check is a source-level import-integrity control. It does not replace row-schema validation, duplicate detection, transaction rollback, or authorization.
+- Latest workflow status must be checked against the final branch head before claiming CI success. No production deployment or canonical dataset mutation was performed.
