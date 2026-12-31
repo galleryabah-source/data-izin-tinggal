@@ -20,6 +20,14 @@ const body = source.slice(start, end);
   'stagingRowsVerified:persistedRows.length'
 ].forEach(fragment => assert.ok(body.includes(fragment), 'missing retry integrity guard: ' + fragment));
 assert.ok(!body.includes('return {ok:true,batchId:String(previous[fh.batch_id]),fileId:String(previous[fh.file_id]),idempotent:true};'), 'unverified prior-file success must not remain');
+const manualStart=source.indexOf('function saveKanwilApplication(payload){');
+const manualEnd=source.indexOf('\nfunction saveKanwilImportBatch(',manualStart);
+assert.ok(manualStart>=0&&manualEnd>manualStart,'Kanwil manual intake handler must exist');
+const manualBody=source.slice(manualStart,manualEnd);
+assert.ok(manualBody.includes('submissionMatches.length>1'), 'manual intake must fail closed on duplicate submission IDs');
+assert.ok(manualBody.includes('KANWIL_STAGING_IDEMPOTENCY_KEY_DUPLICATE'), 'manual intake must reject ambiguous idempotency identity');
+assert.ok(manualBody.includes('LockService.getScriptLock()'), 'manual intake must serialize duplicate application checks with a script lock');
+assert.ok(manualBody.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===kanwilApplicationNumberKeyV1_(p.nomor_permohonan)'), 'manual intake must use canonical application number normalization');
 const keyStart = source.indexOf('function kanwilApplicationNumberKeyV1_(value){');
 const keyEnd = source.indexOf('\nfunction kanwilPayloadV1_', keyStart);
 assert.ok(keyStart >= 0 && keyEnd > keyStart, 'canonical application-number key helper must exist');
