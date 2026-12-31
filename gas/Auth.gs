@@ -131,7 +131,8 @@ function adminCreateUser(email,displayName,role){
     const headers=(values[0]||[]).map(String);
     const emailIndex=headers.indexOf('email');
     const userIdIndex=headers.indexOf('user_id');
-    if(emailIndex<0||userIdIndex<0)throw new Error('USERS_SCHEMA_INVALID');
+    const roleIndex=headers.indexOf('role'),statusIndex=headers.indexOf('status');
+    if(emailIndex<0||userIdIndex<0||roleIndex<0||statusIndex<0)throw new Error('USERS_SCHEMA_INVALID');
     if(values.slice(1).some(row=>String(row[emailIndex]||'').trim().toLowerCase()===normalized)){
       throw new Error('USER_EMAIL_ALREADY_EXISTS');
     }
@@ -148,8 +149,8 @@ function adminCreateUser(email,displayName,role){
       const userMatches=persistedUsers.slice(1).filter(row=>
         String(row[userIdIndex]||'')===userId&&
         String(row[emailIndex]||'').trim().toLowerCase()===normalized&&
-        String(row[headers.indexOf('role')]||'').toUpperCase()===normalizedRole&&
-        String(row[headers.indexOf('status')]||'').toUpperCase()==='ACTIVE'
+        String(row[roleIndex]||'').toUpperCase()===normalizedRole&&
+        String(row[statusIndex]||'').toUpperCase()==='ACTIVE'
       );
       if(userMatches.length!==1)throw new Error('USER_CREATE_WRITE_NOT_CONFIRMED');
 
