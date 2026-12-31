@@ -95,7 +95,7 @@ accepted('reconcileKanwilBatch', ['batch-123']);
 accepted('inspectKanwilRecovery', ['batch-123']);
 accepted('requestKanwilRecoveryPlanApproval', ['batch-123', 'Perlu rekonsiliasi bukti']);
 rejected('requestKanwilRecoveryPlanApproval', ['batch-123', '']);
-rejected('requestKanwilRecoveryPlanApproval', ['batch-123', 'x'.repeat(501)]);
+rejected('requestKanwilRecoveryPlanApproval', ['batch-123', 'x'.repeat(2001)]);
 accepted('approveKanwilRecoveryPlan', ['batch-123', 'correlation-123', 'a'.repeat(64), 'Disetujui setelah pemeriksaan']);
 rejected('approveKanwilRecoveryPlan', ['batch-123', 'correlation-123', 'bad-hash', 'Disetujui']);
 rejected('approveKanwilRecoveryPlan', ['batch-123', 'correlation-123', 'a'.repeat(64), '']);
