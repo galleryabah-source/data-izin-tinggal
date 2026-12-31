@@ -38,7 +38,7 @@ const applicationNumberKey = new Function(keySource + '\nreturn kanwilApplicatio
 assert.equal(applicationNumberKey(' kw-2026 / 001 '), 'KW-2026 / 001');
 assert.equal(applicationNumberKey('ＫＷ-２０２６ / ００１'), 'KW-2026 / 001', 'NFKC must normalize full-width characters');
 assert.equal(applicationNumberKey('kw-2026   / 001'), 'KW-2026 / 001', 'whitespace variants must share a duplicate key');
-assert.ok(source.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===kanwilApplicationNumberKeyV1_(p.nomor_permohonan)'), 'manual intake must use the canonical duplicate key');
+assert.ok(source.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===applicationNumberKey'), 'manual intake must use the canonical duplicate key');
 assert.ok(body.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)!==appNo'), 'file import must use the canonical duplicate key');
 assert.ok(source.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===appNo'), 'revision must use the canonical duplicate key');
 assert.ok((source.match(/kanwilApplicationNumberKeyV1_\(r\[rh\.application_number\]\)/g) || []).length === 2, 'review and commit must guard finalized record duplicates using the canonical key');
