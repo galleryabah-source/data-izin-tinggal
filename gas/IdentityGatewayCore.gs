@@ -655,6 +655,62 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
   }
 }
 
+
+/**
+ * Internal lifecycle primitive for a future reviewed admin status/role mutation.
+ * Revokes every session for one stable user ID under the same ScriptLock used
+ * by session issuance/revocation. This is intentionally not an RPC endpoint.
+ */
+function identityGatewayRevokeAllUserSessionsV1_(actorSessionToken, targetUserId) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) {
+    throw new Error('SESSION_REVOKE_FORBIDDEN');
+  }
+  const targetId = String(targetUserId || '').trim();
+  if (!targetId || targetId.length > 128) throw new Error('USER_ID_INVALID');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
+    if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) {
+      throw new Error('SESSION_REVOKE_FORBIDDEN');
+    }
+    const userSheet = identityGatewayGetStorageV1_().getSheetByName(SHEETS.USERS);
+    const sessionSheet = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    if (!userSheet || !sessionSheet) throw new Error('SESSION_STORAGE_NOT_INITIALIZED');
+    const users = userSheet.getDataRange().getValues();
+    const userHeaders = (users[0] || []).map(String);
+    const userIdIndex = userHeaders.indexOf('user_id');
+    if (userIdIndex < 0) throw new Error('USERS_SCHEMA_INVALID');
+    const userMatches = users.slice(1).filter(row => String(row[userIdIndex] || '').trim() === targetId);
+    if (userMatches.length !== 1) throw new Error(userMatches.length ? 'USER_IDENTITY_ID_AMBIGUOUS' : 'USER_NOT_FOUND');
+
+    const before = sessionSheet.getDataRange().getValues();
+    const targets = [];
+    before.slice(1).forEach((row,index) => {
+      if (String(row[1] || '') === targetId && !row[6]) targets.push(index + 2);
+    });
+    const revokedAt = new Date().toISOString();
+    const failures = [];
+    targets.forEach(rowNumber => {
+      try {
+        sessionSheet.getRange(rowNumber,7).setValue(revokedAt);
+      } catch (error) {
+        failures.push(String(rowNumber) + ':' + String(error && error.message || error));
+      }
+    });
+    const after = sessionSheet.getDataRange().getValues();
+    const remaining = after.slice(1).filter(row => String(row[1] || '') === targetId && !row[6]).length;
+    const matching = after.slice(1).filter(row => String(row[1] || '') === targetId);
+    if (failures.length || remaining !== 0 || matching.some(row => !row[6])) {
+      throw new Error('SESSION_REVOKE_ALL_RECOVERY_REQUIRED:remaining=' + remaining + ':failures=' + failures.join('|'));
+    }
+    return {ok:true,userId:targetId,revokedCount:targets.length,alreadyRevokedCount:matching.length-targets.length,revokedAt};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayName, role) {
   const actor = identityGatewayResolveSessionV1_(actorSessionToken);
   if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
