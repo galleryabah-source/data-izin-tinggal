@@ -426,3 +426,4 @@ This remains source-level protection. Runtime tests must still exercise concurre
 - Back-office users can record a recovery-plan request tied to that snapshot and a correlation ID.
 - Only an explicitly configured owner may approve the request. Approval re-runs inspection and fails closed if the snapshot changed, the request is missing/ambiguous, or approval already exists.
 - Approval is an audit-only authorization record. It does not execute repairs, relink evidence, delete archives, or write canonical records. A separately reviewed repair executor and Apps Script fault-injection verification remain outstanding.
+- Owner approval re-runs the live inspection while holding the same Apps Script lock used to append the approval audit row, closing the inspection-to-approval race for cooperating writers.
