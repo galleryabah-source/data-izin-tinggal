@@ -166,7 +166,7 @@ assert.equal(vm.runInContext('INTAL_RPC_IDENTITY_CONTEXT_V1_ === null',context),
 const dailyReadIndex=sheets.PERMISSIONS.values.findIndex(row=>row[0]==='OPERATOR'&&row[1]==='daily.read');
 const revokedDailyPermission=sheets.PERMISSIONS.values.splice(dailyReadIndex,1)[0];
 assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap',[])",context),/FORBIDDEN/,'permission revocation takes effect for an existing session');
-sheets.PERMISSIONS.values.push(revokedDailyPermission);
+sheets.PERMISSIONS.values.splice(dailyReadIndex,0,revokedDailyPermission);
 
 // Role changes are also live: the same session resolves the new role and
 // permission set rather than retaining the role from session issuance.
