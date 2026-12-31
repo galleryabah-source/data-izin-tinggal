@@ -866,9 +866,33 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
   revisionsByStage.forEach((rows,id)=>{
     const nums=rows.map(row=>Number(row.revision)).sort((a,b)=>a-b);
     if(new Set(nums).size!==nums.length)add('P0','REVISION_NUMBER_DUPLICATE','revision',id,'Revision history contains duplicate revision numbers.','Freeze further corrections and compare revision payload hashes with the current staging row.');
-    const current=Number(stageById.get(id).revision||1);
+    const stage=stageById.get(id),current=Number(stage.revision||1);
     if(nums.some(n=>!Number.isInteger(n)||n<2||n>current)||nums.length!==Math.max(0,current-1))
       add('P1','REVISION_SEQUENCE_GAP','revision',id,'Append-only revision history does not account for every revision up to the current staging revision.','Compare prior/current payload hashes and audit evidence before deciding whether history can be reconstructed.');
+    const ordered=rows.slice().sort((a,b)=>Number(a.revision)-Number(b.revision));
+    let previousHash='';
+    ordered.forEach((revisionRow,index)=>{
+      const revisionNumber=Number(revisionRow.revision),priorHash=String(revisionRow.prior_payload_sha256||''),nextHash=String(revisionRow.payload_sha256||'');
+      if(!String(revisionRow.revision_id||'').trim()||!String(revisionRow.correlation_id||'').trim())
+        add('P0','REVISION_IDENTITY_EVIDENCE_MISSING','revision',id,'Revision row lacks revision_id or correlation_id.','Preserve revision evidence and reconcile its identity against event and audit history.');
+      if(!priorHash||!nextHash)
+        add('P0','REVISION_HASH_CHAIN_INCOMPLETE','revision',id,'Revision row lacks prior or resulting payload SHA-256.','Freeze further revisions and reconstruct the chain only from verified payload evidence.');
+      if(index>0&&priorHash!==previousHash)
+        add('P0','REVISION_HASH_CHAIN_BROKEN','revision',id,'Revision '+revisionNumber+' prior hash does not match the preceding revision result hash.','Preserve all revision rows and compare prior/current payload snapshots before controlled repair.');
+      let priorPayload=null,nextPayload=null;
+      try{priorPayload=kanwilPayloadV1_({values:JSON.parse(String(revisionRow.prior_payload_json||'{}'))});}
+      catch(error){add('P0','REVISION_PRIOR_PAYLOAD_INVALID','revision',id,'Revision '+revisionNumber+' prior payload snapshot is invalid.','Retain the original revision row and verify its source snapshot before repair.');}
+      try{nextPayload=kanwilPayloadV1_({values:JSON.parse(String(revisionRow.payload_json||'{}'))});}
+      catch(error){add('P0','REVISION_NEXT_PAYLOAD_INVALID','revision',id,'Revision '+revisionNumber+' resulting payload snapshot is invalid.','Retain the original revision row and verify its resulting snapshot before repair.');}
+      if(priorPayload&&kanwilHashV1_(priorPayload)!==priorHash)
+        add('P0','REVISION_PRIOR_PAYLOAD_HASH_MISMATCH','revision',id,'Revision '+revisionNumber+' prior payload snapshot does not match prior hash.','Do not rewrite the chain; compare archived evidence and revision audit.');
+      if(nextPayload&&kanwilHashV1_(nextPayload)!==nextHash)
+        add('P0','REVISION_NEXT_PAYLOAD_HASH_MISMATCH','revision',id,'Revision '+revisionNumber+' resulting payload snapshot does not match resulting hash.','Do not rewrite the chain; compare archived evidence and revision audit.');
+      previousHash=nextHash;
+    });
+    if(ordered.length&&Number(ordered[ordered.length-1].revision)===current&&
+       String(ordered[ordered.length-1].payload_sha256||'')!==String(stage.payload_sha256||''))
+      add('P0','REVISION_CHAIN_CURRENT_HASH_MISMATCH','revision',id,'Latest revision result hash does not match current staging payload hash.','Freeze approval/commit and reconcile current staging payload against the immutable revision chain.');
   });
   (events||[]).forEach(row=>{
     const id=String(row.staging_id||''),stage=stageById.get(id);
