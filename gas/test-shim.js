@@ -2124,7 +2124,7 @@ const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSourceSou
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]
 });
 const kanwilReconBatch={batch_id:'B1',file_count:1,record_count:2};
-const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_file_sha256:'a'.repeat(64),parser_version:'parser-v1',parsed_record_count:2,source_row_count:2}];
+const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_file_sha256:'a'.repeat(64),server_verified_sha256:'a'.repeat(64),parser_version:'parser-v1',parsed_record_count:2,source_row_count:2,storage_status:'STORED',drive_file_id:'D1'}];
 const kanwilReconStage=[
  {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'},
  {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',revision:1,payload_sha256:'H2',validation_errors_json:'[]'}
@@ -2147,6 +2147,17 @@ const kanwilDuplicateFileContentRecon=kanwilReconcileHelpers.kanwilBuildBatchRec
  kanwilReconBatch,[...kanwilReconFiles,{batch_id:'B2',file_id:'F2',source_file_sha256:'a'.repeat(64),parser_version:'parser-v1'}],
  kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilDuplicateFileContentRecon.mismatches.some(x=>x.code==='DUPLICATE_SOURCE_FILE_IDENTITY'),'Kanwil reconciliation detects repeated source hash and parser identity across batches');
+const kanwilDuplicateDriveIdRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ kanwilReconBatch,[...kanwilReconFiles,{batch_id:'B2',file_id:'F2',drive_file_id:'D1',source_file_sha256:'b'.repeat(64),server_verified_sha256:'b'.repeat(64),parser_version:'parser-v2',storage_status:'STORED'}],
+ kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilDuplicateDriveIdRecon.mismatches.some(x=>x.code==='DRIVE_FILE_ID_NOT_GLOBALLY_UNIQUE'),'Kanwil reconciliation detects Drive archive ID reuse across metadata rows');
+const kanwilBadArchiveMetadataRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ kanwilReconBatch,[{...kanwilReconFiles[0],storage_status:'PENDING',server_verified_sha256:'f'.repeat(64)}],
+ kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilBadArchiveMetadataRecon.mismatches.some(x=>x.code==='DRIVE_ARCHIVE_METADATA_INCOMPLETE')&&
+ kanwilBadArchiveMetadataRecon.mismatches.some(x=>x.code==='DRIVE_SERVER_HASH_METADATA_MISMATCH'),
+ 'Kanwil reconciliation rejects incomplete Drive storage and server hash metadata');
+
 
 
 const kanwilEvidenceFile={batch_id:'B2',file_id:'F2',source_file_sha256:'a'.repeat(64),parser_version:'parser-v2',
