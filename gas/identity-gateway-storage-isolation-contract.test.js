@@ -68,6 +68,17 @@ assert.match(source,/identityGatewayAssertRpcEnvironmentV1_\(name\);[\s\S]*ident
  'UAT environment restrictions must run before RPC handler authorization and invocation');
 assert.ok(source.includes("'redeemGoogleInvitationV1'") && source.includes("'identityGatewayLogoutV1'"),
  'UAT allowlist must include required identity lifecycle operations');
+const uatAllowlistMatch=source.match(/const IDENTITY_UAT_RPC_ALLOWLIST_V1_ = Object\.freeze\(\[([\s\S]*?)\]\);/);
+assert.ok(uatAllowlistMatch,'UAT RPC allowlist must be statically declared');
+const uatAllowlist=Array.from(uatAllowlistMatch[1].matchAll(/'([^']+)'/g),match=>match[1]);
+assert.deepEqual(uatAllowlist,[
+ 'adminCreateInvitationV1',
+ 'identityGatewayLogoutV1',
+ 'getGoogleIdentityClientConfigV1',
+ 'beginGoogleIdentitySignInV1',
+ 'redeemGoogleInvitationV1',
+ 'listAuditEventsAdmin'
+],'UAT must expose only the explicitly approved identity onboarding, logout, and audit RPC surface');
 assert.ok(source.includes("if (storageContext.environment === 'PRODUCTION')") && source.includes('ensureDailyPermissionMigration_'),
  'Permission migrations must be production-only');
 const configSource=fs.readFileSync(require('node:path').join(__dirname,'Config.gs'),'utf8');
