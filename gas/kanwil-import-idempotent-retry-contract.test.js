@@ -121,5 +121,8 @@ assert.ok(recoveryStart>=0&&recoveryEnd>recoveryStart,'recovery inspection build
 const recoveryBody=source.slice(recoveryStart,recoveryEnd);
 for(const code of ['DUPLICATE_RECORD_ID','RECORD_ID_MISSING','DUPLICATE_EVENT_ID','EVENT_ID_MISSING','DUPLICATE_AUDIT_ID','AUDIT_ID_MISSING','EVENT_SEQUENCE_INVALID','EVENT_SEQUENCE_DUPLICATE'])
   assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
+for(const code of ['FINAL_RECORD_REVISION_HASH_MISMATCH','FINAL_RECORD_PAYLOAD_INVALID','FINAL_RECORD_PAYLOAD_HASH_MISMATCH','FINAL_RECORD_APPLICATION_NUMBER_MISMATCH'])
+  assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
+assert.ok(recoveryBody.includes('kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||\'\')'),'recovery inspection must recompute canonical final payload hash');
 
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
