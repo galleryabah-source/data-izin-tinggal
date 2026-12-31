@@ -18,6 +18,12 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
   };
   const dailyKeys = ['submissionId','serviceFamily','operationalDate','officeKey','contractVersion','measures','lateEntryReason'];
   const measureKeys = ['bvk','voa','itk','itk_peralihan','itas','itap','itkt','alih_status_itk_ke_itas','alih_status_itas_ke_itap','abg','epo','imk','skim','biasa_24','biasa_48','elektronik_48','e_polikarbonat'];
+  const isoCalendarDate = (v) => {
+    str(v,10,10,false);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(v)) fail();
+    const parsed = new Date(v + 'T00:00:00.000Z');
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== v) fail();
+  };
   const payload = (v) => {
     obj(v,dailyKeys,12000,false);
     if (!v.measures || typeof v.measures !== 'object' || Array.isArray(v.measures)) fail();
@@ -30,7 +36,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     });
     str(v.submissionId,36,36,false);
     str(v.serviceFamily,1,32,false);
-    str(v.operationalDate,10,10,false);
+    isoCalendarDate(v.operationalDate);
     str(v.officeKey,1,128,false);
     str(v.contractVersion,1,64,false);
     if (v.lateEntryReason !== undefined) str(v.lateEntryReason,0,2000,false);
