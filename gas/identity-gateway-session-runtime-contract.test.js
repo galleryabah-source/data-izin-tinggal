@@ -80,6 +80,23 @@ assert(gatewayCoreSource.includes("if (!handler) throw new Error('RPC_DISPATCH_N
 
 const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
 assert.equal(resolved.userId,'user-1');
+const validSessionRow=sheets.IDENTITY_SESSIONS.values[1].slice();
+const resolveSession=()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+',{skipTouch:true})',context);
+sheets.IDENTITY_SESSIONS.values[1][4]=new Date(now+2*60*1000).toISOString();
+sheets.IDENTITY_SESSIONS.values[1][5]=new Date(now+3*60*1000).toISOString();
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now+2*60*1000).toISOString();
+assert.throws(resolveSession,/SESSION_ACTIVITY_INVALID/,'session issued materially in the future is rejected');
+sheets.IDENTITY_SESSIONS.values[1]=validSessionRow.slice();
+sheets.IDENTITY_SESSIONS.values[1][5]=new Date(now+30*60*1000).toISOString();
+sheets.IDENTITY_SESSIONS.values[1][4]=new Date(now-60*1000).toISOString();
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-2*60*1000).toISOString();
+assert.throws(resolveSession,/SESSION_ACTIVITY_INVALID/,'last_seen_at before issued_at is rejected');
+sheets.IDENTITY_SESSIONS.values[1]=validSessionRow.slice();
+sheets.IDENTITY_SESSIONS.values[1][4]=new Date(now-60*1000).toISOString();
+sheets.IDENTITY_SESSIONS.values[1][5]=new Date(now-30*1000).toISOString();
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-60*1000).toISOString();
+assert.throws(resolveSession,/SESSION_EXPIRED/,'expired session is rejected before timeline evaluation');
+sheets.IDENTITY_SESSIONS.values[1]=validSessionRow.slice();
 
 assert.equal(resolved.email,'operator@gmail.com');
 assert.equal(vm.runInContext('IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS',context),30*60);
