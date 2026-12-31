@@ -428,7 +428,7 @@ function saveKanwilImportBatch(payload){
           let saved={};try{saved=JSON.parse(String(r[sh.normalized_values_json]||'{}'));}catch(e){}
           if(kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)!==appNo||['REJECTED','CANCELLED'].includes(String(r[sh.state]||'')))return null;
           const sameIdentity=String(saved.nama||'').trim().toLowerCase()===String(normalized.nama||'').trim().toLowerCase()
-            &&String(saved.no_paspor||'').trim().toUpperCase()===String(normalized.no_paspor||'').trim().toUpperCase();
+            &&String(saved.no_passport||'').trim().toUpperCase()===String(normalized.no_passport||'').trim().toUpperCase();
           const samePayload=kanwilHashV1_(saved)===hash;
           return {row:r,saved,sameIdentity,samePayload};
         }).find(Boolean);
@@ -438,11 +438,11 @@ function saveKanwilImportBatch(payload){
           duplicateTrace={
             classification,
             applicationNumber:appNo,
-            original:{stagingId:String(match.row[sh.staging_id]||''),applicationNumber:String(match.saved.nomor_permohonan||''),name:String(match.saved.nama||''),passport:String(match.saved.no_paspor||''),
+            original:{stagingId:String(match.row[sh.staging_id]||''),applicationNumber:String(match.saved.nomor_permohonan||''),name:String(match.saved.nama||''),passport:String(match.saved.no_passport||''),
               createdAt:String(match.row[sh.created_at]||''),createdBy:String(match.row[sh.created_by]||''),
               sourceFileName:String(originalFile[fh.source_filename]||''),sourceRowNumber:Number(match.row[sh.source_row_number]||0),
               state:String(match.row[sh.state]||'')},
-            incoming:{name:String(normalized.nama||''),passport:String(normalized.no_paspor||''),sourceFileName:fileName,sourceRowNumber:sourceRow}
+            incoming:{name:String(normalized.nama||''),passport:String(normalized.no_passport||''),sourceFileName:fileName,sourceRowNumber:sourceRow}
           };
           errors.push('DUPLICATE_APPLICATION_NUMBER_EXISTING');
         }
@@ -578,15 +578,15 @@ function listKanwilApplications(filters){
           const originalPayload=JSON.parse(String(original[h.normalized_values_json]||'{}'));
           const originalFile=fileById.get(String(original[h.file_id]||''))||{};
           const sameIdentity=String(originalPayload.nama||'').trim().toLowerCase()===String(normalized.nama||'').trim().toLowerCase()
-            &&String(originalPayload.no_paspor||'').trim().toUpperCase()===String(normalized.no_paspor||'').trim().toUpperCase();
+            &&String(originalPayload.no_passport||'').trim().toUpperCase()===String(normalized.no_passport||'').trim().toUpperCase();
           const samePayload=kanwilHashV1_(originalPayload)===kanwilHashV1_(normalized);
           duplicateTrace={classification:samePayload?'IDENTICAL_PAYLOAD':(sameIdentity?'POSSIBLE_DOCUMENT_REVISION':'SAME_NUMBER_DIFFERENT_DATA'),
             applicationNumber:String(normalized.nomor_permohonan||''),
             original:{stagingId:String(original[h.staging_id]||''),applicationNumber:String(originalPayload.nomor_permohonan||''),
-              name:String(originalPayload.nama||''),passport:String(originalPayload.no_paspor||''),createdAt:String(original[h.created_at]||''),
+              name:String(originalPayload.nama||''),passport:String(originalPayload.no_passport||''),createdAt:String(original[h.created_at]||''),
               createdBy:String(original[h.created_by]||''),sourceFileName:String(originalFile.source_filename||''),
               sourceRowNumber:Number(original[h.source_row_number]||0),state:String(original[h.state]||'')},
-            incoming:{name:String(normalized.nama||''),passport:String(normalized.no_paspor||''),sourceFileName:String(file.source_filename||''),
+            incoming:{name:String(normalized.nama||''),passport:String(normalized.no_passport||''),sourceFileName:String(file.source_filename||''),
               sourceRowNumber:Number(r[h.source_row_number]||0)}};
         }
       }
