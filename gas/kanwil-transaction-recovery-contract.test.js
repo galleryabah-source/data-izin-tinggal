@@ -26,4 +26,10 @@ assert.match(source, /KANWIL_STAGING_WRITE_FAILED_ROLLED_BACK/);
 assert.match(source, /KANWIL_RECONCILIATION_WRITE_FAILED_ROLLED_BACK/);
 assert.match(source, /record row:/);
 assert.match(source, /staging column/);
+const recoveryStart = source.indexOf('function kanwilBuildRecoveryInspectionV1_(');
+const recoveryEnd = source.indexOf('\nfunction ', recoveryStart + 1);
+const recoveryBody = source.slice(recoveryStart, recoveryEnd);
+assert.ok(recoveryBody.includes("String(row.source_evidence_status||'')!==(String(batch.source_channel||'').toUpperCase()==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED')"),
+  'recovery inspection must accept server-verified CSV evidence and client-attested Excel evidence according to channel');
+
 console.log('Kanwil transaction recovery reporting contracts: PASS');
