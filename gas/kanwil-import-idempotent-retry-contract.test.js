@@ -92,4 +92,27 @@ assert.ok(source.includes('const inspection=kanwilInspectRecoveryLockedV1_(ss,id
 assert.ok(source.includes('repairExecuted:false') && source.includes('mutationsApplied:false') && source.includes('canonicalWrites:false'), 'approval must not execute a repair or mutate canonical records');
 assert.ok(source.includes("result.snapshotSha256=kanwilHashV1_({batchId:id,findings:result.findings,summary:result.summary})"), 'recovery approval must bind to a deterministic findings snapshot');
 
+const lifecycleBody = name => {
+  const at = source.indexOf('function ' + name + '(');
+  assert.ok(at >= 0, name + ' must exist');
+  const next = source.slice(at + 1).search(/\\nfunction [A-Za-z0-9_]+\\(/);
+  return source.slice(at, next < 0 ? source.length : at + 1 + next);
+};
+const revisionBody = lifecycleBody('reviseKanwilApplication');
+const reviewBody = lifecycleBody('reviewKanwilApplication');
+const commitBody = lifecycleBody('commitKanwilApplication');
+for (const [name, body] of [['revision', revisionBody], ['review', reviewBody], ['commit', commitBody]]) {
+  assert.ok(body.includes('LockService.getScriptLock()'), name + ' must serialize lifecycle transitions');
+  assert.ok(body.includes('KANWIL_STAGING_ID_NOT_UNIQUE'), name + ' must reject ambiguous staging identity');
+}
+assert.ok(revisionBody.includes('KANWIL_REVISION_CONFLICT'), 'revision must enforce optimistic revision precondition');
+assert.ok(revisionBody.includes('KANWIL_COMMITTED_RECORD_REVISION_CONFLICT'), 'committed correction must bind to the current final-record revision and hash');
+assert.ok(reviewBody.includes('KANWIL_STAGED_PAYLOAD_HASH_MISMATCH'), 'review must revalidate staged payload integrity');
+assert.ok(reviewBody.includes('KANWIL_DUPLICATE_APPLICATION_NUMBER'), 'review must enforce final application-number uniqueness');
+assert.ok(reviewBody.includes('KANWIL_COMMITTED_RECORD_NOT_UNIQUE'), 'review must reject multiple final records linked to one staging identity');
+assert.ok(commitBody.includes('KANWIL_APPROVAL_EVIDENCE_STALE'), 'commit must reject stale approval revision/hash evidence');
+assert.ok(commitBody.includes('KANWIL_STAGING_ALREADY_HAS_FINAL_RECORD'), 'commit must reject a second final record for the same staging identity');
+assert.ok(commitBody.includes('KANWIL_DUPLICATE_APPLICATION_NUMBER'), 'commit must enforce final application-number uniqueness');
+assert.ok(source.includes('KANWIL_EVENT_SEQUENCE_GAP_OR_DUPLICATE'), 'committed history verification must reject event sequence gaps and duplicates');
+assert.ok(source.includes('KANWIL_COMMIT_AUDIT_CORRELATION_MISMATCH'), 'committed history verification must bind terminal event to one audit row');
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
