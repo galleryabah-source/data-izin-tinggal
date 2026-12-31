@@ -48,7 +48,7 @@ assert.ok(source.includes('KANWIL_REVISION_HISTORY_MISSING_OR_AMBIGUOUS') && sou
 assert.ok(source.includes('KANWIL_COMMIT_EVENT_EVIDENCE_MISMATCH') && source.includes('KANWIL_COMMIT_AUDIT_CORRELATION_MISMATCH'), 'terminal commit event must correlate to exactly one audit record');
 assert.ok(source.includes('kanwilAssertCommittedHistoryV1_(sheets,stagingId,String(record[header.record_id]),stagingRow,stagingHeader)'), 'committed record retry must invoke history verification');
 
-assert.ok(source.includes('function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,records,events,revisions,audit){'), 'batch reconciliation must inspect lifecycle history');
+assert.ok(source.includes('function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,allStaging,records,events,revisions,audit){'), 'batch reconciliation must inspect lifecycle history');
 assert.ok(source.includes('EVENT_SEQUENCE_GAP_OR_DUPLICATE') && source.includes('REVISION_HISTORY_SEQUENCE_MISMATCH'), 'batch reconciliation must reject event and revision sequence drift');
 assert.ok(source.includes('COMMIT_EVENT_CARDINALITY') && source.includes('COMMIT_EVENT_RECORD_EVIDENCE_MISMATCH'), 'batch reconciliation must verify commit event cardinality and record evidence');
 assert.ok(source.includes('COMMIT_AUDIT_CORRELATION_MISMATCH') && source.includes('NONCOMMITTED_FINALIZATION_EVIDENCE'), 'batch reconciliation must correlate commit audit and reject premature finalization');
