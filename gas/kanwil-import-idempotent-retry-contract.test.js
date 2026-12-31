@@ -12,6 +12,8 @@ const body = source.slice(start, end);
   'KANWIL_FILE_ARCHIVE_EVIDENCE_INCOMPLETE',
   'KANWIL_FILE_MANIFEST_COUNT_MISMATCH',
   'KANWIL_FILE_STAGING_MANIFEST_MISMATCH',
+  'KANWIL_FILE_ROW_EVIDENCE_MISMATCH',
+  'archived.isTrashed()',
   'DriveApp.getFileById(String(previous[fh.drive_file_id]))',
   'kanwilSha256BytesV1_(archivedBytes)!==sha',
   'archiveVerified:true',
