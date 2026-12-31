@@ -431,3 +431,5 @@ This remains source-level protection. Runtime tests must still exercise concurre
 - Follow-up audit found that cross-batch checks must resolve `staging_id` globally, not only within the inspected batch. Recovery inspection now detects event, audit, and final-record links that point to a staging row in another batch, plus ambiguous duplicate staging identities. These remain read-only P0 findings.
 
 - Manual Kanwil intake now rejects duplicate persisted `submissionId` values instead of accepting the first matching row. The check runs while holding ScriptLock and retains the canonical normalized application-number duplicate check shared with file-import intake. Added regression contract assertions for duplicate submission identity and lock coverage.
+
+- Extended application-number uniqueness checks across both manual and file-import intake against committed final records, in addition to active staging rows. File imports mark a collision as `DUPLICATE_APPLICATION_NUMBER_FINAL_RECORD`; manual intake fails closed with `KANWIL_DUPLICATE_APPLICATION_NUMBER`. All checks execute while holding the shared ScriptLock. Regression contract asserts both paths.
