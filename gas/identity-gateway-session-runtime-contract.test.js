@@ -81,6 +81,17 @@ assert(gatewayCoreSource.includes("if (!handler) throw new Error('RPC_DISPATCH_N
 
 const resolved=vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context);
 assert.equal(resolved.userId,'user-1');
+const validUserRow=sheets.USERS.values[1].slice();
+const findUser=()=>vm.runInContext("identityGatewayFindUserByEmailV1_('operator@gmail.com')",context);
+sheets.USERS.values.push(['user-1','other@example.gov.id','Duplicate ID','VIEWER','ACTIVE','','','','']);
+assert.throws(findUser,/USER_IDENTITY_ID_AMBIGUOUS/,'Duplicate stable user IDs across different emails fail closed');
+sheets.USERS.values.pop();
+sheets.USERS.values[1][4]='SUSPENDED';
+assert.throws(findUser,/USER_IDENTITY_RECORD_INVALID/,'Unknown account status values fail closed');
+sheets.USERS.values[1]=validUserRow.slice();
+sheets.USERS.values[1][0]='';
+assert.throws(findUser,/USER_IDENTITY_RECORD_INVALID/,'Blank stable user IDs fail closed');
+sheets.USERS.values[1]=validUserRow.slice();
 const validSessionRow=sheets.IDENTITY_SESSIONS.values[1].slice();
 const resolveSession=()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+',{skipTouch:true})',context);
 sheets.IDENTITY_SESSIONS.values[1][4]=new Date(now+2*60*1000).toISOString();
