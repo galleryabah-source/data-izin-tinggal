@@ -126,7 +126,7 @@ for(const code of ['FINAL_RECORD_REVISION_HASH_MISMATCH','FINAL_RECORD_PAYLOAD_I
 for(const code of ['REVISION_IDENTITY_EVIDENCE_MISSING','REVISION_HASH_CHAIN_INCOMPLETE','REVISION_HASH_CHAIN_BROKEN','REVISION_PRIOR_PAYLOAD_INVALID','REVISION_NEXT_PAYLOAD_INVALID','REVISION_PRIOR_PAYLOAD_HASH_MISMATCH','REVISION_NEXT_PAYLOAD_HASH_MISMATCH','REVISION_CHAIN_CURRENT_HASH_MISMATCH','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS'])
   assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
 assert.ok(recoveryBody.includes('prior_payload_sha256')&&recoveryBody.includes('prior_payload_json'),'revision chain must verify previous payload evidence');
-assert.ok(recoveryBody.includes('Number(row.event_sequence)<Number(terminal.event_sequence)'),'approval must precede terminal commit');
+assert.ok(recoveryBody.includes('Number(event.event_sequence)<Number(terminal.event_sequence)'),'approval must precede terminal commit');
 for(const code of ['EVENT_ACTOR_REASON_CORRELATION_INCOMPLETE','EVENT_AUDIT_PAIR_MISSING_OR_AMBIGUOUS','EVENT_AUDIT_ACTOR_MISMATCH','EVENT_AUDIT_REASON_MISMATCH','SELF_APPROVAL_DETECTED','REVISION_REVIEWER_EVIDENCE_MISSING','REVISION_SELF_APPROVAL_DETECTED','OWNER_OVERRIDE_ACTOR_NOT_CONFIGURED'])
   assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
 assert.ok(recoveryBody.includes('kanwilIsExplicitOwnerV1_({email:actor})'),'owner override must be checked against configured owner identities');
