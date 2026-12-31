@@ -590,7 +590,46 @@ function kanwilRowsAsObjectsV1_(sheet){
   return values.slice(1).filter(row=>row.some(value=>value!==''&&value!==null))
     .map(row=>Object.fromEntries(headers.map((key,index)=>[key,row[index]])));
 }
-function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
+function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,records,events,revisions,audit){
+  const mismatches=[];
+  const add=(code,stagingId,details)=>mismatches.push({code,stagingId:String(stagingId||''),details});
+  const recordRows=(records||[]).filter(row=>stageRows.some(stage=>String(stage.staging_id||'')===String(row.source_staging_id||'')));
+  stageRows.forEach(stage=>{
+    const id=String(stage.staging_id||''),state=String(stage.state||''),revision=Math.max(1,Number(stage.revision)||1);
+    const stageEvents=(events||[]).filter(row=>String(row.staging_id||'')===id);
+    const seq=stageEvents.map(row=>Number(row.event_sequence)).sort((a,b)=>a-b);
+    if(seq.some((value,index)=>!Number.isSafeInteger(value)||value!==index+1))
+      add('EVENT_SEQUENCE_GAP_OR_DUPLICATE',id,'Event sequence must be contiguous and unique from 1.');
+    const stageRevisions=(revisions||[]).filter(row=>String(row.staging_id||'')===id);
+    const revisionNumbers=stageRevisions.map(row=>Number(row.revision)).sort((a,b)=>a-b);
+    if(new Set(revisionNumbers).size!==revisionNumbers.length||
+       revisionNumbers.length!==revision-1||
+       revisionNumbers.some((value,index)=>!Number.isSafeInteger(value)||value!==index+2))
+      add('REVISION_HISTORY_SEQUENCE_MISMATCH',id,'Revision history must contain exactly one row for every revision from 2 through current revision.');
+    const linked=recordRows.filter(row=>String(row.source_staging_id||'')===id);
+    const commitEvents=stageEvents.filter(row=>['COMMIT','REVISE_COMMIT','OWNER_OVERRIDE_COMMIT'].includes(String(row.event_type||'')));
+    if(state==='COMMITTED'){
+      if(linked.length!==1)add('COMMITTED_RECORD_CARDINALITY',id,'Committed staging must link to exactly one final record.');
+      const terminal=commitEvents.slice().sort((a,b)=>Number(b.event_sequence)-Number(a.event_sequence))[0];
+      if(commitEvents.length!==1||!terminal)add('COMMIT_EVENT_CARDINALITY',id,'Committed staging must have exactly one terminal commit event.');
+      else{
+        const record=linked[0];
+        if(String(terminal.record_id||'')!==String(record.record_id||'')||
+           Number(terminal.revision)!==revision||
+           String(terminal.payload_sha256||'')!==String(stage.payload_sha256||''))
+          add('COMMIT_EVENT_RECORD_EVIDENCE_MISMATCH',id,'Commit event does not match final record and current staging evidence.');
+        const correlated=(audit||[]).filter(row=>String(row.staging_id||'')===id&&
+          String(row.record_id||'')===String(record.record_id||'')&&
+          String(row.correlation_id||'')===String(terminal.correlation_id||'')&&
+          String(row.action||'')===String(terminal.event_type||''));
+        if(correlated.length!==1)add('COMMIT_AUDIT_CORRELATION_MISMATCH',id,'Terminal commit event must have exactly one matching audit record.');
+      }
+    }else if(linked.length||commitEvents.length)
+      add('NONCOMMITTED_FINALIZATION_EVIDENCE',id,'Non-committed staging has a final record or terminal commit event.');
+  });
+  return mismatches;
+}
+function kanwilBuildBatchReconciliationV1_(batch,files,staging,records,events,revisions,audit){
   const batchId=String(batch.batch_id||''),fileRows=(files||[]).filter(row=>String(row.batch_id||'')===batchId);
   const stageRows=(staging||[]).filter(row=>String(row.batch_id||'')===batchId);
   const stageIds=new Set(),duplicateStagingIds=[];
@@ -634,6 +673,7 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
   if(orphanFileRows.length)mismatches.push({code:'STAGING_FILE_REFERENCE_ORPHAN',count:orphanFileRows.length});
   if(duplicateStagingIds.length)mismatches.push({code:'DUPLICATE_STAGING_ID',ids:duplicateStagingIds});
   if(committedStageRows!==committedRecords.length)mismatches.push({code:'COMMIT_RECORD_COUNT_MISMATCH',expected:committedStageRows,observed:committedRecords.length});
+  mismatches.push(...kanwilBatchHistoryMismatchesV1_(batchId,stageRows,records,events,revisions,audit));
   const snapshot={
     batchId,sourceRowsExpected,parsedRows,stagedRows:stageRows.length,validRows,invalidRows,
     reviewRequiredRows:countState('REVIEW_REQUIRED')+countState('VALIDATION_REQUIRED'),
@@ -655,7 +695,8 @@ function reconcileKanwilBatch(batchId){
     if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
     if(String(matches[0].kanwil_scope_id||'').trim()!==scope)throw new Error('KANWIL_BATCH_SCOPE_MISMATCH');
     const result=kanwilBuildBatchReconciliationV1_(matches[0],kanwilRowsAsObjectsV1_(sheets.files),
-      kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records));
+      kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records),
+      kanwilRowsAsObjectsV1_(sheets.events),kanwilRowsAsObjectsV1_(sheets.revisions),kanwilRowsAsObjectsV1_(sheets.audit));
     const reconciliationId=Utilities.getUuid(),correlationId=Utilities.getUuid(),createdAt=nowIso_();
     const checkpoint=kanwilCheckpointV1_(sheets,['reconciliations','audit']);
     try{
