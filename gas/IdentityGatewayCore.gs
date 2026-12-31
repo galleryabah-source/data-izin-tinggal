@@ -711,6 +711,122 @@ function identityGatewayRevokeAllUserSessionsV1_(actorSessionToken, targetUserId
   }
 }
 
+
+/**
+ * Internal account lifecycle transaction primitive. Not an RPC endpoint.
+ * Status/role mutation and session invalidation share one ScriptLock. If any
+ * write or readback fails, both the user row and affected session markers are
+ * restored and verified; ambiguous compensation fails closed.
+ */
+function identityGatewayMutateUserLifecycleV1_(actorSessionToken, targetUserId, nextStatus, nextRole) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('USER_LIFECYCLE_FORBIDDEN');
+  const targetId = String(targetUserId || '').trim();
+  const status = String(nextStatus || '').trim().toUpperCase();
+  const role = String(nextRole || '').trim().toUpperCase();
+  if (!targetId || targetId.length > 128) throw new Error('USER_ID_INVALID');
+  if (!['ACTIVE','INACTIVE','DISABLED'].includes(status)) throw new Error('USER_STATUS_INVALID');
+  if (!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(role)) throw new Error('USER_ROLE_INVALID');
+  if (targetId === actor.userId) throw new Error('USER_SELF_MUTATION_FORBIDDEN');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
+    if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('USER_LIFECYCLE_FORBIDDEN');
+    const storage = identityGatewayGetStorageV1_();
+    const userSheet = storage.getSheetByName(SHEETS.USERS);
+    const sessionSheet = storage.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    if (!userSheet || !sessionSheet) throw new Error('USER_LIFECYCLE_STORAGE_NOT_INITIALIZED');
+    const userValues = userSheet.getDataRange().getValues();
+    const headers = (userValues[0] || []).map(String);
+    const indexes = {id:headers.indexOf('user_id'),role:headers.indexOf('role'),status:headers.indexOf('status')};
+    if (Object.values(indexes).some(index => index < 0)) throw new Error('USERS_SCHEMA_INVALID');
+    const matches = [];
+    userValues.slice(1).forEach((row,index) => {
+      if (String(row[indexes.id] || '').trim() === targetId) matches.push({rowNumber:index+2,row});
+    });
+    if (matches.length !== 1) throw new Error(matches.length ? 'USER_IDENTITY_ID_AMBIGUOUS' : 'USER_NOT_FOUND');
+    const target = matches[0];
+    const priorRole = String(target.row[indexes.role] || '').trim().toUpperCase();
+    const priorStatus = String(target.row[indexes.status] || '').trim().toUpperCase();
+    if (priorRole === 'ADMIN') throw new Error('ADMIN_LIFECYCLE_REQUIRES_EDITOR_RECOVERY');
+    if (!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(priorRole) || !['ACTIVE','INACTIVE','DISABLED'].includes(priorStatus)) {
+      throw new Error('USER_LIFECYCLE_RECORD_INVALID');
+    }
+    const sessionBefore = sessionSheet.getDataRange().getValues();
+    const sessionTargets = [];
+    sessionBefore.slice(1).forEach((row,index) => {
+      if (String(row[1] || '') === targetId && !row[6]) sessionTargets.push({rowNumber:index+2,priorValue:row[6] || ''});
+    });
+    const shouldRevoke = status !== 'ACTIVE' || role !== priorRole;
+    const updatedRow = target.row.slice();
+    updatedRow[indexes.role] = role;
+    updatedRow[indexes.status] = status;
+    let userWriteAttempted = false;
+    const sessionWrites = [];
+    try {
+      userWriteAttempted = true;
+      userSheet.getRange(target.rowNumber,1,1,updatedRow.length).setValues([updatedRow]);
+      const userAfter = userSheet.getDataRange().getValues();
+      const userAfterMatches = userAfter.slice(1).filter(row => String(row[indexes.id] || '').trim() === targetId);
+      if (userAfterMatches.length !== 1 ||
+          String(userAfterMatches[0][indexes.role] || '').toUpperCase() !== role ||
+          String(userAfterMatches[0][indexes.status] || '').toUpperCase() !== status) {
+        throw new Error('USER_LIFECYCLE_WRITE_NOT_CONFIRMED');
+      }
+      if (shouldRevoke) {
+        const revokedAt = new Date().toISOString();
+        sessionTargets.forEach(targetSession => {
+          sessionWrites.push(targetSession);
+          sessionSheet.getRange(targetSession.rowNumber,7).setValue(revokedAt);
+        });
+        const sessionAfter = sessionSheet.getDataRange().getValues();
+        const remaining = sessionAfter.slice(1).filter(row => String(row[1] || '') === targetId && !row[6]).length;
+        if (remaining) throw new Error('USER_LIFECYCLE_SESSION_REVOCATION_NOT_CONFIRMED');
+      }
+      return {ok:true,userId:targetId,previousRole:priorRole,role,status,revokedSessions:shouldRevoke?sessionTargets.length:0};
+    } catch (error) {
+      const failures = [];
+      if (userWriteAttempted) {
+        try {
+          userSheet.getRange(target.rowNumber,1,1,target.row.length).setValues([target.row]);
+          const restored = userSheet.getDataRange().getValues().slice(1).filter(row => String(row[indexes.id] || '').trim() === targetId);
+          if (restored.length !== 1 ||
+              String(restored[0][indexes.role] || '').toUpperCase() !== priorRole ||
+              String(restored[0][indexes.status] || '').toUpperCase() !== priorStatus) {
+            throw new Error('USER_ROW_RESTORE_NOT_CONFIRMED');
+          }
+        } catch (restoreError) {
+          failures.push('user_restore:' + String(restoreError && restoreError.message || restoreError));
+        }
+      }
+      sessionWrites.forEach(item => {
+        try {
+          sessionSheet.getRange(item.rowNumber,7).setValue(item.priorValue);
+        } catch (restoreError) {
+          failures.push('session_restore:' + item.rowNumber + ':' + String(restoreError && restoreError.message || restoreError));
+        }
+      });
+      try {
+        const restoredSessions = sessionSheet.getDataRange().getValues();
+        sessionWrites.forEach(item => {
+          const row = restoredSessions[item.rowNumber-1];
+          if (!row || String(row[1] || '') !== targetId || String(row[6] || '') !== String(item.priorValue || '')) {
+            failures.push('session_restore_verify:' + item.rowNumber);
+          }
+        });
+      } catch (verifyError) {
+        failures.push('session_restore_readback:' + String(verifyError && verifyError.message || verifyError));
+      }
+      if (failures.length) throw new Error('USER_LIFECYCLE_RECOVERY_REQUIRED:' + failures.join('|'));
+      throw error;
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayName, role) {
   const actor = identityGatewayResolveSessionV1_(actorSessionToken);
   if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
