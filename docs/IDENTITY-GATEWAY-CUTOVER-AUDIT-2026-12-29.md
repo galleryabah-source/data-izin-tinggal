@@ -396,3 +396,18 @@ Regression coverage is registered in `npm test` via `gas/kanwil-transaction-reco
 - Verify Drive archive cleanup and sheet rollback together under injected failures.
 - Confirm latest-head CI and inspect its job results before treating source changes as validated.
 - Production cutover remains HOLD; no canonical monthly dataset or production Script Properties were changed by this work.
+
+
+## Kanwil import idempotent retry integrity — 2026-12-31
+
+A retry that matches an existing source-file SHA-256 and parser version no longer returns idempotent success solely because a file metadata row exists. Before returning success, the handler now checks:
+- unique parent batch and matching configured scope/source channel;
+- persisted file storage status, server-verified hash, and Drive file identity;
+- persisted file row counts and parsed-record count against the retry request;
+- source-row evidence manifest hash and source-data row count;
+- staging row count, batch linkage, and ordered source-row numbers;
+- live Drive archive existence, non-trashed state, byte length, and SHA-256 readback.
+
+If any check fails, the retry fails closed with a specific integrity error instead of masking partial or damaged persisted state as an idempotent success. The new source-contract regression test is registered in `npm test`.
+
+This remains source-level protection. Runtime tests must still exercise concurrent duplicate retries, deleted/trashed archive recovery, and partial staging corruption against a controlled Apps Script staging environment. No production storage or canonical dataset was modified.
