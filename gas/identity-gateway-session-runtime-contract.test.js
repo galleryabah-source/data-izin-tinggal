@@ -50,7 +50,8 @@ const context={
  Utilities:{
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},
   computeDigest:(_alg,value)=>[...crypto.createHash('sha256').update(String(value),'utf8').digest()],
-  base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url')
+  base64EncodeWebSafe:bytes=>Buffer.from(bytes).toString('base64url'),
+  getUuid:()=>crypto.randomUUID()
  },
  getRpcManifestEntryV1:name=>({
   'getDailyBootstrap':{access:'protected',permission:'daily.read'},
