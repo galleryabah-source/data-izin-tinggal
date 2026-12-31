@@ -737,7 +737,8 @@ function identityGatewayMutateUserLifecycleV1_(actorSessionToken, targetUserId, 
     const storage = identityGatewayGetStorageV1_();
     const userSheet = storage.getSheetByName(SHEETS.USERS);
     const sessionSheet = storage.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
-    if (!userSheet || !sessionSheet) throw new Error('USER_LIFECYCLE_STORAGE_NOT_INITIALIZED');
+    const auditSheet = storage.getSheetByName(SHEETS.AUDIT_LOG);
+    if (!userSheet || !sessionSheet || !auditSheet) throw new Error('USER_LIFECYCLE_STORAGE_NOT_INITIALIZED');
     const userValues = userSheet.getDataRange().getValues();
     const headers = (userValues[0] || []).map(String);
     const indexes = {id:headers.indexOf('user_id'),role:headers.indexOf('role'),status:headers.indexOf('status')};
@@ -764,6 +765,10 @@ function identityGatewayMutateUserLifecycleV1_(actorSessionToken, targetUserId, 
     updatedRow[indexes.role] = role;
     updatedRow[indexes.status] = status;
     let userWriteAttempted = false;
+    let auditOutcome = 'not_attempted';
+    let auditAppendError = null;
+    const auditEventId = Utilities.getUuid();
+    const auditDetails = JSON.stringify({userId:targetId,before:{role:priorRole,status:priorStatus},after:{role,status},revokedSessions:shouldRevoke?sessionTargets.length:0});
     const sessionWrites = [];
     try {
       userWriteAttempted = true;
@@ -785,8 +790,38 @@ function identityGatewayMutateUserLifecycleV1_(actorSessionToken, targetUserId, 
         const remaining = sessionAfter.slice(1).filter(row => String(row[1] || '') === targetId && !row[6]).length;
         if (remaining) throw new Error('USER_LIFECYCLE_SESSION_REVOCATION_NOT_CONFIRMED');
       }
-      return {ok:true,userId:targetId,previousRole:priorRole,role,status,revokedSessions:shouldRevoke?sessionTargets.length:0};
+      try {
+        appendAudit_('USER_LIFECYCLE_UPDATE','', '',1,'SUCCESS',auditDetails,auditEventId);
+      } catch (error) {
+        auditAppendError = error;
+      }
+      try {
+        const auditValues = auditSheet.getDataRange().getValues();
+        const auditHeaders = (auditValues[0] || []).map(String);
+        const eventIndex = auditHeaders.indexOf('event_id');
+        const actionIndex = auditHeaders.indexOf('action');
+        const statusIndex = auditHeaders.indexOf('status');
+        const detailsIndex = auditHeaders.indexOf('details');
+        if ([eventIndex,actionIndex,statusIndex,detailsIndex].some(index => index < 0)) throw new Error('AUDIT_SCHEMA_INVALID');
+        const auditMatches = auditValues.slice(1).filter(row => String(row[eventIndex] || '') === auditEventId);
+        if (auditMatches.length === 1 &&
+            String(auditMatches[0][actionIndex] || '') === 'USER_LIFECYCLE_UPDATE' &&
+            String(auditMatches[0][statusIndex] || '') === 'SUCCESS' &&
+            String(auditMatches[0][detailsIndex] || '') === auditDetails) {
+          auditOutcome = 'verified';
+        } else if (auditMatches.length === 0) {
+          auditOutcome = 'absent';
+        } else {
+          auditOutcome = 'unknown';
+        }
+      } catch (auditReadError) {
+        auditOutcome = 'unknown';
+      }
+      if (auditOutcome === 'unknown') throw new Error('USER_LIFECYCLE_AUDIT_STATE_UNCONFIRMED');
+      if (auditOutcome === 'absent') throw new Error('USER_LIFECYCLE_AUDIT_NOT_PERSISTED' + (auditAppendError ? ':' + String(auditAppendError.message || auditAppendError) : ''));
+      return {ok:true,userId:targetId,previousRole:priorRole,previousStatus:priorStatus,role,status,revokedSessions:shouldRevoke?sessionTargets.length:0,auditEventId};
     } catch (error) {
+      if (auditOutcome === 'unknown') throw new Error('USER_LIFECYCLE_RECOVERY_REQUIRED:AUDIT_STATE_UNCONFIRMED:' + String(error && error.message || error));
       const failures = [];
       if (userWriteAttempted) {
         try {
