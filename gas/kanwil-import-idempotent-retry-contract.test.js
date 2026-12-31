@@ -181,4 +181,9 @@ assert.ok(source.includes('const expectedSourceRows=records.map((record,index)=>
 assert.ok(source.includes('const sourceRowNumbers=records.map((record,index)=>kanwilSourceRowNumberV1_(record,index))'),
   'persisted manifest must use canonical source row normalization');
 
+assert.ok(body.includes("KANWIL_IMPORT_ORPHAN_STAGING_IDEMPOTENCY_KEY"),
+  'a staging idempotency key without its verified file manifest must fail closed rather than silently skip a row');
+assert.ok(body.includes('A normal retry is handled by the verified prior-file branch above.'),
+  'normal idempotent retry must be distinguished from an orphan staging key');
+
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
