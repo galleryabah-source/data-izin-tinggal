@@ -248,6 +248,7 @@ assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.strin
 
  // Administrative lifecycle primitive revokes all active sessions for a target user.
  sheets.USERS.values[1][3]='ADMIN';
+ sheets.USERS.values[1][4]='ACTIVE';
  sheets.PERMISSIONS.values.push(['ADMIN','admin.users']);
  sheets.USERS.values.push(['user-2','target@example.gov.id','Target','VIEWER','ACTIVE','','','','']);
  const targetDigest2=crypto.createHash('sha256').update('target-session-2','utf8').digest('base64url');
