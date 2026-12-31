@@ -28,6 +28,13 @@ assert.ok(manualBody.includes('LockService.getScriptLock()'), 'manual intake mus
 assert.ok(manualBody.includes('const applicationNumberKey=kanwilApplicationNumberKeyV1_(p.nomor_permohonan)') && manualBody.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===applicationNumberKey'), 'manual intake must use canonical application number normalization');
 assert.ok(manualBody.includes('duplicateFinal') && manualBody.includes('recordHeader.application_number'), 'manual intake must check application-number uniqueness against final records');
 assert.ok(body.includes('committedApplicationKeys') && body.includes('DUPLICATE_APPLICATION_NUMBER_FINAL_RECORD'), 'file import must reject application numbers already present in final records');
+assert.ok(!/no_paspor/.test(body), 'file import duplicate identity evidence must use canonical no_passport field');
+assert.ok(body.includes('saved.no_passport') && body.includes('normalized.no_passport'), 'file import duplicate identity comparison must use canonical passport field');
+const duplicateRevisionStart = source.indexOf('function reviseKanwilApplication(');
+const duplicateRevisionEnd = source.indexOf('\nfunction ', duplicateRevisionStart + 12);
+const duplicateRevisionBody = source.slice(duplicateRevisionStart, duplicateRevisionEnd);
+assert.ok(!/no_paspor/.test(duplicateRevisionBody), 'revision duplicate identity evidence must use canonical no_passport field');
+assert.ok(duplicateRevisionBody.includes('originalPayload.no_passport') && duplicateRevisionBody.includes('normalized.no_passport'), 'revision duplicate identity comparison must use canonical passport field');
 const keyStart = source.indexOf('function kanwilApplicationNumberKeyV1_(value){');
 const keyEnd = source.indexOf('\nfunction kanwilPayloadV1_', keyStart);
 assert.ok(keyStart >= 0 && keyEnd > keyStart, 'canonical application-number key helper must exist');
