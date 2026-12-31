@@ -1031,6 +1031,20 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
         add('P0','FINAL_RECORD_PAYLOAD_HASH_MISMATCH','record',id,'Canonical final payload does not match the current staging payload hash.','Do not rewrite the record; compare immutable staging and commit evidence.');
       if(finalPayload&&kanwilApplicationNumberKeyV1_(record.application_number)!==kanwilApplicationNumberKeyV1_(finalPayload.nomor_permohonan))
         add('P0','FINAL_RECORD_APPLICATION_NUMBER_MISMATCH','record',id,'Final record application number does not match its canonical payload.','Freeze downstream use and reconcile the application identity against the approved payload.');
+      const stageEvents=(events||[]).filter(event=>String(event.staging_id||'')===id);
+      const terminalEvents=stageEvents.filter(event=>['COMMIT','REVISE_COMMIT','OWNER_OVERRIDE_COMMIT'].includes(String(event.event_type||'')));
+      if(terminalEvents.length===1){
+        const terminal=terminalEvents[0],approvalType=String(terminal.event_type||'')==='REVISE_COMMIT'?'REVISE_APPROVE':
+          (String(terminal.event_type||'')==='OWNER_OVERRIDE_COMMIT'?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE');
+        const approvals=stageEvents.filter(event=>String(event.event_type||'')===approvalType&&
+          String(event.to_state||'')==='APPROVED'&&Number(event.revision)===Number(terminal.revision)&&
+          String(event.payload_sha256||'')===String(terminal.payload_sha256||'')&&
+          Number(event.event_sequence)<Number(terminal.event_sequence));
+        if(approvals.length!==1)
+          add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS','event',id,'Terminal commit must have exactly one preceding approval for the same revision and payload hash.','Freeze downstream use and reconcile approval actor, revision, payload hash, and event ordering before any repair.');
+      }else if(terminalEvents.length>1){
+        add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS','event',id,'Multiple terminal commit events make approval binding ambiguous.','Preserve event history and resolve duplicate terminal commits before downstream use.');
+      }
     }
   });
   stageRows.forEach(row=>{
