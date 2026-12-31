@@ -2120,7 +2120,7 @@ assert(kanwilServiceSource.includes("reconciliations:['reconciliation_id','batch
 assert(kanwilPersistenceSourceSource.includes('function reconcileKanwilBatch(batchId)'),'Kanwil exposes a batch reconciliation RPC');
 assert(kanwilPersistenceSourceSource.includes("KANWIL_RECONCILIATION_WRITE_FAILED")&&kanwilPersistenceSourceSource.includes("'BATCH_RECONCILIATION'"),'Kanwil reconciliation snapshots and audit are written with rollback protection');
 assert(read('RpcManifest.js').includes("reconcileKanwilBatch:{access:'protected',permission:'backoffice.access'}"),'Kanwil batch reconciliation RPC is protected by back-office permission');
-const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSourceSource+'\nreturn {kanwilBuildBatchReconciliationV1_,kanwilHashV1_,kanwilPayloadV1_,kanwilNormalizeProductCategoryV1_};')({
+const kanwilReconcileHelpers=new Function('Utilities','function kanwilNormalizeProductCategoryV1_(value){return {value:value||null};}\n'+kanwilPersistenceSourceSource+'\nreturn {kanwilBuildBatchReconciliationV1_,kanwilHashV1_,kanwilPayloadV1_};')({
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]
 });
 const kanwilReconBatch={batch_id:'B1',file_count:1,record_count:2};
