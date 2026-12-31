@@ -69,4 +69,11 @@ assert.ok(source.includes('kanwilVerifyDriveArchiveV1_(file,folderId)'), 'recove
 assert.ok(source.includes('DRIVE_ARCHIVE_RUNTIME_VERIFICATION_FAILED'), 'recovery inspection must surface live Drive archive failures as P0 findings');
 assert.ok(source.includes('EVENT_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect lifecycle events linked across different batches');
 assert.ok(source.includes('RECORD_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect final records linked across different batches');
+assert.ok(source.includes('function requestKanwilRecoveryPlanApproval(batchId,reason){'), 'recovery plan requests must be explicitly recorded');
+assert.ok(source.includes('function approveKanwilRecoveryPlan(batchId,correlationId,snapshotSha256,reason){'), 'recovery plan approval must require an explicit owner action');
+assert.ok(source.includes('KANWIL_RECOVERY_SNAPSHOT_CHANGED'), 'recovery approval must fail if the inspected evidence snapshot changed');
+assert.ok(source.includes('KANWIL_RECOVERY_REQUEST_NOT_FOUND') && source.includes('KANWIL_RECOVERY_PLAN_ALREADY_APPROVED'), 'recovery approval must require one unique request and reject duplicate approval');
+assert.ok(source.includes('repairExecuted:false') && source.includes('mutationsApplied:false') && source.includes('canonicalWrites:false'), 'approval must not execute a repair or mutate canonical records');
+assert.ok(source.includes("result.snapshotSha256=kanwilHashV1_({batchId:id,findings:result.findings,summary:result.summary})"), 'recovery approval must bind to a deterministic findings snapshot');
+
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
