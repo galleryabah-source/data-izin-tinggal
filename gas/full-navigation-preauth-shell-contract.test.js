@@ -31,7 +31,8 @@ const doGet=code.slice(doGetStart,doGetEnd);
 assert(!doGet.includes('requireBackOfficeAccess_'),'HtmlService shell must render before personal Gmail authentication');
 assert(!doGet.includes('getCurrentUser_'),'entrypoint must not depend on Session.getActiveUser identity');
 assert(doGet.includes('template.evaluate()'),'entrypoint renders the UI shell');
-assert(doGet.includes('setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)'),'iframe-compatible HtmlService response retained');
+assert(doGet.includes('setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)'),'HtmlService response uses restrictive default frame policy');
+assert(!doGet.includes('XFrameOptionsMode.ALLOWALL'),'HtmlService response cannot be framed by arbitrary external origins');
 assert(html.includes('function getGatewaySessionV1()'),'browser Identity Gateway session reader exists');
 assert(html.includes('function setGatewaySessionV1(sessionToken)'),'browser Identity Gateway session writer exists');
 assert(html.includes('function clearGatewaySessionV1()'),'browser Identity Gateway logout cleanup exists');
@@ -55,14 +56,21 @@ assert(html.includes("call('redeemGoogleInvitationV1',invitationToken,response.c
 assert(html.includes("setGatewaySessionV1(result.session)"),'successful invitation redemption stores the opaque session');
 assert(html.includes("clearGatewaySessionV1();\n  window.location.reload();"),'logout clears the tab-scoped Gateway session');
 assert(html.includes("await callGatewayV1('identityGatewayLogoutV1')"),'logout revokes the session server-side before clearing browser state');
+assert(html.includes("const INTAL_GATEWAY_SESSION_CHANNEL_V1='intal-gateway-session-events-v1'"),'browser tabs share a token-free session termination channel');
+assert(html.includes("channel.postMessage({type:'session-ended',reason:String(reason||'ended')})"),'logout broadcasts only a session-ended event, never the session token');
+assert(html.includes("event.data.type==='session-ended'"),'other active tabs clear their tab-scoped session when logout is broadcast');
+assert(html.includes("SESSION_(INVALID|REVOKED|EXPIRED|IDLE_EXPIRED|USER_INACTIVE|ACTIVITY_INVALID)"),'idle-expired and invalid-activity sessions are treated as terminal');
+assert(html.includes("broadcastGatewaySessionEndedV1('logout')"),'successful logout notifies other browser tabs');
+assert(html.includes("if(isTerminalGatewaySessionErrorV1(e))"),'terminal session failures from any protected RPC clear browser state and notify other tabs');
+
 assert(html.includes('id="identityInvitationAdmin"'),'ADMIN invitation management panel exists');
 assert(html.includes("call('adminCreateInvitationV1',email,displayName,role)"),'ADMIN invitation panel calls the protected Gateway invitation endpoint');
 assert(html.includes("dailyPermissions.includes('admin.users')"),'ADMIN invitation panel is permission-gated');
 assert(html.includes('Token berlaku')&&html.includes('tidak ditampilkan di layar'),'invitation token is not exposed in the admin UI');
 
-assert(html.includes("if(!/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/.test(message))"),'logout does not silently discard the browser token when server revocation fails');
+assert(html.includes("if(!isTerminalGatewaySessionErrorV1(message))"),'logout does not silently discard the browser token when server revocation fails');
 
-assert(html.includes('/SESSION_(INVALID|REVOKED|EXPIRED|USER_INACTIVE)/'),'expired and revoked sessions return to the login gate');
+assert(html.includes("SESSION_(INVALID|REVOKED|EXPIRED|IDLE_EXPIRED|USER_INACTIVE|ACTIVITY_INVALID)"),'expired, idle-expired, revoked and invalid-activity sessions return to the login gate');
 assert(html.includes("if(TV_MODE){tvStart();}else{initSidebarNavigation();if(getGatewaySessionV1()){boot();}else{initGatewayLoginV1();}}"),'back-office app requires a Gateway session before boot while TV remains a separate route');
 
 

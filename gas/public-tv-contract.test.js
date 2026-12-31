@@ -88,6 +88,69 @@ for(const point of points.points){
   assert.equal(Object.hasOwn(point,'email'),false);
   assert.equal(Object.hasOwn(point,'userId'),false);
 }
+/* Public YoY adapters must remain aggregate-only and reject missing/unknown office scope. */
+const yoyReport={
+ contract:'PASSPORT_YOY_V1',
+ period:{monthCount:2,comparePeriodsAvailable:['2026-01','2026-02']},
+ totals:{base2025:80,compare2026:90,delta:10,growthPct:12.5,comparableOfficeDelta:8,newOfficeContribution2026:2,privateEmail:'private@example.com'},
+ monthly:[{periode2025:'2025-01',periode2026:'2026-01',base2025:40,compare2026:45,delta:5,growthPct:12.5,rawRows:['secret']}],
+ offices:{rows:[{kantor_imigrasi:'KANIM TEST',base2025:80,compare2026:90,delta:10,growthPct:12.5,status:'COMPARABLE',email:'private@example.com'}],comparableCount:1,new2026:[{kantor_imigrasi:'NEW OFFICE'}]},
+ privateIdentity:{email:'private@example.com'}
+};
+const yoyApi=new Function('getPassportYearOverYearAnalytics_',source+
+ '\nreturn {getPublicTvPassportYoYContext,getPublicTvPassportOfficeYoYContext};')(
+ ()=>yoyReport
+);
+const yoy=yoyApi.getPublicTvPassportYoYContext();
+assert.deepEqual(Object.keys(yoy).sort(),[
+ 'contract','readOnly','baseYear','compareYear','monthCount','latestPeriod','base2025','compare2026','delta','growthPct','comparableOfficeDelta','newOfficeContribution2026','monthly','offices','comparableCount','new2026Count'
+].sort(),'Public Passport YoY context exposes only its approved aggregate contract');
+assert.equal(yoy.readOnly,true);
+assert.equal(Object.hasOwn(yoy,'privateIdentity'),false);
+assert.equal(Object.hasOwn(yoy.totals||{},'privateEmail'),false);
+for(const row of [...yoy.monthly,...yoy.offices]){
+ assert.equal(Object.hasOwn(row,'rawRows'),false,'Public YoY rows exclude raw records');
+ assert.equal(Object.hasOwn(row,'email'),false,'Public YoY rows exclude identity fields');
+}
+const serviceYoYApi=new Function('getServiceDashboard_',source+
+ '\nreturn getPublicTvPassportServiceYoYContext;')(()=>({
+ services:[{key:'biasa_24',total:50,email:'private@example.com'}],grandTotal:50,rawRows:['secret']
+}));
+const serviceYoY=serviceYoYApi();
+assert.equal(serviceYoY.comparisonStatus,'NOT_COMPARABLE','Different Passport taxonomies remain explicitly non-comparable');
+assert.equal(serviceYoY.base2025,null,'Unmapped historical taxonomy is not fabricated');
+assert.equal(Object.hasOwn(serviceYoY,'rawRows'),false);
+for(const item of serviceYoY.services){
+ assert.equal(Object.hasOwn(item,'email'),false);
+ assert.equal(item.base2025,null);
+ assert.equal(item.delta,null);
+}
+const officeYoYApi=new Function('getPassportYearOverYearAnalytics_','getServiceDashboard_',source+
+ '\nreturn getPublicTvPassportOfficeYoYContext;')(
+ ()=>yoyReport,
+ (dataset,keys,filters,metric)=>({
+  monthly:[{periode:filters.kantor_imigrasi==='KANIM TEST'?'2025-01':'2026-01',total:filters.kantor_imigrasi==='KANIM TEST'?40:45}],
+  grandTotal:filters.kantor_imigrasi==='KANIM TEST'?40:45
+ })
+);
+const officeYoY=officeYoYApi({kantor_imigrasi:'KANIM TEST',periodEnd:'2026-02'});
+assert.deepEqual(Object.keys(officeYoY).sort(),[
+ 'contract','readOnly','kantor_imigrasi','baseYear','compareYear','status','monthCount','latestPeriod','base2025','compare2026','delta','growthPct','monthly'
+].sort(),'Public office YoY exposes only approved office-level aggregate fields');
+assert.equal(officeYoY.readOnly,true);
+assert.equal(Object.hasOwn(officeYoY,'email'),false);
+assert.equal(Object.hasOwn(officeYoY,'rawRows'),false);
+assert.throws(()=>officeYoYApi({periodEnd:'2026-02'}),/PASSPORT_YOY_OFFICE_REQUIRED/,
+ 'Office YoY requires an explicit office scope');
+const unknownOfficeApi=new Function('getPassportYearOverYearAnalytics_','getServiceDashboard_',source+
+ '\nreturn getPublicTvPassportOfficeYoYContext;')(
+ ()=>({...yoyReport,offices:{rows:[],comparableCount:0,new2026:[]}}),
+ ()=>({monthly:[],grandTotal:0})
+);
+assert.throws(()=>unknownOfficeApi({kantor_imigrasi:'UNKNOWN OFFICE'}),/PASSPORT_YOY_OFFICE_NOT_FOUND/,
+ 'Office YoY fails closed for an unknown office');
+console.log('Public TV YoY projection contract passed: aggregate-only outputs, taxonomy guard, and office scope validation.');
+
 console.log('Public TV projection contract passed: dashboard, map, narratives, manual running text, and GIS service points.');
 
 
@@ -134,7 +197,7 @@ for(const office of publicQuota.offices){
 }
 for(const marker of publicQuota.markers){
   assert.deepEqual(Object.keys(marker).sort(),
-    ['office_key','kantor_imigrasi','address','latitude','longitude','source_url','quotaIndex','total','metricValue','rows'].sort(),
+    ['kantor_imigrasi','address','latitude','longitude','quotaIndex','total','metricValue','rows'].sort(),
     'Public M-Paspor marker projection has a stable, explicit field set');
   assert.equal(typeof marker.latitude,'number');
   assert.equal(typeof marker.longitude,'number');

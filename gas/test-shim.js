@@ -65,6 +65,11 @@ assert(workspaceStatusDoc.includes('INTAL_WORKSPACE_UAT_SPREADSHEET_ID')&&worksp
 assert(workspaceSameProjectDoc.includes('must not call canonical `getDb_()`')&&workspaceSameProjectDoc.includes('Do not toggle the project-wide')&&workspaceSameProjectDoc.includes('`workspace.uat.probe`'),'Same-project UAT probe cannot reuse canonical storage, change global enforcement, or omit its dedicated permission');
 const authCode=read('Auth.gs');
 assert(authCode.includes('function bootstrapAdmin_(')&&!authCode.includes('function bootstrapAdmin('),'bootstrap admin bootstrap is private to Apps Script editor and not callable from google.script.run');
+const bootstrapBody=authCode.slice(authCode.indexOf('function bootstrapAdmin_('));
+assert(bootstrapBody.includes('lock.waitLock(30000)')&&bootstrapBody.includes('lock.releaseLock()'),'Editor-only admin bootstrap serializes the empty-users check and write');
+assert(bootstrapBody.includes("if(values.length>1)throw new Error('Bootstrap admin")&&bootstrapBody.includes('BOOTSTRAP_ADMIN_WRITE_NOT_CONFIRMED'),'Admin bootstrap rechecks empty storage under lock and verifies the persisted ADMIN row');
+assert(bootstrapBody.includes("String(row[3]||'').toUpperCase()==='ADMIN'")&&bootstrapBody.includes("String(row[4]||'').toUpperCase()==='ACTIVE'")&&bootstrapBody.includes('matches.length!==1'),'Bootstrap verifies exactly one persisted active ADMIN identity before success');
+
 const SHEETS={USERS:'USERS',PERMISSIONS:'PERMISSIONS'};
 const makeSheet=(values)=>({getDataRange:()=>({getValues:()=>values})});
 const makeDb=(users,permissions)=>({getSheetByName:(name)=>name==='USERS'?makeSheet(users):makeSheet(permissions)});
@@ -110,29 +115,75 @@ const adminUserSheet={
   appendRow:(row)=>adminUsers.push(row.slice())
 };
 const adminPermissionRows=[['role','permission'],['ADMIN','admin.users']];
-const adminDb=()=>({getSheetByName:(name)=>name==='USERS'?adminUserSheet:makeSheet(adminPermissionRows)});
+const adminAuditRows=[['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details']];
+const adminAuditSheet={
+  getDataRange:()=>({getValues:()=>adminAuditRows.map(row=>row.slice())}),
+  appendRow:(row)=>adminAuditRows.push(row.slice())
+};
+const adminDb=()=>({getSheetByName:(name)=>name==='USERS'?adminUserSheet:name==='AUDIT_LOG'?adminAuditSheet:makeSheet(adminPermissionRows)});
 let adminLockAcquired=0,adminLockReleased=0,adminAuditCount=0;
 const adminLock={waitLock:()=>{adminLockAcquired++;},releaseLock:()=>{adminLockReleased++;}};
 const adminAuth=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS','DEFAULT_ROLES','LockService','Utilities','nowIso_','appendAudit_',authCode+'\nreturn {adminCreateUser};')(
   {rpcName:'adminCreateUser',user:{authenticated:true,userId:'admin-1',email:'admin@example.gov.id',displayName:'Admin',role:'ADMIN',permissions:['admin.users']}},
   {getActiveUser:()=>({getEmail:()=>'admin@example.gov.id'})},
   adminDb,
-  {USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
+  {USERS:'USERS',PERMISSIONS:'PERMISSIONS',AUDIT_LOG:'AUDIT_LOG'},
   {ADMIN:['admin.users'],VIEWER:['dashboard.read']},
   {getScriptLock:()=>adminLock},
   {getUuid:()=>'new-user-id'},
   ()=>'2026-11-28T10:00:00+07:00',
-  ()=>{adminAuditCount++;}
+  (action,dataset,batch,affected,status,details,eventId)=>{adminAuditCount++;adminAuditRows.push([eventId,'2026-11-28T10:00:00+07:00','admin@example.gov.id',action,dataset,batch,affected,status,details]);}
 );
 const createdAdminUser=adminAuth.adminCreateUser('New.User@example.gov.id','New User','VIEWER');
 assert(createdAdminUser.ok&&adminUsers.length===3&&adminUsers[2][1]==='new.user@example.gov.id','User provisioning normalizes email and creates a valid account');
 assert(adminLockAcquired===1&&adminLockReleased===1&&adminAuditCount===1,'User provisioning serializes writes and records audit evidence');
+assert(adminAuditRows.length===2&&adminAuditRows[1][3]==='USER_CREATE'&&adminAuditRows[1][7]==='SUCCESS','User provisioning verifies the persisted success audit event by its unique event ID');
 let duplicateAdminEmailRejected=false;
 try{adminAuth.adminCreateUser('NEW.USER@example.gov.id','Duplicate','VIEWER');}catch(e){duplicateAdminEmailRejected=String(e.message)==='USER_EMAIL_ALREADY_EXISTS';}
 assert(duplicateAdminEmailRejected&&adminUsers.length===3,'User provisioning rejects duplicate email regardless of case without writing a row');
 let malformedAdminEmailRejected=false;
 try{adminAuth.adminCreateUser('not-an-email','Bad','VIEWER');}catch(e){malformedAdminEmailRejected=/Email\/nama\/role tidak valid/.test(e.message);}
 assert(malformedAdminEmailRejected&&adminUsers.length===3,'User provisioning rejects malformed email before acquiring write lock');
+let routineAdminRoleRejected=false;
+try{adminAuth.adminCreateUser('new.admin@example.gov.id','New Admin','ADMIN');}catch(e){routineAdminRoleRejected=String(e.message)==='Email/nama/role tidak valid.';}
+assert(routineAdminRoleRejected&&adminUsers.length===3&&adminAuditCount===1,'Routine user provisioning cannot grant ADMIN; privileged bootstrap remains a separate editor-only operation');
+
+
+// Partial USERS append and missing audit writes must be compensated and verified.
+const makeFaultAdminHarness=(userAppendMode,auditMode)=>{
+  const users=[['user_id','email','display_name','role','status','password_hash','salt','created_at','updated_at'],['admin-1','admin@example.gov.id','Admin','ADMIN','ACTIVE','','','','']];
+  const audits=[['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details']];
+  const userSheet={
+    getDataRange:()=>({getValues:()=>users.map(row=>row.slice())}),
+    appendRow:(row)=>{users.push(row.slice());if(userAppendMode==='write_then_throw')throw new Error('simulated append acknowledgement loss');},
+    deleteRow:(row)=>users.splice(row-1,1)
+  };
+  const auditSheet={getDataRange:()=>({getValues:()=>audits.map(row=>row.slice())})};
+  const db=()=>({getSheetByName:(name)=>name==='USERS'?userSheet:name==='AUDIT_LOG'?auditSheet:makeSheet(adminPermissionRows)});
+  let id=0;
+  const fn=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS','DEFAULT_ROLES','LockService','Utilities','nowIso_','appendAudit_',authCode+'\nreturn {adminCreateUser};')(
+    {rpcName:'adminCreateUser',user:{authenticated:true,userId:'admin-1',email:'admin@example.gov.id',displayName:'Admin',role:'ADMIN',permissions:['admin.users']}},
+    {getActiveUser:()=>({getEmail:()=>'admin@example.gov.id'})},db,
+    {USERS:'USERS',PERMISSIONS:'PERMISSIONS',AUDIT_LOG:'AUDIT_LOG'},
+    {ADMIN:['admin.users'],VIEWER:['dashboard.read']},
+    {getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
+    {getUuid:()=> 'fault-id-'+(++id)},()=> '2026-11-28T10:00:00+07:00',
+    (action,dataset,batch,affected,status,details,eventId)=>{
+      if(auditMode==='throw_before_write')throw new Error('simulated audit write failure');
+      audits.push([eventId,'2026-11-28T10:00:00+07:00','admin@example.gov.id',action,dataset,batch,affected,status,details]);
+    }
+  );
+  return {fn,users,audits};
+};
+const partialAppend=makeFaultAdminHarness('write_then_throw','ok');
+let partialAppendRecovery=false,partialAppendError='';
+try{partialAppend.fn.adminCreateUser('partial@example.gov.id','Partial','VIEWER');}catch(e){partialAppendError=String(e&&e.message||e);partialAppendRecovery=partialAppendError.includes('simulated append acknowledgement loss');}
+assert(partialAppendRecovery&&partialAppend.users.length===2,'A USERS append that persists and then throws is located, removed, and verified; error='+partialAppendError+'; rows='+partialAppend.users.length);
+const auditFailure=makeFaultAdminHarness('ok','throw_before_write');
+let auditFailureRecovery=false;
+try{auditFailure.fn.adminCreateUser('audit-fail@example.gov.id','Audit Fail','VIEWER');}catch(e){auditFailureRecovery=String(e.message).includes('USER_CREATE_AUDIT_NOT_PERSISTED');}
+assert(auditFailureRecovery&&auditFailure.users.length===2&&auditFailure.audits.length===1,'A conclusively missing audit event causes verified removal of the newly created user');
+
 
 const emptyMappedUsers=[['user_id','email','display_name','role','status'],['u0','','Empty principal','ADMIN','ACTIVE']];
 const authEmptyMapping=new Function('Session','getDb_','SHEETS',authCode+'\nreturn {getCurrentUser_};')(unauthSession,()=>makeDb(emptyMappedUsers,permissions),SHEETS);
@@ -1937,7 +1988,13 @@ for(const [name,entry] of Object.entries(rpcManifest.RPC_MANIFEST_V1)){
   }else if(entry.access==='uat_protected'){
     assert(/resolveWorkspaceIdentityUatPrincipalV1_\s*\(/.test(segment),'UAT RPC resolves its own Workspace principal: '+name);
     const uatSource=read('WorkspaceIdentityUat.gs');
-    assert(/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(uatSource)&&/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(uatSource),'UAT RPC uses dedicated UAT properties: '+name);
+    const identitySource=read('IdentityGatewayCore.gs');
+    assert(/identityGatewayStorageContextV1_\s*\(/.test(uatSource)&&
+      /UAT_SPREADSHEET_PROPERTY:\s*'INTAL_UAT_SPREADSHEET_ID'/.test(identitySource)&&
+      /INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(uatSource),
+      'UAT RPC uses the trusted identity storage context and dedicated domain policy: '+name);
+    assert(!/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(uatSource),
+      'UAT RPC does not maintain a divergent spreadsheet selector: '+name);
     const uatExecutable=uatSource.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,'');
     assert(!/\b(?:getDb_|getCurrentUser_|requirePermission_|commitImport|setupApp_)\s*\(/.test(uatExecutable),'UAT RPC does not depend on canonical auth or storage: '+name);
   }
@@ -2003,6 +2060,7 @@ const kanwilNavSource=read('index.html');
 assert(kanwilNavSource.includes('href="<?= WEB_APP_URL ?>?view=kanwil" target="_top"')&&kanwilNavSource.includes('Input Layanan Kanwil'),'Back-office navigation exposes the Kanwil entry workspace through the canonical same-tab route');
 const kanwilPageSource=read('KanwilEntry.html');
 assert(kanwilPageSource.includes('Kanwil staging')&&kanwilPageSource.includes('google.script.run'),'Kanwil manual entry is connected to isolated server-side staging');
+assert(kanwilPageSource.split('google.script.run').length-1===1&&kanwilPageSource.includes('identityGatewayDispatchRpcV1(token,fn,args)'),'Every Kanwil server operation uses the single Identity Gateway transport; no direct protected RPC bypass remains');
 assert(kanwilPageSource.includes('@4fe649c8b676623599a1c5eb546c81aeceb5620c/gas/'),'Kanwil browser parser modules are pinned to the latest reviewed immutable commit');
 assert(!kanwilPageSource.includes('data-izin-tinggal@main/gas/'),'Kanwil browser parser never executes mutable main-branch code');
 assert(kanwilPageSource.includes('id="kpePasteImage"')&&kanwilPageSource.includes("clipboardData.items")&&kanwilPageSource.includes("kpeProcessPastedImage"),'Kanwil screenshot intake accepts a directly pasted clipboard image');
@@ -2088,7 +2146,7 @@ assert(kanwilPersistenceSourceSource.includes("KANWIL_REVISION_ACTOR_NOT_ORIGINA
 assert(!kanwilPersistenceSourceSource.includes("if(latestReview&&String(latestReview[kanwilHeader_(sheets.events).actor_id]||'').toLowerCase()===String(user.email||'').toLowerCase())"),'A prior reviewer may submit a correction; separation of duties is enforced against the current revision actor at approval');
 assert(kanwilPersistenceSourceSource.includes("revisionHeader.staging_id]||'')===id&&Number(r[revisionHeader.revision])===Number(row[h.revision])")&&kanwilPersistenceSourceSource.includes('KANWIL_SEPARATION_OF_DUTIES_REVISION_REVIEWER'),'Approval of a committed-record correction requires a different actor from the current revision submitter');
 assert(kanwilPageSource.includes('Data final belum berubah sampai reviewer independen menyetujui revisi.')&&kanwilPageSource.includes('loadKanwilQueue();loadKanwilWorkspace();'),'Kanwil correction UI explains pending approval and refreshes queue and finalized workspace after save');
-assert(kanwilPageSource.includes("reviseKanwilApplication(target.stagingId,target.revision,{values},reason.trim(),target.recordId||'')"),'Kanwil UI submits corrections against the exact expected revision and committed record identity');
+assert(kanwilPageSource.includes("kanwilRpcV1('reviseKanwilApplication',target.stagingId,target.revision,{values},reason.trim(),target.recordId||'')"),'Kanwil UI submits corrections against the exact expected revision and committed record identity through the gateway');
 assert(kanwilPageSource.includes("function startKanwilRecordRevision(row)")&&kanwilPageSource.includes("edit.textContent='Edit Data'"),'Every finalized Kanwil workspace row exposes an Edit Data action');
 assert(kanwilPageSource.includes("function startKanwilRevision(row)")&&kanwilPageSource.includes("Koreksi / revisi"),'Kanwil queue exposes correction mode for rejected or validation-required rows');
 const kanwilCorrectionBranchAt=kanwilPageSource.indexOf("}else if(row.state==='REJECTED'||row.state==='VALIDATION_REQUIRED'){");
@@ -2114,45 +2172,90 @@ assert(kanwilServiceSource.includes("reconciliations:['reconciliation_id','batch
 assert(kanwilPersistenceSourceSource.includes('function reconcileKanwilBatch(batchId)'),'Kanwil exposes a batch reconciliation RPC');
 assert(kanwilPersistenceSourceSource.includes("KANWIL_RECONCILIATION_WRITE_FAILED")&&kanwilPersistenceSourceSource.includes("'BATCH_RECONCILIATION'"),'Kanwil reconciliation snapshots and audit are written with rollback protection');
 assert(read('RpcManifest.js').includes("reconcileKanwilBatch:{access:'protected',permission:'backoffice.access'}"),'Kanwil batch reconciliation RPC is protected by back-office permission');
-const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSourceSource+'\nreturn {kanwilBuildBatchReconciliationV1_};')({
+const kanwilReconcileHelpers=new Function('Utilities','function kanwilNormalizeProductCategoryV1_(value){return {value:value||null};}\n'+kanwilPersistenceSourceSource+'\nreturn {kanwilBuildBatchReconciliationV1_,kanwilHashV1_,kanwilPayloadV1_};')({
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]
 });
 const kanwilReconBatch={batch_id:'B1',file_count:1,record_count:2};
-const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_row_count:2}];
+const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_file_sha256:'a'.repeat(64),server_verified_sha256:'a'.repeat(64),parser_version:'parser-v1',parsed_record_count:2,source_row_count:2,storage_status:'STORED',drive_file_id:'D1'}];
+const kanwilReconPayload=kanwilReconcileHelpers.kanwilPayloadV1_({values:{nomor_permohonan:'APP-2',nama:'Nama Pemohon'}});
+const kanwilReconPayloadHash=kanwilReconcileHelpers.kanwilHashV1_(kanwilReconPayload);
 const kanwilReconStage=[
- {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',validation_errors_json:'[]'},
- {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',validation_errors_json:'[]'}
+ {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'},
+ {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',revision:1,payload_sha256:kanwilReconPayloadHash,validation_errors_json:'[]'}
 ];
-const kanwilReconRecords=[{source_staging_id:'S2'}];
-const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords);
+const kanwilReconRecords=[{record_id:'R2',source_staging_id:'S2',application_number:'APP-2',current_revision:1,current_payload_sha256:kanwilReconPayloadHash,current_payload_json:JSON.stringify(kanwilReconPayload)}];
+const kanwilReconEvents=[
+ {staging_id:'S2',event_sequence:1,event_type:'REVIEW_APPROVE',to_state:'APPROVED',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C1'},
+ {staging_id:'S2',event_sequence:2,event_type:'COMMIT',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C2'}
+];
+const kanwilReconAudit=[{staging_id:'S2',record_id:'R2',action:'COMMIT',correlation_id:'C2'}];
+const kanwilDriveVerifyFactory=new Function('Utilities','DriveApp',kanwilPersistenceSourceSource+'\nreturn kanwilVerifyDriveArchiveV1_;');
+const kanwilDriveMockFile=(access)=>({
+ getId:()=> 'D1',isTrashed:()=>false,getSharingAccess:()=>access,
+ getBlob:()=>({getBytes:()=>[1,2,3]}),
+ getParents:()=>{let used=false;return {hasNext:()=>!used,next:()=>{used=true;return {getId:()=>'FOLDER-1'};}};}
+});
+const kanwilDriveUtilities={DigestAlgorithm:{SHA_256:'SHA_256'},computeDigest:()=>[1,2,3]};
+const kanwilDriveAccess={ANYONE:'ANYONE',ANYONE_WITH_LINK:'ANYONE_WITH_LINK'};
+const kanwilDriveVerifyPrivate=kanwilDriveVerifyFactory(kanwilDriveUtilities,{Access:kanwilDriveAccess,getFileById:()=>kanwilDriveMockFile('PRIVATE')});
+assert(kanwilDriveVerifyPrivate({drive_file_id:'D1',source_file_sha256:'010203',server_verified_sha256:'010203',source_file_size:3},'FOLDER-1').verified===true,'Kanwil archive verifier accepts private, hash-verified archive in configured folder');
+for(const publicAccess of ['ANYONE','ANYONE_WITH_LINK']){
+ const kanwilDriveVerifyPublic=kanwilDriveVerifyFactory(kanwilDriveUtilities,{Access:kanwilDriveAccess,getFileById:()=>kanwilDriveMockFile(publicAccess)});
+ let publicArchiveRejected=false;
+ try{kanwilDriveVerifyPublic({drive_file_id:'D1',source_file_sha256:'010203',server_verified_sha256:'010203',source_file_size:3},'FOLDER-1');}
+ catch(error){publicArchiveRejected=/KANWIL_DRIVE_ARCHIVE_PUBLIC_SHARING_FORBIDDEN/.test(String(error&&error.message||error));}
+ assert(publicArchiveRejected,'Kanwil archive verifier rejects public sharing mode '+publicAccess);
+}
+
+const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconPass.status==='PASS'&&kanwilReconPass.stagedRows===2&&kanwilReconPass.committedRows===1,'Kanwil batch reconciliation passes when source, staging, and committed records agree');
-const kanwilReconMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,[{batch_id:'B1',file_id:'F1',source_row_count:3}],kanwilReconStage,kanwilReconRecords);
+const kanwilReconMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,[{batch_id:'B1',file_id:'F1',source_row_count:3}],kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconMismatch.status==='MISMATCH'&&kanwilReconMismatch.mismatches.some(x=>x.code==='SOURCE_TO_STAGING_COUNT_MISMATCH'),'Kanwil batch reconciliation fails closed when source row counts diverge from staging');
 const kanwilReconOrphan=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,
- [{...kanwilReconStage[0],file_id:''},kanwilReconStage[1]],kanwilReconRecords);
+ [{...kanwilReconStage[0],file_id:''},kanwilReconStage[1]],kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconOrphan.mismatches.some(x=>x.code==='STAGING_FILE_REFERENCE_ORPHAN'),'Kanwil batch reconciliation detects staged rows without a source file reference');
+const kanwilDuplicateFileIdRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ kanwilReconBatch,[...kanwilReconFiles,{batch_id:'B2',file_id:'F1',source_file_sha256:'b'.repeat(64),parser_version:'parser-v2'}],
+ kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilDuplicateFileIdRecon.mismatches.some(x=>x.code==='FILE_ID_NOT_GLOBALLY_UNIQUE'),'Kanwil reconciliation detects file_id reuse across batches');
+const kanwilDuplicateFileContentRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ kanwilReconBatch,[...kanwilReconFiles,{batch_id:'B2',file_id:'F2',source_file_sha256:'a'.repeat(64),parser_version:'parser-v1'}],
+ kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilDuplicateFileContentRecon.mismatches.some(x=>x.code==='DUPLICATE_SOURCE_FILE_IDENTITY'),'Kanwil reconciliation detects repeated source hash and parser identity across batches');
+const kanwilDuplicateDriveIdRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ kanwilReconBatch,[...kanwilReconFiles,{batch_id:'B2',file_id:'F2',drive_file_id:'D1',source_file_sha256:'b'.repeat(64),server_verified_sha256:'b'.repeat(64),parser_version:'parser-v2',storage_status:'STORED'}],
+ kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilDuplicateDriveIdRecon.mismatches.some(x=>x.code==='DRIVE_FILE_ID_NOT_GLOBALLY_UNIQUE'),'Kanwil reconciliation detects Drive archive ID reuse across metadata rows');
+const kanwilBadArchiveMetadataRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ kanwilReconBatch,[{...kanwilReconFiles[0],storage_status:'PENDING',server_verified_sha256:'f'.repeat(64)}],
+ kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilBadArchiveMetadataRecon.mismatches.some(x=>x.code==='DRIVE_ARCHIVE_METADATA_INCOMPLETE')&&
+ kanwilBadArchiveMetadataRecon.mismatches.some(x=>x.code==='DRIVE_SERVER_HASH_METADATA_MISMATCH'),
+ 'Kanwil reconciliation rejects incomplete Drive storage and server hash metadata');
 
-const kanwilEvidenceFile={batch_id:'B2',file_id:'F2',source_file_sha256:'a'.repeat(64),parser_version:'parser-v2',
- source_data_row_count:2,parsed_record_count:2,source_row_count:2,source_row_manifest_sha256:'010203',source_evidence_status:'CLIENT_ATTESTED'};
+
+
+const kanwilEvidenceFile={batch_id:'B2',file_id:'F2',source_file_sha256:'a'.repeat(64),server_verified_sha256:'a'.repeat(64),parser_version:'parser-v2',
+ storage_status:'STORED',drive_file_id:'D2',source_data_row_count:2,parsed_record_count:2,source_row_count:2,source_row_manifest_sha256:'010203',source_evidence_status:'CLIENT_ATTESTED'};
 const kanwilEvidenceStage=[
  {batch_id:'B2',staging_id:'E1',file_id:'F2',source_row_number:5,state:'REVIEW_REQUIRED',validation_errors_json:'[]'},
  {batch_id:'B2',staging_id:'E2',file_id:'F2',source_row_number:7,state:'REVIEW_REQUIRED',validation_errors_json:'[]'}
 ];
 const kanwilEvidenceRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
- {batch_id:'B2',file_count:1,record_count:2,source_channel:'EXCEL'},[kanwilEvidenceFile],kanwilEvidenceStage,[]);
+ {batch_id:'B2',file_count:1,record_count:2,source_channel:'EXCEL'},[kanwilEvidenceFile],kanwilEvidenceStage,[],[],[],[]);
 assert(kanwilEvidenceRecon.status==='PASS'&&kanwilEvidenceRecon.sourceRowsExpected===2&&kanwilEvidenceRecon.parsedRows===2,'Kanwil reconciliation distinguishes source-data rows from parsed records');
 const kanwilEvidenceMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
  {batch_id:'B2',file_count:1,record_count:2,source_channel:'EXCEL'},
- [{...kanwilEvidenceFile,source_data_row_count:3}],kanwilEvidenceStage,[]);
+ [{...kanwilEvidenceFile,source_data_row_count:3}],kanwilEvidenceStage,[],[],[],[]);
 assert(kanwilEvidenceMismatch.mismatches.some(x=>x.code==='SOURCE_TO_PARSER_COUNT_MISMATCH'),'Kanwil reconciliation flags source-to-parser row count drift');
 const kanwilEvidenceStagingMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
- {batch_id:'B2',file_count:1,record_count:1,source_channel:'EXCEL'},[kanwilEvidenceFile],kanwilEvidenceStage.slice(0,1),[]);
+ {batch_id:'B2',file_count:1,record_count:1,source_channel:'EXCEL'},[kanwilEvidenceFile],kanwilEvidenceStage.slice(0,1),[],[],[],[]);
 assert(kanwilEvidenceStagingMismatch.mismatches.some(x=>x.code==='PARSER_TO_STAGING_COUNT_MISMATCH'),'Kanwil reconciliation flags parser-to-staging row count drift');
 
 const kanwilScreenshotRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
  {batch_id:'B3',file_count:1,record_count:1,source_channel:'SCREENSHOT'},
  [{batch_id:'B3',file_id:'F3',source_row_count:1,source_data_row_count:'',parsed_record_count:1,source_evidence_status:'UNAVAILABLE'}],
- [{batch_id:'B3',staging_id:'S3',file_id:'F3',source_row_number:1,state:'REVIEW_REQUIRED',validation_errors_json:'[]'}],[]);
+ [{batch_id:'B3',staging_id:'S3',file_id:'F3',source_row_number:1,state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'}],[],[],[],[]);
 assert(!kanwilScreenshotRecon.mismatches.some(x=>x.code==='SOURCE_TO_PARSER_COUNT_MISMATCH'),'Screenshot/OCR intake does not claim unavailable physical source-row evidence');
 
 
@@ -2460,7 +2563,7 @@ assert(kanwilPersistenceSource.includes("!/^\\d{4}-\\d{2}$/.test(month)"),'Kanwi
 assert(kanwilPersistenceSource.includes("!/^\\d{4}$/.test(year)"),'Kanwil YEAR filter accepts four-digit year input');
 assert(kanwilPersistenceSource.includes('record_revision:Number(record.current_revision||0)'),'Kanwil workspace exposes the current revision number for optimistic record correction');
 assert(kanwilPersistenceSource.includes('if(existingRecordIndex>0)sheets.records.getRange(existingRecordIndex+1,1,1,recordRow.length).setValues([recordRow])'),'Approved Kanwil correction updates the existing finalized record instead of creating a duplicate');
-assert(kanwilEntryHtml.includes('getKanwilWorkspaceDataV1(kanwilWorkspaceFilters())'),'Kanwil workspace UI calls protected finalized-record analytics API');
+assert(kanwilEntryHtml.includes("kanwilRpcV1('getKanwilWorkspaceDataV1',kanwilWorkspaceFilters())"),'Kanwil workspace UI calls protected finalized-record analytics API through Identity Gateway');
 
 assert(kanwilStagingSchema.includes('function diagnoseKanwilStorageSchemaV1_()')&&kanwilStagingSchema.includes('headerMatches')&&kanwilStagingSchema.includes('canonicalWrites:false'),'Kanwil owner diagnostics report schema metadata without mutating canonical storage');
 
@@ -2474,7 +2577,7 @@ assert(kanwilPersistenceSource.includes('correctableReviewRequired'),'Original s
 assert(kanwilPersistenceSourceSource.includes('function cancelKanwilIncompleteEntriesV1(reason)')&&kanwilPersistenceSourceSource.includes("'OWNER_CANCEL_INCOMPLETE'")&&kanwilPersistenceSourceSource.includes("'CANCELLED'"),'Kanwil incomplete re-entry cancellation is owner-only, stateful, and audited rather than physically deleting staging evidence');
 assert(kanwilPersistenceSourceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())")&&kanwilPersistenceSourceSource.includes("!['REJECTED','CANCELLED'].includes(String(r[h.state]||''))"),'Cancelled Kanwil rows are excluded from active queue and duplicate blocking');
 assert(kanwilRpcManifestSource.includes("cancelKanwilIncompleteEntriesV1:{access:'protected',permission:'backoffice.access'}"),'Kanwil incomplete cancellation RPC is protected');
-assert(kanwilPageSource.includes('kpeCancelIncomplete')&&kanwilPageSource.includes('cancelKanwilIncompleteEntriesV1(reason.trim())'),'Kanwil UI exposes confirmed, reason-required incomplete cancellation for re-entry');
+assert(kanwilPageSource.includes('kpeCancelIncomplete')&&kanwilPageSource.includes("kanwilRpcV1('cancelKanwilIncompleteEntriesV1',reason.trim())"),'Kanwil UI exposes confirmed, reason-required incomplete cancellation through the gateway');
 assert(kanwilPageSource.includes("if(type==='datetime-local')input.step='1'"),'Kanwil date-time inputs accept source timestamps containing seconds without browser step validation errors');
 assert(kanwilPageSource.includes('Komposisi Jenis Kelamin')&&kanwilPageSource.includes('renderKanwilGenderChart(a.jenisKelamin)')&&kanwilPageSource.includes('kpeStatGender'),'Kanwil analytics show gender composition instead of status-permohonan split');
 assert(kanwilPageSource.includes('Pilih kategori produk')&&kanwilPageSource.includes('Alih status dari ITAS ke ITAP')&&kanwilPageSource.includes('@4fe649c8b676623599a1c5eb546c81aeceb5620c/gas/')&&!kanwilPageSource.includes('@main/gas/'),'Kanwil manual form uses the four canonical ITAP categories and OCR module loader is pinned to immutable source');
@@ -2485,7 +2588,7 @@ assert(kanwilPersistenceSourceSource.includes("status_permohonan:'TERBIT'")&&kan
 assert(!kanwilPageSource.includes('Status Permohonan</h4><div id="kpeStatStatus"'),'Kanwil analytics no longer split counts by inconsistent status text');
 assert(kanwilPersistenceSourceSource.includes('function permanentlyDeleteKanwilUatSampleV1(stagingId,reason)')&&kanwilPersistenceSourceSource.includes("'UAT-KW-2026-001'")&&kanwilPersistenceSourceSource.includes("'PEMOHON UJI KANWIL'"),'Permanent delete is restricted to the exact named UAT sample');
 assert(kanwilPersistenceSourceSource.includes("'OWNER_PERMANENT_DELETE_UAT_SAMPLE'")&&kanwilPersistenceSourceSource.includes("sheets.staging.deleteRow(index+1)"),'Permanent UAT sample deletion writes an audit tombstone before deleting staging row');
-assert(kanwilRpcManifestSource.includes("permanentlyDeleteKanwilUatSampleV1:{access:'protected',permission:'backoffice.access'}")&&kanwilPageSource.includes('Hapus permanen contoh UAT')&&kanwilPageSource.includes('permanentlyDeleteKanwilUatSampleV1(row.stagingId,reason.trim())'),'Permanent sample deletion is exposed only through protected owner action');
+assert(kanwilRpcManifestSource.includes("permanentlyDeleteKanwilUatSampleV1:{access:'protected',permission:'backoffice.access'}")&&kanwilPageSource.includes('Hapus permanen contoh UAT')&&kanwilPageSource.includes("kanwilRpcV1('permanentlyDeleteKanwilUatSampleV1',row.stagingId,reason.trim())"),'Permanent sample deletion is exposed only through protected owner action via gateway');
 assert(kanwilPageSource.includes('kpe-queue-actions')&&kanwilPageSource.includes('position:sticky;top:0')&&kanwilPageSource.includes('id="kpeQueueTable"'),'Kanwil owner cancellation action is pinned visibly inside the scrollable queue header');
 
 assert(kanwilPersistenceSource.includes('kanwilOperationalCompletenessErrorsV1_(JSON.parse(String(r[h.normalized_values_json]||\'{}\')))'),'Kanwil queue exposes required-field gaps for legacy pending rows');
@@ -2495,7 +2598,7 @@ assert(kanwilPersistenceSourceSource.includes("classification=match.samePayload?
 assert(kanwilPersistenceSourceSource.includes('duplicateTrace,'),'Kanwil duplicate queue exposes trace metadata from persisted evidence');
 assert(kanwilPersistenceSourceSource.includes('function resolveKanwilDuplicateV1(stagingId,resolution,reason)')&&kanwilPersistenceSourceSource.includes("'DUPLICATE_RESOLUTION'"),'Kanwil duplicate resolution is audited with actor and reason without changing application state');
 assert(kanwilRpcManifestSource.includes('resolveKanwilDuplicateV1:{access:\'protected\',permission:\'backoffice.access\'}'),'Kanwil duplicate resolution RPC is protected');
-assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&kanwilPageSource.includes('resolveKanwilDuplicateV1(stagingId,resolution,reason.trim())'),'Kanwil UI provides audited duplicate resolution');
+assert(kanwilPageSource.includes('function resolveKanwilDuplicate(stagingId)')&&kanwilPageSource.includes("kanwilRpcV1('resolveKanwilDuplicateV1',stagingId,resolution,reason.trim())"),'Kanwil UI provides audited duplicate resolution through gateway');
 
 assert(kanwilPersistenceSourceSource.includes("if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING'))")&&kanwilPersistenceSourceSource.includes("const original=values.slice(1).find(candidate=>"),'Kanwil queue derives duplicate trace for pre-existing duplicate staging rows without mutating storage');
 

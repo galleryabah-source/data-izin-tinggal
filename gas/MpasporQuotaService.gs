@@ -115,12 +115,10 @@ function getPublicTvMpasporQuota(){
     const name=String(r[ri.kantor_imigrasi]||'').trim();
     if(name&&String(r[ri.status]||'').trim().toUpperCase()==='VERIFIED'){
       byOffice[name]={
-        office_key:String(r[ri.office_key]||''),
         kantor_imigrasi:name,
         address:String(r[ri.address]||''),
         latitude:parseOfficeCoordinate_(r[ri.latitude],-90,90),
-        longitude:parseOfficeCoordinate_(r[ri.longitude],-180,180),
-        source_url:String(r[ri.source_url]||'')
+        longitude:parseOfficeCoordinate_(r[ri.longitude],-180,180)
       };
     }
   });

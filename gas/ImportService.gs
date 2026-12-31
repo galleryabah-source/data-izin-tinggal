@@ -13,6 +13,7 @@ function parseDelimitedLine_(line,delimiter){
     if(ch===delimiter&&!quoted){out.push(buf.join('').trim());buf.length=0;continue;}
     buf.push(ch);
   }
+  if(quoted)throw new Error('IMPORT_DELIMITED_QUOTE_UNCLOSED');
   out.push(buf.join('').trim());return out;
 }
 function normalizePeriod_(value){

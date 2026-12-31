@@ -36,6 +36,8 @@ const RPC_MANIFEST_V1=Object.freeze({
   reviseKanwilApplication:{access:'protected',permission:'backoffice.access'},
   reconcileKanwilBatch:{access:'protected',permission:'backoffice.access'},
   inspectKanwilRecovery:{access:'protected',permission:'backoffice.access'},
+  requestKanwilRecoveryPlanApproval:{access:'protected',permission:'backoffice.access'},
+  approveKanwilRecoveryPlan:{access:'protected',permission:'backoffice.access'},
   commitKanwilApplication:{access:'protected',permission:'backoffice.access'},
   listRunningTextsAdmin:{access:'protected',permission:'admin.config'},
   saveRunningText:{access:'protected',permission:'admin.config'},

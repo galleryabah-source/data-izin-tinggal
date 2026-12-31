@@ -55,6 +55,9 @@ function kanwilOperationalCompletenessErrorsV1_(values){
   const source=values&&typeof values==='object'?values:{};
   return required.filter(key=>!String(source[key]??'').trim()).map(key=>'REQUIRED_FIELD_MISSING: '+key);
 }
+function kanwilApplicationNumberKeyV1_(value){
+  return String(value==null?'':value).normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleUpperCase('id');
+}
 function kanwilPayloadV1_(input){
   const x=input&&typeof input==='object'&&!Array.isArray(input)?input:{};
   const values=x.values&&typeof x.values==='object'&&!Array.isArray(x.values)?x.values:x;
@@ -155,11 +158,27 @@ function kanwilBuildExistingIdempotencyIndexV1_(rows,keyIndex,hashIndex){
   return index;
 }
 function kanwilCheckpointV1_(sheets,names){const out={};names.forEach(name=>out[name]=sheets[name].getLastRow());return out;}
+function kanwilRecoveryErrorV1_(code,cause,failures){
+  const details=(failures||[]).filter(Boolean);
+  const suffix=details.length?'; recovery='+details.join(' | '):'; recovery=verified';
+  return new Error(code+': '+String(cause&&cause.message||cause)+suffix);
+}
 function kanwilRollbackV1_(sheets,checkpoint){
+  const failures=[];
   Object.keys(checkpoint).reverse().forEach(name=>{
-    const extra=sheets[name].getLastRow()-checkpoint[name];
-    if(extra>0)sheets[name].deleteRows(checkpoint[name]+1,extra);
+    try{
+      const sheet=sheets[name],baseline=Number(checkpoint[name]);
+      if(!sheet||!Number.isSafeInteger(baseline)||baseline<0)throw new Error('CHECKPOINT_INVALID');
+      const current=sheet.getLastRow(),extra=current-baseline;
+      if(extra>0)sheet.deleteRows(baseline+1,extra);
+      const observed=sheet.getLastRow();
+      if(observed!==baseline)throw new Error('ROW_COUNT_MISMATCH expected='+baseline+' observed='+observed);
+    }catch(error){
+      failures.push(name+': '+String(error&&error.message||error));
+    }
   });
+  if(failures.length)throw new Error('KANWIL_ROLLBACK_INCOMPLETE: '+failures.join(' | '));
+  return {ok:true,verifiedSheets:Object.keys(checkpoint).length};
 }
 function kanwilAppendEventV1_(sheets,recordId,stagingId,eventType,fromState,toState,revision,hash,actor,reason,correlationId){
   const rows=sheets.events.getDataRange().getValues(),header=kanwilHeader_(sheets.events);
@@ -173,6 +192,15 @@ function kanwilResolveBatchScopeV1_(batchRows,batchHeader,batchId,configuredScop
   const persistedScope=String(matches[0][batchHeader.kanwil_scope_id]||'').trim();
   if(!persistedScope||persistedScope!==String(configuredScope||'').trim())throw new Error('KANWIL_BATCH_SCOPE_MISMATCH');
   return persistedScope;
+}
+function kanwilAssertStagingScopeV1_(sheets,stagingRow,stagingHeader){
+  const configuredScope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
+  if(!configuredScope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
+  const batchId=String(stagingRow[stagingHeader.batch_id]||'').trim();
+  const batchValues=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
+  const resolved=kanwilResolveBatchScopeV1_(batchValues,batchHeader,batchId,configuredScope);
+  if(resolved!==configuredScope)throw new Error('KANWIL_STAGING_SCOPE_MISMATCH');
+  return resolved;
 }
 function kanwilAppendAuditV1_(sheets,batchId,recordId,stagingId,actor,action,reason,correlationId,fileId){
   sheets.audit.appendRow([Utilities.getUuid(),batchId||'',fileId||'',recordId||'',stagingId||'',actor,action,kanwilSafeCellTextV1_(reason||''),correlationId,nowIso_()]);
@@ -210,7 +238,9 @@ function saveKanwilApplication(payload){
   const hash=kanwilHashV1_(p),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
-    const existing=values.slice(1).find(r=>String(r[h.idempotency_key]||'')===submissionId);
+    const submissionMatches=values.slice(1).filter(row=>String(row[h.idempotency_key]||'')===submissionId);
+    if(submissionMatches.length>1)throw new Error('KANWIL_STAGING_IDEMPOTENCY_KEY_DUPLICATE');
+    const existing=submissionMatches[0]||null;
     if(existing){
       if(String(existing[h.payload_sha256]||'')!==hash)throw new Error('KANWIL_IDEMPOTENCY_CONFLICT');
       const persistedBatches=sheets.batches.getDataRange().getValues(),persistedBatchHeader=kanwilHeader_(sheets.batches);
@@ -230,8 +260,11 @@ function saveKanwilApplication(payload){
       validation_errors_json:JSON.stringify(completenessErrors),validation_warnings_json:'[]',review_state:'PENDING',state:intakeState,revision:1,
       payload_sha256:hash,created_by:user.email,created_at:now,updated_at:now
     }[k]??''));
-    const duplicate=values.slice(1).some(r=>{let saved={};try{saved=JSON.parse(String(r[h.normalized_values_json]||'{}'));}catch(e){}return String(saved.nomor_permohonan||'')===p.nomor_permohonan&&!['REJECTED','CANCELLED'].includes(String(r[h.state]||''));});
-    if(duplicate)throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
+    const applicationNumberKey=kanwilApplicationNumberKeyV1_(p.nomor_permohonan);
+    const duplicateStaging=values.slice(1).some(r=>{let saved={};try{saved=JSON.parse(String(r[h.normalized_values_json]||'{}'));}catch(e){}return kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===applicationNumberKey&&!['REJECTED','CANCELLED'].includes(String(r[h.state]||''));});
+    const recordValues=sheets.records.getDataRange().getValues(),recordHeader=kanwilHeader_(sheets.records);
+    const duplicateFinal=recordValues.slice(1).some(r=>kanwilApplicationNumberKeyV1_(r[recordHeader.application_number])===applicationNumberKey);
+    if(duplicateStaging||duplicateFinal)throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
     const checkpoint=kanwilCheckpointV1_(sheets,['batches','staging','events','audit']);
     try{
       sheets.batches.appendRow(batchRow);
@@ -239,8 +272,10 @@ function saveKanwilApplication(payload){
       kanwilAppendEventV1_(sheets,'',stagingId,'INTAKE_CREATED','',intakeState,1,hash,user.email,reason,correlationId);
       kanwilAppendAuditV1_(sheets,batchId,'',stagingId,user.email,'INTAKE_CREATED',reason,correlationId);
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
-      throw new Error('KANWIL_STAGING_WRITE_FAILED: '+String(error&&error.message||error));
+      const recoveryFailures=[];
+      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
+      if(recoveryFailures.length)throw kanwilRecoveryErrorV1_('KANWIL_STAGING_RECOVERY_REQUIRED',error,recoveryFailures);
+      throw new Error('KANWIL_STAGING_WRITE_FAILED_ROLLED_BACK: '+String(error&&error.message||error));
     }
     return {ok:true,batchId,stagingId,state:intakeState,validationErrors:completenessErrors,idempotent:false};
   }finally{lock.releaseLock();}
@@ -295,6 +330,7 @@ function saveKanwilImportBatch(payload){
   try{
     const sheets=kanwilSheets_(ss),files=sheets.files.getDataRange().getValues(),fh=kanwilHeader_(sheets.files);
     const batchRows=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
+    const stagingValues=sheets.staging.getDataRange().getValues(),sh=kanwilHeader_(sheets.staging);
     const priorFileMatches=files.slice(1).filter(r=>
       String(r[fh.source_file_sha256]||'').toLowerCase()===sha&&
       String(r[fh.parser_version]||'')===parserVersion
@@ -309,11 +345,47 @@ function saveKanwilImportBatch(payload){
       if(String(parent[batchHeader.kanwil_scope_id]||'').trim()!==scope||
          String(parent[batchHeader.source_channel]||'').toUpperCase()!==channel)
         throw new Error('KANWIL_FILE_IDENTITY_SCOPE_OR_CHANNEL_CONFLICT');
-      if(!String(previous[fh.file_id]||'').trim())throw new Error('KANWIL_FILE_IDENTITY_INVALID');
-      return {ok:true,batchId:String(previous[fh.batch_id]),fileId:String(previous[fh.file_id]),idempotent:true};
+      const priorBatchId=String(previous[fh.batch_id]||''),priorFileId=String(previous[fh.file_id]||'');
+      if(!priorFileId)throw new Error('KANWIL_FILE_IDENTITY_INVALID');
+      if(String(previous[fh.storage_status]||'')!=='STORED'||
+         String(previous[fh.server_verified_sha256]||'').toLowerCase()!==sha||
+         !String(previous[fh.drive_file_id]||'').trim())
+        throw new Error('KANWIL_FILE_ARCHIVE_EVIDENCE_INCOMPLETE');
+      const expectedRows=Number(previous[fh.source_row_count]),expectedSize=Number(previous[fh.source_file_size]);
+      if(!Number.isSafeInteger(expectedRows)||expectedRows!==records.length||
+         !Number.isSafeInteger(expectedSize)||expectedSize!==size||
+         Number(previous[fh.parsed_record_count])!==records.length)
+        throw new Error('KANWIL_FILE_MANIFEST_COUNT_MISMATCH');
+      const expectedSourceRows=records.map((record,index)=>
+        Number(record&&record.sourceRowNumber!==undefined?record.sourceRowNumber:index+1));
+      const retryEvidence=serverCsvVerification?serverCsvVerification.sourceEvidence:sourceEvidence;
+      const retrySourceDataRowCount=tabularSource?Number(retryEvidence.sourceDataRowCount):null;
+      const retryManifestSha=kanwilHashV1_({fileSha256:sha,parserVersion,
+        sourceDataRowCount:retrySourceDataRowCount,parsedRecordCount:records.length,sourceRowNumbers:expectedSourceRows});
+      if(String(previous[fh.source_row_manifest_sha256]||'')!==retryManifestSha||
+         String(previous[fh.source_data_row_count]||'')!==(retrySourceDataRowCount===null?'':String(retrySourceDataRowCount)))
+        throw new Error('KANWIL_FILE_ROW_EVIDENCE_MISMATCH');
+      const persistedRows=stagingValues.slice(1).filter(row=>
+        String(row[sh.file_id]||'')===priorFileId
+      );
+      if(persistedRows.length!==expectedRows||
+         persistedRows.some(row=>String(row[sh.batch_id]||'')!==priorBatchId)||
+         persistedRows.some((row,index)=>Number(row[sh.source_row_number])!==expectedSourceRows[index]))
+        throw new Error('KANWIL_FILE_STAGING_MANIFEST_MISMATCH');
+      try{
+        kanwilVerifyDriveArchiveV1_({
+          drive_file_id:String(previous[fh.drive_file_id]),
+          source_file_sha256:sha,server_verified_sha256:String(previous[fh.server_verified_sha256]||''),
+          source_file_size:size
+        },folderId);
+      }catch(archiveError){
+        throw new Error('KANWIL_FILE_ARCHIVE_RECHECK_FAILED: '+String(archiveError&&archiveError.message||archiveError));
+      }
+      return {ok:true,batchId:priorBatchId,fileId:priorFileId,idempotent:true,archiveVerified:true,stagingRowsVerified:persistedRows.length};
     }
-    const stagingValues=sheets.staging.getDataRange().getValues(),sh=kanwilHeader_(sheets.staging);
     const existingKeys=kanwilBuildExistingIdempotencyIndexV1_(stagingValues.slice(1),sh.idempotency_key,sh.payload_sha256);
+    const recordRowsForUniqueness=sheets.records.getDataRange().getValues(),recordHeaderForUniqueness=kanwilHeader_(sheets.records);
+    const committedApplicationKeys=new Set(recordRowsForUniqueness.slice(1).map(row=>kanwilApplicationNumberKeyV1_(row[recordHeaderForUniqueness.application_number])).filter(Boolean));
     const batchId=Utilities.getUuid(),fileId=Utilities.getUuid(),correlationId=Utilities.getUuid(),now=nowIso_();
     const stageRows=[],eventRows=[],seenApplications=new Set(),seenSourceRows=new Set();
     let validCount=0,invalidCount=0;
@@ -346,14 +418,15 @@ function saveKanwilImportBatch(payload){
         return;
       }
       errors=errors.concat(kanwilOperationalCompletenessErrorsV1_(normalized));
-    const appNo=String(normalized.nomor_permohonan||'').trim();
+    const appNo=kanwilApplicationNumberKeyV1_(normalized.nomor_permohonan);
+      if(appNo&&committedApplicationKeys.has(appNo))errors.push('DUPLICATE_APPLICATION_NUMBER_FINAL_RECORD');
       if(appNo&&seenApplications.has(appNo))errors.push('DUPLICATE_APPLICATION_NUMBER_IN_BATCH');
       if(appNo)seenApplications.add(appNo);
       let duplicateTrace=null;
       if(appNo){
         const match=stagingValues.slice(1).map(r=>{
           let saved={};try{saved=JSON.parse(String(r[sh.normalized_values_json]||'{}'));}catch(e){}
-          if(String(saved.nomor_permohonan||'')!==appNo||['REJECTED','CANCELLED'].includes(String(r[sh.state]||'')))return null;
+          if(kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)!==appNo||['REJECTED','CANCELLED'].includes(String(r[sh.state]||'')))return null;
           const sameIdentity=String(saved.nama||'').trim().toLowerCase()===String(normalized.nama||'').trim().toLowerCase()
             &&String(saved.no_paspor||'').trim().toUpperCase()===String(normalized.no_paspor||'').trim().toUpperCase();
           const samePayload=kanwilHashV1_(saved)===hash;
@@ -428,9 +501,21 @@ function saveKanwilImportBatch(payload){
       sheets.events.getRange(sheets.events.getLastRow()+1,1,eventRows.length,eventRows[0].length).setValues(eventRows);
       kanwilAppendAuditV1_(sheets,batchId,'','',user.email,'FILE_IMPORT','Imported '+stageRows.length+' rows; '+invalidCount+' require validation',correlationId,fileId);
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
-      if(driveFile){try{driveFile.setTrashed(true);}catch(cleanupError){}}
-      throw new Error('KANWIL_IMPORT_WRITE_FAILED: '+String(error&&error.message||error));
+      const recoveryFailures=[];
+      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){
+        recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));
+      }
+      if(driveFile){
+        try{
+          driveFile.setTrashed(true);
+          if(!driveFile.isTrashed())throw new Error('DRIVE_TRASH_STATE_NOT_CONFIRMED');
+        }catch(cleanupError){
+          recoveryFailures.push('DRIVE_FILE_CLEANUP_FAILED fileId='+driveFile.getId()+': '+String(cleanupError&&cleanupError.message||cleanupError));
+        }
+      }
+      if(recoveryFailures.length)
+        throw new Error('KANWIL_IMPORT_RECOVERY_REQUIRED: '+String(error&&error.message||error)+'; '+recoveryFailures.join(' | '));
+      throw new Error('KANWIL_IMPORT_WRITE_FAILED_ROLLED_BACK: '+String(error&&error.message||error));
     }
     return {ok:true,batchId,fileId,driveFileId:driveFile.getId(),driveFileUrl:driveFile.getUrl(),storageStatus:'STORED',serverVerifiedSha256:sha,inserted:stageRows.length,validCount,invalidCount,state:invalidCount?'VALIDATION_REQUIRED':'REVIEW_REQUIRED',sourceEvidenceStatus,sourceDataRowCount:sourceDataRowCount===null?null:sourceDataRowCount,parsedRecordCount:records.length,sourceRowManifestSha256};
   }finally{lock.releaseLock();}
@@ -473,9 +558,13 @@ function listKanwilApplications(filters){
   if(values.length<2){kanwilAuditSensitiveReadV1_('KANWIL_STAGING',0,0,f);return {ok:true,rows:[]};}
   const files=kanwilRowsAsObjectsV1_(sheets.files).filter(file=>scopedBatchIds.has(String(file.batch_id||'')));
   const fileById=new Map(files.map(file=>[String(file.file_id||''),file]));
-  const status=String(f.state||'').trim().toUpperCase(),limit=Math.min(200,Math.max(1,Number(f.limit)||100));
+  const status=String(f.state||'').trim().toUpperCase();
+  const rawLimit=f.limit===undefined||f.limit===null||String(f.limit).trim()===''?100:Number(f.limit);
+  if(!Number.isSafeInteger(rawLimit)||rawLimit<1||rawLimit>200)throw new Error('KANWIL_STAGING_PAGE_LIMIT_INVALID');
+  const limit=rawLimit;
   const rows=values.slice(1).filter(r=>r[h.staging_id]&&(status?String(r[h.state]).toUpperCase()===status:!['REJECTED','CANCELLED'].includes(String(r[h.state]).toUpperCase())))
     .slice(-limit).reverse().map(r=>{
+      kanwilAssertStagingScopeV1_(sheets,r,h);
       const evidence=JSON.parse(String(r[h.field_evidence_json]||'{}')),file=fileById.get(String(r[h.file_id]||''))||{};
       const normalized=JSON.parse(String(r[h.normalized_values_json]||'{}'));
       let duplicateTrace=evidence.duplicateTrace||null;
@@ -483,7 +572,7 @@ function listKanwilApplications(filters){
       if(!duplicateTrace&&storedErrors.includes('DUPLICATE_APPLICATION_NUMBER_EXISTING')){
         const original=values.slice(1).find(candidate=>{
           if(String(candidate[h.staging_id]||'')===String(r[h.staging_id]||'')||['REJECTED','CANCELLED'].includes(String(candidate[h.state]||'')))return false;
-          try{return String(JSON.parse(String(candidate[h.normalized_values_json]||'{}')).nomor_permohonan||'')===String(normalized.nomor_permohonan||'');}catch(error){return false;}
+          try{return kanwilApplicationNumberKeyV1_(JSON.parse(String(candidate[h.normalized_values_json]||'{}')).nomor_permohonan)===kanwilApplicationNumberKeyV1_(normalized.nomor_permohonan);}catch(error){return false;}
         });
         if(original){
           const originalPayload=JSON.parse(String(original[h.normalized_values_json]||'{}'));
@@ -521,9 +610,79 @@ function kanwilRowsAsObjectsV1_(sheet){
   return values.slice(1).filter(row=>row.some(value=>value!==''&&value!==null))
     .map(row=>Object.fromEntries(headers.map((key,index)=>[key,row[index]])));
 }
-function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
+function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,allStaging,records,events,revisions,audit){
+  const mismatches=[];
+  const add=(code,stagingId,details)=>mismatches.push({code,stagingId:String(stagingId||''),details});
+  const recordRows=(records||[]).filter(row=>stageRows.some(stage=>String(stage.staging_id||'')===String(row.source_staging_id||'')));
+  const globalStageCounts=new Map();
+  (allStaging||[]).forEach(row=>{const id=String(row.staging_id||'');if(id)globalStageCounts.set(id,(globalStageCounts.get(id)||0)+1);});
+  stageRows.forEach(stage=>{
+    const id=String(stage.staging_id||''),state=String(stage.state||''),revision=Math.max(1,Number(stage.revision)||1);
+    if(!id){add('STAGING_ID_MISSING','', 'Staging row has no immutable staging_id.');return;}
+    if((globalStageCounts.get(id)||0)!==1)add('STAGING_ID_NOT_GLOBALLY_UNIQUE',id,'staging_id must be unique across all batches, not only within this batch.');
+    const stageEvents=(events||[]).filter(row=>String(row.staging_id||'')===id);
+    const seq=stageEvents.map(row=>Number(row.event_sequence)).sort((a,b)=>a-b);
+    if(seq.some((value,index)=>!Number.isSafeInteger(value)||value!==index+1))
+      add('EVENT_SEQUENCE_GAP_OR_DUPLICATE',id,'Event sequence must be contiguous and unique from 1.');
+    const stageRevisions=(revisions||[]).filter(row=>String(row.staging_id||'')===id);
+    const revisionNumbers=stageRevisions.map(row=>Number(row.revision)).sort((a,b)=>a-b);
+    if(new Set(revisionNumbers).size!==revisionNumbers.length||
+       revisionNumbers.length!==revision-1||
+       revisionNumbers.some((value,index)=>!Number.isSafeInteger(value)||value!==index+2))
+      add('REVISION_HISTORY_SEQUENCE_MISMATCH',id,'Revision history must contain exactly one row for every revision from 2 through current revision.');
+    const linked=recordRows.filter(row=>String(row.source_staging_id||'')===id);
+    const commitEvents=stageEvents.filter(row=>['COMMIT','REVISE_COMMIT','OWNER_OVERRIDE_COMMIT'].includes(String(row.event_type||'')));
+    if(state==='COMMITTED'){
+      if(linked.length!==1)add('COMMITTED_RECORD_CARDINALITY',id,'Committed staging must link to exactly one final record.');
+      const terminal=commitEvents.slice().sort((a,b)=>Number(b.event_sequence)-Number(a.event_sequence))[0];
+      if(commitEvents.length!==1||!terminal)add('COMMIT_EVENT_CARDINALITY',id,'Committed staging must have exactly one terminal commit event.');
+      if(linked.length===1&&terminal){
+        const record=linked[0];
+        if(String(terminal.record_id||'')!==String(record.record_id||'')||
+           Number(terminal.revision)!==revision||
+           String(terminal.payload_sha256||'')!==String(stage.payload_sha256||''))
+          add('COMMIT_EVENT_RECORD_EVIDENCE_MISMATCH',id,'Commit event does not match final record and current staging evidence.');
+        if(Number(record.current_revision)!==revision||
+           String(record.current_payload_sha256||'')!==String(stage.payload_sha256||''))
+          add('FINAL_RECORD_REVISION_HASH_MISMATCH',id,'Final record current revision/hash does not match the approved staging revision/hash.');
+        let finalPayload=null;
+        try{finalPayload=kanwilPayloadV1_({values:JSON.parse(String(record.current_payload_json||'{}'))});}
+        catch(error){add('FINAL_RECORD_PAYLOAD_INVALID',id,'Final record payload JSON is invalid or does not satisfy the canonical payload contract.');}
+        if(finalPayload&&kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||''))
+          add('FINAL_RECORD_PAYLOAD_HASH_MISMATCH',id,'Canonical final record payload does not match the approved staging payload hash.');
+        if(finalPayload&&kanwilApplicationNumberKeyV1_(record.application_number)!==kanwilApplicationNumberKeyV1_(finalPayload.nomor_permohonan))
+          add('FINAL_RECORD_APPLICATION_NUMBER_MISMATCH',id,'Final record application number does not match its canonical payload.');
+        const approvalType=String(terminal.event_type||'')==='REVISE_COMMIT'?'REVISE_APPROVE':
+          (String(terminal.event_type||'')==='OWNER_OVERRIDE_COMMIT'?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE');
+        const approvals=stageEvents.filter(row=>String(row.event_type||'')===approvalType&&
+          String(row.to_state||'')==='APPROVED'&&Number(row.revision)===revision&&
+          String(row.payload_sha256||'')===String(stage.payload_sha256||'')&&
+          Number(row.event_sequence)<Number(terminal.event_sequence));
+        if(approvals.length!==1)
+          add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS','event',id,'Terminal commit must have exactly one preceding approval for the same revision and payload hash.','Freeze downstream use and reconcile approval actor, revision, payload hash, and event ordering before any repair.');
+        const correlated=(audit||[]).filter(row=>String(row.staging_id||'')===id&&
+          String(row.record_id||'')===String(record.record_id||'')&&
+          String(row.correlation_id||'')===String(terminal.correlation_id||'')&&
+          String(row.action||'')===String(terminal.event_type||''));
+        if(correlated.length!==1)add('COMMIT_AUDIT_CORRELATION_MISMATCH',id,'Terminal commit event must have exactly one matching audit record.');
+      }
+    }else if(linked.length||commitEvents.length)
+      add('NONCOMMITTED_FINALIZATION_EVIDENCE',id,'Non-committed staging has a final record or terminal commit event.');
+  });
+  return mismatches;
+}
+function kanwilBuildBatchReconciliationV1_(batch,files,staging,records,events,revisions,audit){
   const batchId=String(batch.batch_id||''),fileRows=(files||[]).filter(row=>String(row.batch_id||'')===batchId);
   const stageRows=(staging||[]).filter(row=>String(row.batch_id||'')===batchId);
+  const globalFileIdCounts=new Map(),globalFileContentCounts=new Map(),globalDriveIdCounts=new Map();
+  (files||[]).forEach(row=>{
+    const fileId=String(row.file_id||'');
+    if(fileId)globalFileIdCounts.set(fileId,(globalFileIdCounts.get(fileId)||0)+1);
+    const driveId=String(row.drive_file_id||'');
+    if(driveId)globalDriveIdCounts.set(driveId,(globalDriveIdCounts.get(driveId)||0)+1);
+    const digest=String(row.source_file_sha256||'').toLowerCase(),parser=String(row.parser_version||'');
+    if(digest&&parser){const key=digest+'|'+parser;globalFileContentCounts.set(key,(globalFileContentCounts.get(key)||0)+1);}
+  });
   const stageIds=new Set(),duplicateStagingIds=[];
   stageRows.forEach(row=>{const id=String(row.staging_id||'');if(stageIds.has(id))duplicateStagingIds.push(id);stageIds.add(id);});
   const fileIds=new Set(fileRows.map(row=>String(row.file_id||'')));
@@ -542,6 +701,21 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
   if(fileRows.length!==Math.max(0,Number(batch.file_count)||0))mismatches.push({code:'FILE_COUNT_MISMATCH',expected:Number(batch.file_count)||0,observed:fileRows.length});
   if(stageRows.length!==Math.max(0,Number(batch.record_count)||0))mismatches.push({code:'BATCH_RECORD_COUNT_MISMATCH',expected:Number(batch.record_count)||0,observed:stageRows.length});
   if(sourceRowsExpected!==stageRows.length)mismatches.push({code:'SOURCE_TO_STAGING_COUNT_MISMATCH',expected:sourceRowsExpected,observed:stageRows.length});
+  fileRows.forEach(file=>{
+    const fileId=String(file.file_id||''),digest=String(file.source_file_sha256||'').toLowerCase(),parser=String(file.parser_version||'');
+    if(!fileId||(globalFileIdCounts.get(fileId)||0)!==1)
+      mismatches.push({code:'FILE_ID_NOT_GLOBALLY_UNIQUE',fileId:fileId||'(blank)',observed:globalFileIdCounts.get(fileId)||0});
+    if(digest&&parser&&(globalFileContentCounts.get(digest+'|'+parser)||0)!==1)
+      mismatches.push({code:'DUPLICATE_SOURCE_FILE_IDENTITY',fileId,sourceFileSha256:digest,parserVersion:parser,
+        observed:globalFileContentCounts.get(digest+'|'+parser)});
+    const driveId=String(file.drive_file_id||'');
+    if(String(file.storage_status||'')!=='STORED'||!driveId)
+      mismatches.push({code:'DRIVE_ARCHIVE_METADATA_INCOMPLETE',fileId,storageStatus:String(file.storage_status||''),driveFileId:driveId});
+    if(driveId&&(globalDriveIdCounts.get(driveId)||0)!==1)
+      mismatches.push({code:'DRIVE_FILE_ID_NOT_GLOBALLY_UNIQUE',fileId,driveFileId:driveId,observed:globalDriveIdCounts.get(driveId)});
+    if(!digest||String(file.server_verified_sha256||'').toLowerCase()!==digest)
+      mismatches.push({code:'DRIVE_SERVER_HASH_METADATA_MISMATCH',fileId,sourceFileSha256:digest,serverVerifiedSha256:String(file.server_verified_sha256||'')});
+  });
   fileRows.forEach(file=>{
     const fileStages=stageRows.filter(row=>String(row.file_id||'')===String(file.file_id||''));
     const observed=fileStages.length;
@@ -565,6 +739,7 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
   if(orphanFileRows.length)mismatches.push({code:'STAGING_FILE_REFERENCE_ORPHAN',count:orphanFileRows.length});
   if(duplicateStagingIds.length)mismatches.push({code:'DUPLICATE_STAGING_ID',ids:duplicateStagingIds});
   if(committedStageRows!==committedRecords.length)mismatches.push({code:'COMMIT_RECORD_COUNT_MISMATCH',expected:committedStageRows,observed:committedRecords.length});
+  mismatches.push(...kanwilBatchHistoryMismatchesV1_(batchId,stageRows,staging,records,events,revisions,audit));
   const snapshot={
     batchId,sourceRowsExpected,parsedRows,stagedRows:stageRows.length,validRows,invalidRows,
     reviewRequiredRows:countState('REVIEW_REQUIRED')+countState('VALIDATION_REQUIRED'),
@@ -573,6 +748,24 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records){
     fileCountObserved:fileRows.length,mismatches
   };
   return {status:mismatches.length?'MISMATCH':'PASS',...snapshot,snapshotSha256:kanwilHashV1_(snapshot)};
+}
+function kanwilVerifyDriveArchiveV1_(file,expectedFolderId){
+  const fileId=String(file&&file.drive_file_id||'').trim(),expectedHash=String(file&&file.source_file_sha256||'').toLowerCase();
+  if(!fileId||!expectedHash)throw new Error('KANWIL_DRIVE_ARCHIVE_METADATA_INCOMPLETE');
+  const archived=DriveApp.getFileById(fileId);
+  if(!archived||String(archived.getId())!==fileId)throw new Error('KANWIL_DRIVE_FILE_IDENTITY_MISMATCH');
+  if(archived.isTrashed())throw new Error('KANWIL_DRIVE_ARCHIVE_TRASHED');
+  const sharingAccess=archived.getSharingAccess();
+  if(sharingAccess===DriveApp.Access.ANYONE||sharingAccess===DriveApp.Access.ANYONE_WITH_LINK)
+    throw new Error('KANWIL_DRIVE_ARCHIVE_PUBLIC_SHARING_FORBIDDEN');
+  const bytes=archived.getBlob().getBytes(),actualHash=kanwilSha256BytesV1_(bytes);
+  if(bytes.length!==Number(file.source_file_size)||actualHash!==expectedHash||
+     String(file.server_verified_sha256||'').toLowerCase()!==actualHash)
+    throw new Error('KANWIL_DRIVE_ARCHIVE_CONTENT_MISMATCH');
+  const parents=archived.getParents(),parentIds=[];
+  while(parents.hasNext())parentIds.push(String(parents.next().getId()));
+  if(!parentIds.includes(String(expectedFolderId)))throw new Error('KANWIL_DRIVE_ARCHIVE_PARENT_FOLDER_MISMATCH');
+  return {verified:true,fileId,driveFileId:fileId,size:bytes.length,sha256:actualHash,parentFolderId:String(expectedFolderId)};
 }
 function reconcileKanwilBatch(batchId){
   const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
@@ -585,8 +778,23 @@ function reconcileKanwilBatch(batchId){
     const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
     if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
     if(String(matches[0].kanwil_scope_id||'').trim()!==scope)throw new Error('KANWIL_BATCH_SCOPE_MISMATCH');
-    const result=kanwilBuildBatchReconciliationV1_(matches[0],kanwilRowsAsObjectsV1_(sheets.files),
-      kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records));
+    const allFiles=kanwilRowsAsObjectsV1_(sheets.files),batchFiles=allFiles.filter(row=>String(row.batch_id||'')===id);
+    const result=kanwilBuildBatchReconciliationV1_(matches[0],allFiles,
+      kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records),
+      kanwilRowsAsObjectsV1_(sheets.events),kanwilRowsAsObjectsV1_(sheets.revisions),kanwilRowsAsObjectsV1_(sheets.audit));
+    const driveFolderId=String(PropertiesService.getScriptProperties().getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
+    if(!driveFolderId)result.mismatches.push({code:'DRIVE_ARCHIVE_FOLDER_NOT_CONFIGURED'});
+    else batchFiles.forEach(file=>{try{kanwilVerifyDriveArchiveV1_(file,driveFolderId);}catch(error){
+      result.mismatches.push({code:'DRIVE_ARCHIVE_RUNTIME_VERIFICATION_FAILED',fileId:String(file.file_id||''),
+        driveFileId:String(file.drive_file_id||''),reason:String(error&&error.message||error)});
+    }});
+    result.status=result.mismatches.length?'MISMATCH':'PASS';
+    const snapshotForHash={batchId:result.batchId,sourceRowsExpected:result.sourceRowsExpected,parsedRows:result.parsedRows,
+      stagedRows:result.stagedRows,validRows:result.validRows,invalidRows:result.invalidRows,
+      reviewRequiredRows:result.reviewRequiredRows,approvedRows:result.approvedRows,rejectedRows:result.rejectedRows,
+      committedRows:result.committedRows,fileCountExpected:result.fileCountExpected,fileCountObserved:result.fileCountObserved,
+      mismatches:result.mismatches};
+    result.snapshotSha256=kanwilHashV1_(snapshotForHash);
     const reconciliationId=Utilities.getUuid(),correlationId=Utilities.getUuid(),createdAt=nowIso_();
     const checkpoint=kanwilCheckpointV1_(sheets,['reconciliations','audit']);
     try{
@@ -599,8 +807,10 @@ function reconcileKanwilBatch(batchId){
       kanwilAppendAuditV1_(sheets,id,'','',user.email,'BATCH_RECONCILIATION',
         result.status+'; '+result.mismatches.length+' mismatch(es)',correlationId);
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
-      throw new Error('KANWIL_RECONCILIATION_WRITE_FAILED: '+String(error&&error.message||error));
+      const recoveryFailures=[];
+      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
+      if(recoveryFailures.length)throw kanwilRecoveryErrorV1_('KANWIL_RECONCILIATION_RECOVERY_REQUIRED',error,recoveryFailures);
+      throw new Error('KANWIL_RECONCILIATION_WRITE_FAILED_ROLLED_BACK: '+String(error&&error.message||error));
     }
     return {ok:true,reconciliationId,batchId:id,...result,createdAt,canonicalWrites:false};
   }finally{lock.releaseLock();}
@@ -628,14 +838,27 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
     const fileId=String(row.file_id||'');
     if(fileRows.length&&(!fileId||!fileIds.has(fileId)))add('P1','STAGING_FILE_REFERENCE_ORPHAN','staging',row.staging_id,'Staging row references a missing or blank file_id.','Compare the original uploaded file and batch audit before restoring the file reference.');
   });
-  const fileIdsSeen=new Set();
+  const fileIdsSeen=new Set(),driveIdsSeen=new Set();
+  const globalDriveCounts=new Map();
+  (files||[]).forEach(row=>{const driveId=String(row.drive_file_id||'');if(driveId)globalDriveCounts.set(driveId,(globalDriveCounts.get(driveId)||0)+1);});
   fileRows.forEach(row=>{
-    const id=String(row.file_id||'');
+    const id=String(row.file_id||''),driveId=String(row.drive_file_id||''),sourceHash=String(row.source_file_sha256||'').toLowerCase(),serverHash=String(row.server_verified_sha256||'').toLowerCase();
     if(!id||fileIdsSeen.has(id))add('P0','FILE_ID_MISSING_OR_DUPLICATE','file',id||batchId,'File identity is blank or duplicated within the batch.','Stop intake finalization and verify file identity against its SHA-256 and parent batch.');
     fileIdsSeen.add(id);
+    if(!driveId||String(row.storage_status||'')!=='STORED')
+      add('P1','DRIVE_ARCHIVE_METADATA_INCOMPLETE','file',id,'Drive archive ID or STORED status is missing.','Do not recreate or relink the archive automatically; verify the original upload and storage audit first.');
+    if(driveId&&(driveIdsSeen.has(driveId)||(globalDriveCounts.get(driveId)||0)!==1))
+      add('P0','DRIVE_FILE_ID_COLLISION','file',id,'Drive file ID is reused by more than one file metadata row.','Freeze archive operations and resolve the collision using Drive metadata and immutable hashes.');
+    if(driveId)driveIdsSeen.add(driveId);
+    if(!sourceHash||sourceHash!==serverHash)
+      add('P0','DRIVE_SERVER_HASH_MISMATCH','file',id,'Server-verified SHA-256 does not match the source file SHA-256.','Preserve the archive and source metadata; perform a controlled byte-level verification before any repair.');
+    if(!Number.isSafeInteger(Number(row.source_file_size))||Number(row.source_file_size)<0)
+      add('P1','DRIVE_ARCHIVE_SIZE_INVALID','file',id,'Persisted source file size is missing or invalid.','Verify archive size against the original upload before updating metadata.');
     if(['CSV','EXCEL'].includes(String(batch.source_channel||'').toUpperCase())){
-      const sourceCount=Number(row.source_data_row_count),parsedCount=Number(row.parsed_record_count);
-      if(String(row.source_evidence_status||'')!=='CLIENT_ATTESTED'||!Number.isSafeInteger(sourceCount)||!Number.isSafeInteger(parsedCount))
+      const sourceRaw=row.source_data_row_count,parsedRaw=row.parsed_record_count;
+      const sourceCount=Number(sourceRaw),parsedCount=Number(parsedRaw);
+      if(sourceRaw===''||sourceRaw===null||sourceRaw===undefined||parsedRaw===''||parsedRaw===null||parsedRaw===undefined||
+         String(row.source_evidence_status||'')!=='CLIENT_ATTESTED'||!Number.isSafeInteger(sourceCount)||!Number.isSafeInteger(parsedCount))
         add('P1','SOURCE_EVIDENCE_MISSING','file',id,'Tabular source lacks complete client-attested source-row evidence.','Re-run parsing from the original file using the reviewed parser and preserve the source file hash.');
       if(Number.isFinite(sourceCount)&&Number.isFinite(parsedCount)&&sourceCount!==parsedCount)
         add('P0','SOURCE_TO_PARSER_COUNT_DRIFT','file',id,'Source data-row count '+sourceCount+' differs from parsed record count '+parsedCount+'.','Quarantine this file batch and inspect parser omissions before review or commit.');
@@ -650,6 +873,8 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
     }
   });
   const allStageIds=new Set((staging||[]).map(row=>String(row.staging_id||'')).filter(Boolean));
+  const globalStagesById=new Map();
+  (staging||[]).forEach(row=>{const id=String(row.staging_id||'');if(!id)return;const list=globalStagesById.get(id)||[];list.push(row);globalStagesById.set(id,list);});
   const batchRevisions=(revisions||[]).filter(row=>{
     const stage=stageById.get(String(row.staging_id||''));return !!stage;
   });
@@ -664,29 +889,169 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
   revisionsByStage.forEach((rows,id)=>{
     const nums=rows.map(row=>Number(row.revision)).sort((a,b)=>a-b);
     if(new Set(nums).size!==nums.length)add('P0','REVISION_NUMBER_DUPLICATE','revision',id,'Revision history contains duplicate revision numbers.','Freeze further corrections and compare revision payload hashes with the current staging row.');
-    const current=Number(stageById.get(id).revision||1);
+    const stage=stageById.get(id),current=Number(stage.revision||1);
     if(nums.some(n=>!Number.isInteger(n)||n<2||n>current)||nums.length!==Math.max(0,current-1))
       add('P1','REVISION_SEQUENCE_GAP','revision',id,'Append-only revision history does not account for every revision up to the current staging revision.','Compare prior/current payload hashes and audit evidence before deciding whether history can be reconstructed.');
+    const ordered=rows.slice().sort((a,b)=>Number(a.revision)-Number(b.revision));
+    let previousHash='';
+    ordered.forEach((revisionRow,index)=>{
+      const revisionNumber=Number(revisionRow.revision),priorHash=String(revisionRow.prior_payload_sha256||''),nextHash=String(revisionRow.payload_sha256||'');
+      if(!String(revisionRow.revision_id||'').trim()||!String(revisionRow.correlation_id||'').trim())
+        add('P0','REVISION_IDENTITY_EVIDENCE_MISSING','revision',id,'Revision row lacks revision_id or correlation_id.','Preserve revision evidence and reconcile its identity against event and audit history.');
+      if(!priorHash||!nextHash)
+        add('P0','REVISION_HASH_CHAIN_INCOMPLETE','revision',id,'Revision row lacks prior or resulting payload SHA-256.','Freeze further revisions and reconstruct the chain only from verified payload evidence.');
+      if(index>0&&priorHash!==previousHash)
+        add('P0','REVISION_HASH_CHAIN_BROKEN','revision',id,'Revision '+revisionNumber+' prior hash does not match the preceding revision result hash.','Preserve all revision rows and compare prior/current payload snapshots before controlled repair.');
+      let priorPayload=null,nextPayload=null;
+      try{priorPayload=kanwilPayloadV1_({values:JSON.parse(String(revisionRow.prior_payload_json||'{}'))});}
+      catch(error){add('P0','REVISION_PRIOR_PAYLOAD_INVALID','revision',id,'Revision '+revisionNumber+' prior payload snapshot is invalid.','Retain the original revision row and verify its source snapshot before repair.');}
+      try{nextPayload=kanwilPayloadV1_({values:JSON.parse(String(revisionRow.payload_json||'{}'))});}
+      catch(error){add('P0','REVISION_NEXT_PAYLOAD_INVALID','revision',id,'Revision '+revisionNumber+' resulting payload snapshot is invalid.','Retain the original revision row and verify its resulting snapshot before repair.');}
+      if(priorPayload&&kanwilHashV1_(priorPayload)!==priorHash)
+        add('P0','REVISION_PRIOR_PAYLOAD_HASH_MISMATCH','revision',id,'Revision '+revisionNumber+' prior payload snapshot does not match prior hash.','Do not rewrite the chain; compare archived evidence and revision audit.');
+      if(nextPayload&&kanwilHashV1_(nextPayload)!==nextHash)
+        add('P0','REVISION_NEXT_PAYLOAD_HASH_MISMATCH','revision',id,'Revision '+revisionNumber+' resulting payload snapshot does not match resulting hash.','Do not rewrite the chain; compare archived evidence and revision audit.');
+      previousHash=nextHash;
+    });
+    if(ordered.length&&Number(ordered[ordered.length-1].revision)===current&&
+       String(ordered[ordered.length-1].payload_sha256||'')!==String(stage.payload_sha256||''))
+      add('P0','REVISION_CHAIN_CURRENT_HASH_MISMATCH','revision',id,'Latest revision result hash does not match current staging payload hash.','Freeze approval/commit and reconcile current staging payload against the immutable revision chain.');
   });
   (events||[]).forEach(row=>{
-    const id=String(row.staging_id||'');
+    const id=String(row.staging_id||''),stage=stageById.get(id);
     if(id&&!allStageIds.has(id))add('P1','EVENT_STAGING_ORPHAN','event',row.event_id,'Lifecycle event references a missing staging_id.','Retain the event as evidence and investigate the missing staging row; do not synthesize a replacement.');
+    const linkedStages=globalStagesById.get(id)||[];
+    if(id&&linkedStages.length>1)add('P0','EVENT_STAGING_ID_AMBIGUOUS','event',row.event_id,'Lifecycle event staging_id resolves to multiple staging rows.','Preserve all evidence and resolve the duplicate staging identity before any repair.');
+    if(id&&String(row.batch_id||'')&&linkedStages.length===1&&String(row.batch_id)!==String(linkedStages[0].batch_id||''))
+      add('P0','EVENT_BATCH_STAGING_MISMATCH','event',row.event_id,'Lifecycle event batch_id does not match its globally resolved staging row batch_id.','Preserve the event and staging evidence; resolve the cross-batch identity conflict with owner approval.');
     if(String(row.to_state||'')==='COMMITTED'&&!String(row.record_id||''))
       add('P0','COMMIT_EVENT_RECORD_MISSING','event',row.event_id,'COMMIT event has no record_id.','Block further finalization and reconcile the event with records and audit history.');
   });
   (audit||[]).filter(row=>String(row.batch_id||'')===batchId).forEach(row=>{
-    const id=String(row.staging_id||'');
+    const id=String(row.staging_id||''),linkedStages=globalStagesById.get(id)||[];
     if(id&&!allStageIds.has(id))add('P1','AUDIT_STAGING_ORPHAN','audit',row.audit_id,'Audit row references a missing staging_id.','Preserve audit evidence and investigate the referenced identity; do not rewrite audit history.');
+    if(id&&linkedStages.length>1)add('P0','AUDIT_STAGING_ID_AMBIGUOUS','audit',row.audit_id,'Audit staging_id resolves to multiple staging rows.','Preserve audit history and resolve the duplicate staging identity before any repair.');
+    if(id&&linkedStages.length===1&&String(row.batch_id)!==String(linkedStages[0].batch_id||''))
+      add('P0','AUDIT_BATCH_STAGING_MISMATCH','audit',row.audit_id,'Audit batch_id does not match its globally resolved staging row batch_id.','Preserve audit and staging evidence; resolve the cross-batch identity conflict with owner approval.');
+  });
+  const recordIds=new Map();
+  (records||[]).forEach(row=>{
+    const id=String(row.record_id||'');
+    if(!id)add('P0','RECORD_ID_MISSING','record',row.source_staging_id||batchId,'A committed record has no record_id.','Freeze downstream use and reconcile the final record against its source staging row and commit evidence.');
+    else if(recordIds.has(id))add('P0','DUPLICATE_RECORD_ID','record',id,'record_id is reused by more than one final-record row.','Freeze downstream use of both rows and resolve the identity collision from immutable commit evidence.');
+    else recordIds.set(id,String(row.source_staging_id||''));
+  });
+  const eventIds=new Map();
+  (events||[]).forEach(row=>{
+    const id=String(row.event_id||'');
+    if(!id)add('P0','EVENT_ID_MISSING','event',row.staging_id||batchId,'A lifecycle event has no event_id.','Preserve the event row and verify its correlation and sequence evidence before repair.');
+    else if(eventIds.has(id))add('P0','DUPLICATE_EVENT_ID','event',id,'event_id is reused by more than one lifecycle event.','Preserve both event rows and resolve the collision without rewriting audit history.');
+    else eventIds.set(id,String(row.staging_id||''));
+  });
+  const auditIds=new Map();
+  (audit||[]).forEach(row=>{
+    const id=String(row.audit_id||'');
+    if(!id)add('P0','AUDIT_ID_MISSING','audit',row.staging_id||batchId,'An audit row has no audit_id.','Preserve the audit row and verify its correlation and actor evidence before repair.');
+    else if(auditIds.has(id))add('P0','DUPLICATE_AUDIT_ID','audit',id,'audit_id is reused by more than one audit row.','Preserve both audit rows and resolve the identity collision without deleting evidence.');
+    else auditIds.set(id,String(row.staging_id||''));
+  });
+  const eventSequences=new Map();
+  (events||[]).forEach(row=>{
+    const stageId=String(row.staging_id||'');
+    if(!stageId)return;
+    const seq=Number(row.event_sequence);
+    if(!Number.isSafeInteger(seq)||seq<1){
+      if(globalStagesById.has(stageId))add('P0','EVENT_SEQUENCE_INVALID','event',row.event_id,'Lifecycle event sequence is missing or invalid.','Preserve the event and reconstruct sequence only from verified chronological and correlation evidence.');
+      return;
+    }
+    const key=stageId+'::'+seq;
+    if(eventSequences.has(key))add('P0','EVENT_SEQUENCE_DUPLICATE','event',row.event_id,'A staging lifecycle stream contains duplicate event_sequence '+seq+'.','Freeze lifecycle transitions and compare all event and audit rows before controlled repair.');
+    else eventSequences.set(key,String(row.event_id||''));
+  });
+  const auditByEventKey=new Map();
+  (audit||[]).forEach(row=>{
+    const key=[String(row.staging_id||''),String(row.record_id||''),String(row.correlation_id||''),String(row.action||'')].join('::');
+    const list=auditByEventKey.get(key)||[];list.push(row);auditByEventKey.set(key,list);
+  });
+  (events||[]).forEach(event=>{
+    const stageId=String(event.staging_id||''),eventId=String(event.event_id||'');
+    const actor=String(event.actor_id||'').trim().toLowerCase();
+    const reason=String(event.reason||'').trim();
+    const correlation=String(event.correlation_id||'').trim();
+    if(!actor||!reason||!correlation)
+      add('P0','EVENT_ACTOR_REASON_CORRELATION_INCOMPLETE','event',eventId,'Lifecycle event lacks actor, reason, or correlation evidence.','Preserve the event and investigate source request and paired audit evidence before repair.');
+    const key=[stageId,String(event.record_id||''),correlation,String(event.event_type||'')].join('::');
+    const paired=auditByEventKey.get(key)||[];
+    if(paired.length!==1)
+      add('P0','EVENT_AUDIT_PAIR_MISSING_OR_AMBIGUOUS','event',eventId,'Lifecycle event must have exactly one audit row with matching staging, record, correlation, and action.','Preserve both evidence streams and resolve the missing or duplicate pair without rewriting history.');
+    else{
+      const auditRow=paired[0];
+      if(String(auditRow.actor_id||'').trim().toLowerCase()!==actor)
+        add('P0','EVENT_AUDIT_ACTOR_MISMATCH','event',eventId,'Event actor does not match paired audit actor.','Retain both rows and investigate authenticated actor evidence before repair.');
+      if(String(auditRow.reason||'').trim()!==reason)
+        add('P0','EVENT_AUDIT_REASON_MISMATCH','event',eventId,'Event reason does not match paired audit reason.','Retain both rows and compare original request evidence before repair.');
+    }
+    const stage=stageById.get(stageId);
+    if(!stage)return;
+    const type=String(event.event_type||'');
+    if(['REVIEW_APPROVE','REVISE_APPROVE'].includes(type)){
+      const creator=String(stage.created_by||'').trim().toLowerCase();
+      if(actor&&creator&&actor===creator)
+        add('P0','SELF_APPROVAL_DETECTED','event',eventId,'Approval actor matches the original staging submitter.','Freeze downstream use and verify reviewer identity and any owner override evidence.');
+      if(type==='REVISE_APPROVE'){
+        const revision=Number(event.revision);
+        const revisionRows=(revisions||[]).filter(row=>String(row.staging_id||'')===stageId&&Number(row.revision)===revision);
+        if(revisionRows.length!==1||!String(revisionRows[0].actor_id||'').trim())
+          add('P0','REVISION_REVIEWER_EVIDENCE_MISSING','event',eventId,'Revision approval lacks one unambiguous revision actor.','Preserve revision and approval rows and resolve actor evidence before accepting the approval.');
+        else if(actor===String(revisionRows[0].actor_id||'').trim().toLowerCase())
+          add('P0','REVISION_SELF_APPROVAL_DETECTED','event',eventId,'Approval actor matches the actor who submitted the revision.','Freeze downstream use and verify reviewer identity or documented owner override.');
+      }
+    }
+    if(['OWNER_OVERRIDE_APPROVE','OWNER_OVERRIDE_COMMIT'].includes(type)&&!kanwilIsExplicitOwnerV1_({email:actor}))
+      add('P0','OWNER_OVERRIDE_ACTOR_NOT_CONFIGURED','event',eventId,'Owner override event actor is not present in configured owner identities.','Do not accept the override; verify the privileged owner configuration and original actor evidence.');
   });
   const batchRecords=(records||[]).filter(row=>stageById.has(String(row.source_staging_id||'')));
   const recordsByStage=new Map();
   (records||[]).forEach(row=>{
     const id=String(row.source_staging_id||'');
+    const linkedStages=globalStagesById.get(id)||[];
     if(id&&!allStageIds.has(id))add('P1','RECORD_STAGING_ORPHAN','record',row.record_id,'Committed record references a missing staging_id.','Do not delete the record; verify the original approval and commit evidence with the owner.');
-    if(stageById.has(id)){const list=recordsByStage.get(id)||[];list.push(row);recordsByStage.set(id,list);}
+    if(id&&linkedStages.length>1)add('P0','RECORD_STAGING_ID_AMBIGUOUS','record',row.record_id,'Record source_staging_id resolves to multiple staging rows.','Freeze downstream use and resolve the duplicate staging identity before any repair.');
+    if(id&&String(row.batch_id||'')&&linkedStages.length===1&&String(row.batch_id)!==String(linkedStages[0].batch_id||''))
+      add('P0','RECORD_BATCH_STAGING_MISMATCH','record',row.record_id,'Final record batch_id does not match its globally resolved source staging batch_id.','Freeze downstream use and resolve the cross-batch link against the commit event and audit evidence.');
+    if(stageById.has(id)){
+      const list=recordsByStage.get(id)||[];list.push(row);recordsByStage.set(id,list);
+    }
   });
   recordsByStage.forEach((rows,id)=>{
     if(rows.length>1)add('P0','MULTIPLE_RECORDS_FOR_STAGING','record',id,'More than one committed record references the same staging_id.','Suspend downstream use of the duplicate records and resolve against immutable commit/audit evidence.');
+    if(rows.length===1){
+      const record=rows[0],stage=stageById.get(id),revision=Number(stage.revision||1);
+      if(Number(record.current_revision)!==revision||
+         String(record.current_payload_sha256||'')!==String(stage.payload_sha256||''))
+        add('P0','FINAL_RECORD_REVISION_HASH_MISMATCH','record',id,'Final record current revision/hash does not match the current staging revision/hash.','Freeze downstream use and reconcile final record against approved staging evidence.');
+      let finalPayload=null;
+      try{finalPayload=kanwilPayloadV1_({values:JSON.parse(String(record.current_payload_json||'{}'))});}
+      catch(error){add('P0','FINAL_RECORD_PAYLOAD_INVALID','record',id,'Final record payload JSON is invalid or violates the canonical payload contract.','Preserve the record and inspect its original commit evidence before repair.');}
+      if(finalPayload&&kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||''))
+        add('P0','FINAL_RECORD_PAYLOAD_HASH_MISMATCH','record',id,'Canonical final payload does not match the current staging payload hash.','Do not rewrite the record; compare immutable staging and commit evidence.');
+      if(finalPayload&&kanwilApplicationNumberKeyV1_(record.application_number)!==kanwilApplicationNumberKeyV1_(finalPayload.nomor_permohonan))
+        add('P0','FINAL_RECORD_APPLICATION_NUMBER_MISMATCH','record',id,'Final record application number does not match its canonical payload.','Freeze downstream use and reconcile the application identity against the approved payload.');
+      const stageEvents=(events||[]).filter(event=>String(event.staging_id||'')===id);
+      const terminalEvents=stageEvents.filter(event=>['COMMIT','REVISE_COMMIT','OWNER_OVERRIDE_COMMIT'].includes(String(event.event_type||'')));
+      if(terminalEvents.length===1){
+        const terminal=terminalEvents[0],approvalType=String(terminal.event_type||'')==='REVISE_COMMIT'?'REVISE_APPROVE':
+          (String(terminal.event_type||'')==='OWNER_OVERRIDE_COMMIT'?'OWNER_OVERRIDE_APPROVE':'REVIEW_APPROVE');
+        const approvals=stageEvents.filter(event=>String(event.event_type||'')===approvalType&&
+          String(event.to_state||'')==='APPROVED'&&Number(event.revision)===Number(terminal.revision)&&
+          String(event.payload_sha256||'')===String(terminal.payload_sha256||'')&&
+          Number(event.event_sequence)<Number(terminal.event_sequence));
+        if(approvals.length!==1)
+          add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS','event',id,'Terminal commit must have exactly one preceding approval for the same revision and payload hash.','Freeze downstream use and reconcile approval actor, revision, payload hash, and event ordering before any repair.');
+      }else if(terminalEvents.length>1){
+        add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS','event',id,'Multiple terminal commit events make approval binding ambiguous.','Preserve event history and resolve duplicate terminal commits before downstream use.');
+      }
+    }
   });
   stageRows.forEach(row=>{
     const id=String(row.staging_id||''),state=String(row.state||''),linked=recordsByStage.get(id)||[];
@@ -710,22 +1075,88 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
     p1:findings.filter(x=>x.severity==='P1').length,p2:findings.filter(x=>x.severity==='P2').length
   },mutationsApplied:false,canonicalWrites:false};
 }
+function kanwilInspectRecoveryLockedV1_(ss,id,inspectedBy){
+  const sheets=kanwilSheets_(ss),batchRows=kanwilRowsAsObjectsV1_(sheets.batches);
+  const matches=batchRows.filter(row=>String(row.batch_id||'')===id);
+  if(matches.length!==1)throw new Error(matches.length?'KANWIL_BATCH_ID_NOT_UNIQUE':'KANWIL_BATCH_NOT_FOUND');
+  const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
+  if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
+  if(String(matches[0].kanwil_scope_id||'').trim()!==scope)throw new Error('KANWIL_BATCH_SCOPE_MISMATCH');
+  const allFiles=kanwilRowsAsObjectsV1_(sheets.files),batchFiles=allFiles.filter(row=>String(row.batch_id||'')===id);
+  const result=kanwilBuildRecoveryInspectionV1_(matches[0],allFiles,
+    kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records),
+    kanwilRowsAsObjectsV1_(sheets.events),kanwilRowsAsObjectsV1_(sheets.revisions),
+    kanwilRowsAsObjectsV1_(sheets.audit));
+  const folderId=String(PropertiesService.getScriptProperties().getProperty('KANWIL_DRIVE_FOLDER_ID')||'').trim();
+  batchFiles.forEach(file=>{try{if(!folderId)throw new Error('KANWIL_DRIVE_FOLDER_NOT_CONFIGURED');kanwilVerifyDriveArchiveV1_(file,folderId);}
+    catch(error){result.findings.push({severity:'P0',code:'DRIVE_ARCHIVE_RUNTIME_VERIFICATION_FAILED',entityType:'file',
+      entityId:String(file.file_id||''),details:String(error&&error.message||error),
+      recommendedAction:'Preserve the current file and metadata. Verify original upload, Drive object, parent folder, byte length and SHA-256 before owner-approved repair.'});}});
+  result.summary={findingCount:result.findings.length,p0:result.findings.filter(x=>x.severity==='P0').length,
+    p1:result.findings.filter(x=>x.severity==='P1').length,p2:result.findings.filter(x=>x.severity==='P2').length};
+  result.recoveryPlan=result.findings.map((finding,index)=>({step:index+1,code:finding.code,entityType:finding.entityType,
+    entityId:finding.entityId,action:finding.recommendedAction,requiresOwnerApproval:true,automatic:false}));
+  result.snapshotSha256=kanwilHashV1_({batchId:id,findings:result.findings,summary:result.summary});
+  return {ok:true,...result,inspectedAt:nowIso_(),inspectedBy};
+}
 function inspectKanwilRecovery(batchId){
   const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
   if(!id)throw new Error('KANWIL_RECOVERY_BATCH_REQUIRED');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{return kanwilInspectRecoveryLockedV1_(ss,id,user.email);}
+  finally{lock.releaseLock();}
+}
+
+function requestKanwilRecoveryPlanApproval(batchId,reason){
+  const user=requireBackOfficeAccess_(),id=String(batchId||'').trim(),why=String(reason||'').trim();
+  if(!id||!why)throw new Error('KANWIL_RECOVERY_REQUEST_INPUT_REQUIRED');
+  if(why.length>500)throw new Error('KANWIL_RECOVERY_REASON_TOO_LONG');
+  const inspection=inspectKanwilRecovery(id);
+  if(!inspection.findings.length)throw new Error('KANWIL_RECOVERY_NO_FINDINGS');
+  const correlationId=Utilities.getUuid(),ss=kanwilRequireReady_(),lock=LockService.getScriptLock();
+  lock.waitLock(30000);
   try{
-    const sheets=kanwilSheets_(ss),batchRows=kanwilRowsAsObjectsV1_(sheets.batches);
-    const matches=batchRows.filter(row=>String(row.batch_id||'')===id);
-    if(matches.length!==1)throw new Error(matches.length?'KANWIL_BATCH_ID_NOT_UNIQUE':'KANWIL_BATCH_NOT_FOUND');
-    const scope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
-    if(!scope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
-    if(String(matches[0].kanwil_scope_id||'').trim()!==scope)throw new Error('KANWIL_BATCH_SCOPE_MISMATCH');
-    const result=kanwilBuildRecoveryInspectionV1_(matches[0],kanwilRowsAsObjectsV1_(sheets.files),
-      kanwilRowsAsObjectsV1_(sheets.staging),kanwilRowsAsObjectsV1_(sheets.records),
-      kanwilRowsAsObjectsV1_(sheets.events),kanwilRowsAsObjectsV1_(sheets.revisions),
-      kanwilRowsAsObjectsV1_(sheets.audit));
-    return {ok:true,...result,inspectedAt:nowIso_(),inspectedBy:user.email};
+    const sheets=kanwilSheets_(ss),audit=kanwilRowsAsObjectsV1_(sheets.audit);
+    const duplicate=audit.some(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlationId);
+    if(duplicate)throw new Error('KANWIL_RECOVERY_CORRELATION_COLLISION');
+    const pending=audit.filter(row=>String(row.batch_id||'')===id&&
+      String(row.action||'')==='RECOVERY_PLAN_REQUESTED'&&
+      String(row.reason||'').includes('[snapshot_sha256='+inspection.snapshotSha256+']'));
+    const completed=pending.filter(request=>audit.some(row=>String(row.batch_id||'')===id&&
+      String(row.correlation_id||'')===String(request.correlation_id||'')&&
+      String(row.action||'')==='RECOVERY_PLAN_APPROVED'));
+    if(pending.length!==completed.length)throw new Error('KANWIL_RECOVERY_PLAN_APPROVAL_ALREADY_PENDING');
+    kanwilAppendAuditV1_(sheets,id,'','',user.email,'RECOVERY_PLAN_REQUESTED',
+      '[snapshot_sha256='+inspection.snapshotSha256+'] '+why,correlationId);
+    return {ok:true,batchId:id,correlationId,snapshotSha256:inspection.snapshotSha256,
+      findingCount:inspection.findings.length,approvalRequired:true,mutationsApplied:false,canonicalWrites:false};
+  }finally{lock.releaseLock();}
+}
+function approveKanwilRecoveryPlan(batchId,correlationId,snapshotSha256,reason){
+  const user=requireBackOfficeAccess_(),id=String(batchId||'').trim(),correlation=String(correlationId||'').trim(),
+    expectedHash=String(snapshotSha256||'').toLowerCase(),why=String(reason||'').trim();
+  if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
+  if(!id||!correlation||! /^[a-f0-9]{64}$/.test(expectedHash)||!why)
+    throw new Error('KANWIL_RECOVERY_APPROVAL_INPUT_INVALID');
+  if(why.length>500)throw new Error('KANWIL_RECOVERY_REASON_TOO_LONG');
+  const ss=kanwilRequireReady_(),lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const inspection=kanwilInspectRecoveryLockedV1_(ss,id,user.email);
+    if(inspection.snapshotSha256!==expectedHash)throw new Error('KANWIL_RECOVERY_SNAPSHOT_CHANGED');
+    const sheets=kanwilSheets_(ss),audit=kanwilRowsAsObjectsV1_(sheets.audit);
+    const requests=audit.filter(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlation&&
+      String(row.action||'')==='RECOVERY_PLAN_REQUESTED'&&String(row.reason||'').includes('[snapshot_sha256='+expectedHash+']'));
+    if(requests.length!==1)throw new Error(requests.length?'KANWIL_RECOVERY_REQUEST_AMBIGUOUS':'KANWIL_RECOVERY_REQUEST_NOT_FOUND');
+    const requester=String(requests[0].actor_id||'').trim().toLowerCase();
+    if(!requester)throw new Error('KANWIL_RECOVERY_REQUESTER_IDENTITY_MISSING');
+    if(requester===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_RECOVERY_SELF_APPROVAL_FORBIDDEN');
+    const approvals=audit.filter(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlation&&
+      String(row.action||'')==='RECOVERY_PLAN_APPROVED');
+    if(approvals.length)throw new Error('KANWIL_RECOVERY_PLAN_ALREADY_APPROVED');
+    kanwilAppendAuditV1_(sheets,id,'','',user.email,'RECOVERY_PLAN_APPROVED',
+      '[snapshot_sha256='+expectedHash+'] '+why,correlation);
+    return {ok:true,batchId:id,correlationId:correlation,snapshotSha256:expectedHash,
+      approvedBy:user.email,approved:true,repairExecuted:false,mutationsApplied:false,canonicalWrites:false};
   }finally{lock.releaseLock();}
 }
 
@@ -744,7 +1175,7 @@ function permanentlyDeleteKanwilUatSampleV1(stagingId,reason){
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=rows.findIndex((row,i)=>i>0&&String(row[h.staging_id]||'')===id);
     if(index<1)throw new Error('KANWIL_UAT_SAMPLE_NOT_FOUND');
-    const row=rows[index],values=JSON.parse(String(row[h.normalized_values_json]||'{}'));
+    const row=rows[index];kanwilAssertStagingScopeV1_(sheets,row,h);const values=JSON.parse(String(row[h.normalized_values_json]||'{}'));
     if(String(values.nomor_permohonan||'')!=='UAT-KW-2026-001'||String(values.nama||'').trim().toUpperCase()!=='PEMOHON UJI KANWIL')
       throw new Error('KANWIL_PERMANENT_DELETE_TEST_SAMPLE_ONLY');
     const records=kanwilRowsAsObjectsV1_(sheets.records);
@@ -771,6 +1202,7 @@ function cancelKanwilIncompleteEntriesV1(reason){
     rows.slice(1).forEach((row,i)=>{
       const state=String(row[h.state]||'').toUpperCase(),id=String(row[h.staging_id]||'');
       if(!id||!['VALIDATION_REQUIRED','REVIEW_REQUIRED'].includes(state)||committedStages.has(id))return;
+      kanwilAssertStagingScopeV1_(sheets,row,h);
       let errors=[];try{errors=JSON.parse(String(row[h.validation_errors_json]||'[]'));}catch(e){}
       let values={};try{values=JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(e){}
       const missingStatus=errors.includes('REQUIRED_FIELD_MISSING: status_permohonan')||!String(values.status_permohonan||'').trim();
@@ -791,15 +1223,16 @@ function cancelKanwilIncompleteEntriesV1(reason){
         changes.push({index,row});
       });
     }catch(error){
-      try{
-        kanwilRollbackV1_(sheets,checkpoint);
-        changes.forEach(({index,row})=>{
+      const recoveryFailures=[];
+      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
+      changes.forEach(({index,row})=>{
+        try{
           sheets.staging.getRange(index,h.state+1).setValue(row[h.state]);
           sheets.staging.getRange(index,h.review_state+1).setValue(row[h.review_state]);
           sheets.staging.getRange(index,h.updated_at+1).setValue(row[h.updated_at]);
-        });
-      }catch(rollbackError){}
-      throw new Error('KANWIL_CANCELLATION_RECOVERY_REQUIRED: '+String(error&&error.message||error));
+        }catch(restoreError){recoveryFailures.push('staging row '+index+': '+String(restoreError&&restoreError.message||restoreError));}
+      });
+      throw kanwilRecoveryErrorV1_('KANWIL_CANCELLATION_RECOVERY_REQUIRED',error,recoveryFailures);
     }
     return {ok:true,cancelled:targets.length,stagingIds:targets.map(x=>x.id),state:'CANCELLED'};
   }finally{lock.releaseLock();}
@@ -814,6 +1247,7 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
     const matches=rows.map((r,i)=>({r,i})).filter(x=>x.i>0&&String(x.r[h.staging_id])===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND');
     const {r:row,i:index}=matches[0],state=String(row[h.state]||''),currentRevision=Number(row[h.revision]||0);
+    kanwilAssertStagingScopeV1_(sheets,row,h);
     if(currentRevision!==expected)throw new Error('KANWIL_REVISION_CONFLICT');
     const currentPayloadForCorrection=(()=>{try{return JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(error){return {};}})();
     const correctableReviewRequired=state==='REVIEW_REQUIRED';
@@ -833,10 +1267,10 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
     const raw=kanwilLoosePayloadV1_(payload&&payload.values?payload.values:payload||{});
     let normalized=raw,errors=[];
     try{normalized=kanwilPayloadV1_({values:raw});}catch(error){errors.push(String(error&&error.message||error));}
-    const appNo=String(normalized.nomor_permohonan||'').trim();
+    const appNo=kanwilApplicationNumberKeyV1_(normalized.nomor_permohonan);
     if(appNo&&rows.slice(1).some((other,i)=>i+1!==index&&!['REJECTED','CANCELLED'].includes(String(other[h.state]||''))&&(()=>{
       let saved={};try{saved=JSON.parse(String(other[h.normalized_values_json]||'{}'));}catch(e){}
-      return String(saved.nomor_permohonan||'')===appNo;
+      return kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===appNo;
     })()))errors.push('DUPLICATE_APPLICATION_NUMBER_EXISTING');
     const nextState=errors.length?'VALIDATION_REQUIRED':'REVIEW_REQUIRED',nextRevision=currentRevision+1;
     const priorHash=String(row[h.payload_sha256]||''),nextHash=kanwilHashV1_(normalized),now=nowIso_(),correlationId=Utilities.getUuid();
@@ -859,18 +1293,80 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
       kanwilAppendEventV1_(sheets,'',id,'REVISION_SUBMITTED',state,nextState,nextRevision,nextHash,user.email,why,correlationId);
       kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVISION_SUBMITTED',why,correlationId);
     }catch(error){
-      try{
-        kanwilRollbackV1_(sheets,eventCheckpoint);
-        Object.entries({raw_values_json:previous.raw,normalized_values_json:previous.normalized,
-          validation_errors_json:previous.errors,validation_warnings_json:previous.warnings,
-          review_state:previous.review,state:previous.state,revision:previous.revision,
-          payload_sha256:previous.hash,updated_at:previous.updated}).forEach(([key,value])=>
-            sheets.staging.getRange(index+1,h[key]+1).setValue(value));
-      }catch(rollbackError){}
-      throw new Error('KANWIL_REVISION_RECOVERY_REQUIRED: '+String(error&&error.message||error));
+      const recoveryFailures=[];
+      try{kanwilRollbackV1_(sheets,eventCheckpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
+      Object.entries({raw_values_json:previous.raw,normalized_values_json:previous.normalized,
+        validation_errors_json:previous.errors,validation_warnings_json:previous.warnings,
+        review_state:previous.review,state:previous.state,revision:previous.revision,
+        payload_sha256:previous.hash,updated_at:previous.updated}).forEach(([key,value])=>{
+          try{sheets.staging.getRange(index+1,h[key]+1).setValue(value);}
+          catch(restoreError){recoveryFailures.push(key+': '+String(restoreError&&restoreError.message||restoreError));}
+        });
+      throw kanwilRecoveryErrorV1_('KANWIL_REVISION_RECOVERY_REQUIRED',error,recoveryFailures);
     }
     return {ok:true,stagingId:id,revision:nextRevision,state:nextState,validationErrors:errors};
   }finally{lock.releaseLock();}
+}
+function kanwilAssertCommittedRecordLinkV1_(sheets,stagingId,stagingRow,stagingHeader){
+  const records=sheets.records.getDataRange().getValues(),header=kanwilHeader_(sheets.records);
+  const linked=records.slice(1).filter(row=>String(row[header.source_staging_id]||'')===String(stagingId));
+  if(linked.length!==1)throw new Error(linked.length?'KANWIL_COMMITTED_RECORD_NOT_UNIQUE':'KANWIL_COMMITTED_RECORD_LINK_MISSING');
+  const record=linked[0];
+  let payload,stagingPayload;
+  try{
+    payload=kanwilPayloadV1_({values:JSON.parse(String(record[header.current_payload_json]||'{}'))});
+    stagingPayload=kanwilPayloadV1_({values:JSON.parse(String(stagingRow[stagingHeader.normalized_values_json]||'{}'))});
+  }catch(error){throw new Error('KANWIL_COMMITTED_RECORD_PAYLOAD_INVALID');}
+  const expectedHash=String(stagingRow[stagingHeader.payload_sha256]||'');
+  if(kanwilHashV1_(stagingPayload)!==expectedHash)throw new Error('KANWIL_COMMITTED_STAGING_PAYLOAD_HASH_MISMATCH');
+  const configuredScope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
+  if(!configuredScope||String(record[header.kanwil_scope_id]||'').trim()!==configuredScope)
+    throw new Error('KANWIL_COMMITTED_RECORD_SCOPE_MISMATCH');
+  if(!String(record[header.record_id]||'').trim()||
+     Number(record[header.current_revision])!==Number(stagingRow[stagingHeader.revision])||
+     String(record[header.current_payload_sha256]||'')!==expectedHash||
+     kanwilHashV1_(payload)!==expectedHash||
+     kanwilApplicationNumberKeyV1_(record[header.application_number])!==kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)||
+     kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)!==kanwilApplicationNumberKeyV1_(stagingPayload.nomor_permohonan))
+    throw new Error('KANWIL_COMMITTED_RECORD_EVIDENCE_MISMATCH');
+  kanwilAssertCommittedHistoryV1_(sheets,stagingId,String(record[header.record_id]),stagingRow,stagingHeader);
+  return {recordId:String(record[header.record_id]),record};
+}
+function kanwilAssertCommittedHistoryV1_(sheets,stagingId,recordId,stagingRow,stagingHeader){
+  const events=sheets.events.getDataRange().getValues(),eh=kanwilHeader_(sheets.events);
+  const stream=events.slice(1).filter(row=>String(row[eh.staging_id]||'')===String(stagingId));
+  const sequences=stream.map(row=>Number(row[eh.event_sequence])).sort((a,b)=>a-b);
+  if(sequences.some((value,index)=>!Number.isInteger(value)||value!==index+1))
+    throw new Error('KANWIL_EVENT_SEQUENCE_GAP_OR_DUPLICATE');
+  const currentRevision=Number(stagingRow[stagingHeader.revision]||0);
+  if(currentRevision>1){
+    const revisions=sheets.revisions.getDataRange().getValues(),rh=kanwilHeader_(sheets.revisions);
+    const evidence=revisions.slice(1).filter(row=>String(row[rh.staging_id]||'')===String(stagingId)&&Number(row[rh.revision])===currentRevision);
+    if(evidence.length!==1)throw new Error('KANWIL_REVISION_HISTORY_MISSING_OR_AMBIGUOUS');
+    const revision=evidence[0];
+    if(String(revision[rh.payload_sha256]||'')!==String(stagingRow[stagingHeader.payload_sha256]||'')||
+       !String(revision[rh.correlation_id]||'').trim())
+      throw new Error('KANWIL_REVISION_HISTORY_EVIDENCE_MISMATCH');
+    let revisionPayload;
+    try{revisionPayload=kanwilPayloadV1_({values:JSON.parse(String(revision[rh.payload_json]||'{}'))});}
+    catch(error){throw new Error('KANWIL_REVISION_HISTORY_PAYLOAD_INVALID');}
+    if(kanwilHashV1_(revisionPayload)!==String(stagingRow[stagingHeader.payload_sha256]||''))
+      throw new Error('KANWIL_REVISION_HISTORY_HASH_MISMATCH');
+  }
+  const terminal=stream.filter(row=>String(row[eh.event_type]||'')==='COMMIT'||
+    String(row[eh.event_type]||'')==='REVISE_COMMIT'||
+    String(row[eh.event_type]||'')==='OWNER_OVERRIDE_COMMIT').sort((a,b)=>Number(b[eh.event_sequence])-Number(a[eh.event_sequence]))[0];
+  if(!terminal||String(terminal[eh.record_id]||'')!==String(recordId)||
+     Number(terminal[eh.revision])!==currentRevision||
+     String(terminal[eh.payload_sha256]||'')!==String(stagingRow[stagingHeader.payload_sha256]||'')||
+     !String(terminal[eh.correlation_id]||'').trim())
+    throw new Error('KANWIL_COMMIT_EVENT_EVIDENCE_MISMATCH');
+  const audits=sheets.audit.getDataRange().getValues(),ah=kanwilHeader_(sheets.audit);
+  const matchingAudit=audits.slice(1).filter(row=>String(row[ah.correlation_id]||'')===String(terminal[eh.correlation_id])&&
+    String(row[ah.staging_id]||'')===String(stagingId)&&String(row[ah.record_id]||'')===String(recordId)&&
+    String(row[ah.action]||'')===String(terminal[eh.event_type]));
+  if(matchingAudit.length!==1)throw new Error('KANWIL_COMMIT_AUDIT_CORRELATION_MISMATCH');
+  return {eventCount:stream.length,revision:currentRevision,correlationId:String(terminal[eh.correlation_id])};
 }
 function reviewKanwilApplication(stagingId,decision,reason){
   const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(stagingId||'').trim();
@@ -880,9 +1376,14 @@ function reviewKanwilApplication(stagingId,decision,reason){
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const sheets=kanwilSheets_(ss),v=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
-    const index=v.findIndex((r,i)=>i>0&&String(r[h.staging_id])===id);if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
-    const row=v[index],state=String(row[h.state]),now=nowIso_(),hash=String(row[h.payload_sha256]||'');
-    if(state==='COMMITTED'&&action==='APPROVE')return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true};
+    const matches=v.map((r,i)=>({r,i})).filter(x=>x.i>0&&String(x.r[h.staging_id])===id);
+    if(matches.length!==1)throw new Error(matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND');
+    const index=matches[0].i,row=matches[0].r,state=String(row[h.state]),now=nowIso_(),hash=String(row[h.payload_sha256]||'');
+    kanwilAssertStagingScopeV1_(sheets,row,h);
+    if(state==='COMMITTED'&&action==='APPROVE'){
+      const committed=kanwilAssertCommittedRecordLinkV1_(sheets,id,row,h);
+      return {ok:true,stagingId:id,recordId:committed.recordId,state:'COMMITTED',idempotent:true};
+    }
     if(state==='REJECTED'&&action==='REJECT')return {ok:true,stagingId:id,state:'REJECTED',idempotent:true};
     if(state!=='REVIEW_REQUIRED'&&!(state==='VALIDATION_REQUIRED'&&action==='REJECT'))throw new Error('KANWIL_STAGING_NOT_REVIEWABLE');
     let payload=null,recordRow=null,recordId='',scope='',existingRecordIndex=-1,previousRecordRow=null,records=null,rh=null;
@@ -921,7 +1422,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
       if(!configuredScope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
       const batchValues=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
       scope=kanwilResolveBatchScopeV1_(batchValues,batchHeader,String(row[h.batch_id]),configuredScope);
-      if(records.slice(1).some((r,i)=>i+1!==existingRecordIndex&&String(r[rh.application_number])===String(payload.nomor_permohonan)))throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
+      if(records.slice(1).some((r,i)=>i+1!==existingRecordIndex&&kanwilApplicationNumberKeyV1_(r[rh.application_number])===kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)))throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
       if(!recordId)recordId=Utilities.getUuid();const correlationId=Utilities.getUuid();
       recordRow=KANWIL_STAGING_SHEETS_V1.records.map(k=>({
         record_id:recordId,kanwil_scope_id:scope,application_number:payload.nomor_permohonan,current_revision:Number(row[h.revision]),
@@ -954,12 +1455,17 @@ function reviewKanwilApplication(stagingId,decision,reason){
         kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),'',id,user.email,'REVIEW_REJECT',why,correlationId);
       }
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
-      if(existingRecordIndex>0&&previousRecordRow){try{sheets.records.getRange(existingRecordIndex+1,1,1,previousRecordRow.length).setValues([previousRecordRow]);}catch(recordRollbackError){}}
-      sheets.staging.getRange(index+1,h.review_state+1).setValue(previous.review);
-      sheets.staging.getRange(index+1,h.state+1).setValue(previous.state);
-      sheets.staging.getRange(index+1,h.updated_at+1).setValue(previous.updated);
-      throw new Error('KANWIL_REVIEW_TRANSACTION_RECOVERY_REQUIRED: '+String(error&&error.message||error));
+      const recoveryFailures=[];
+      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
+      if(existingRecordIndex>0&&previousRecordRow){
+        try{sheets.records.getRange(existingRecordIndex+1,1,1,previousRecordRow.length).setValues([previousRecordRow]);}
+        catch(recordRollbackError){recoveryFailures.push('record row: '+String(recordRollbackError&&recordRollbackError.message||recordRollbackError));}
+      }
+      [[h.review_state,previous.review],[h.state,previous.state],[h.updated_at,previous.updated]].forEach(([column,value])=>{
+        try{sheets.staging.getRange(index+1,column+1).setValue(value);}
+        catch(restoreError){recoveryFailures.push('staging column '+column+': '+String(restoreError&&restoreError.message||restoreError));}
+      });
+      throw kanwilRecoveryErrorV1_('KANWIL_REVIEW_TRANSACTION_RECOVERY_REQUIRED',error,recoveryFailures);
     }
     return {ok:true,stagingId:id,recordId:recordId||null,state:action==='APPROVE'?'COMMITTED':'REJECTED'};
   }finally{lock.releaseLock();}
@@ -970,8 +1476,9 @@ function commitKanwilApplication(stagingId,reason){
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const sheets=kanwilSheets_(ss),v=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
-    const index=v.findIndex((r,i)=>i>0&&String(r[h.staging_id])===id);if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
-    const row=v[index],state=String(row[h.state]);
+    const matches=v.map((r,i)=>({r,i})).filter(x=>x.i>0&&String(x.r[h.staging_id])===id);
+    if(matches.length!==1)throw new Error(matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND');
+    const index=matches[0].i,row=matches[0].r,state=String(row[h.state]);
     let payload={},validationErrors=[];
     try{
       payload=JSON.parse(String(row[h.normalized_values_json]||'{}'));
@@ -989,7 +1496,10 @@ function commitKanwilApplication(stagingId,reason){
     if(!configuredScope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
     const batchValues=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
     const scope=kanwilResolveBatchScopeV1_(batchValues,batchHeader,String(row[h.batch_id]),configuredScope);
-    if(state==='COMMITTED')return {ok:true,stagingId:id,state:'COMMITTED',idempotent:true};
+    if(state==='COMMITTED'){
+      const committed=kanwilAssertCommittedRecordLinkV1_(sheets,id,row,h);
+      return {ok:true,stagingId:id,recordId:committed.recordId,state:'COMMITTED',idempotent:true};
+    }
     if(state!=='APPROVED')throw new Error('KANWIL_APPROVAL_REQUIRED');
     const latestReview=kanwilLatestReviewEventV1_(sheets,id),eventHeader=kanwilHeader_(sheets.events);
     if(!latestReview||String(latestReview[eventHeader.to_state]||'')!=='APPROVED')throw new Error('KANWIL_APPROVAL_EVIDENCE_MISSING');
@@ -1006,7 +1516,9 @@ function commitKanwilApplication(stagingId,reason){
       throw new Error('KANWIL_SEPARATION_OF_DUTIES');
 
     const records=sheets.records.getDataRange().getValues(),rh=kanwilHeader_(sheets.records);
-    if(records.slice(1).some(r=>String(r[rh.application_number])===String(payload.nomor_permohonan)))throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
+    const linkedRecords=records.slice(1).filter(r=>String(r[rh.source_staging_id]||'')===id);
+    if(linkedRecords.length)throw new Error(linkedRecords.length===1?'KANWIL_STAGING_ALREADY_HAS_FINAL_RECORD':'KANWIL_COMMITTED_RECORD_NOT_UNIQUE');
+    if(records.slice(1).some(r=>kanwilApplicationNumberKeyV1_(r[rh.application_number])===kanwilApplicationNumberKeyV1_(payload.nomor_permohonan)))throw new Error('KANWIL_DUPLICATE_APPLICATION_NUMBER');
     const recordId=Utilities.getUuid(),correlationId=Utilities.getUuid(),now=nowIso_(),hash=String(row[h.payload_sha256]);
     const recordRow=KANWIL_STAGING_SHEETS_V1.records.map(k=>({
       record_id:recordId,kanwil_scope_id:scope,application_number:payload.nomor_permohonan,current_revision:Number(row[h.revision]),
@@ -1023,11 +1535,15 @@ function commitKanwilApplication(stagingId,reason){
       kanwilAppendEventV1_(sheets,recordId,id,'COMMIT','APPROVED','COMMITTED',Number(row[h.revision]),hash,user.email,why,correlationId);
       kanwilAppendAuditV1_(sheets,String(row[h.batch_id]),recordId,id,user.email,'COMMIT',why,correlationId);
     }catch(error){
-      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){}
-      sheets.staging.getRange(index+1,h.state+1).setValue(state);
-      sheets.staging.getRange(index+1,h.review_state+1).setValue(String(row[h.review_state]||''));
-      sheets.staging.getRange(index+1,h.updated_at+1).setValue(previousUpdatedAt);
-      throw new Error('KANWIL_COMMIT_RECOVERY_REQUIRED: '+String(error&&error.message||error));
+      const recoveryFailures=[];
+      try{kanwilRollbackV1_(sheets,checkpoint);}catch(rollbackError){recoveryFailures.push(String(rollbackError&&rollbackError.message||rollbackError));}
+      [[h.state,state],[h.review_state,String(row[h.review_state]||'')]].forEach(([column,value])=>{
+        try{sheets.staging.getRange(index+1,column+1).setValue(value);}
+        catch(restoreError){recoveryFailures.push('staging column '+column+': '+String(restoreError&&restoreError.message||restoreError));}
+      });
+      try{sheets.staging.getRange(index+1,h.updated_at+1).setValue(previousUpdatedAt);}
+      catch(timestampRestoreError){recoveryFailures.push('staging updated_at: '+String(timestampRestoreError&&timestampRestoreError.message||timestampRestoreError));}
+      throw kanwilRecoveryErrorV1_('KANWIL_COMMIT_RECOVERY_REQUIRED',error,recoveryFailures);
     }
     return {ok:true,recordId,stagingId:id,state:'COMMITTED'};
   }finally{lock.releaseLock();}
@@ -1048,6 +1564,8 @@ function getKanwilWorkspaceDataV1(filters){
   const readStore=kanwilRequireFinalRecordsReadReadyV1_(),f=filters&&typeof filters==='object'?filters:{};
   const source=kanwilRowsAsObjectsV1_(readStore.records),rows=[];
   source.forEach(record=>{
+    if(String(record.kanwil_scope_id||'').trim()!==String(readStore.scopeId||'').trim())
+      throw new Error('KANWIL_RECORD_SCOPE_MISMATCH');
     let values={};
     try{values=JSON.parse(String(record.current_payload_json||'{}'));}catch(error){return;}
     if(!values||typeof values!=='object'||Array.isArray(values))return;
@@ -1090,8 +1608,12 @@ function getKanwilWorkspaceDataV1(filters){
   const analytics={totalPermohonan:filtered.length,jumlahLayanan:countBy('layanan'),jenisKelamin:countBy('jenis_kelamin'),
     kebangsaan:countBy('kebangsaan'),matriksKebangsaan:nationalityMatrix,kategoriProduk:countBy('kategori_produk').filter(item=>KANWIL_ITAP_PRODUCT_CATEGORIES_V1.includes(item.label)),kategoriProdukBelumTerklasifikasi:filtered.filter(row=>!row.kategori_produk).length,jenisProduk:countBy('jenis_produk'),
     bulanan:Object.keys(monthlyCounts).sort().map(month=>({month,count:monthlyCounts[month]}))};
-  const limit=Math.min(200,Math.max(1,Number(f.limit)||50));
-  const page=Math.max(1,Number(f.page)||1),start=(page-1)*limit;
+  const rawLimit=f.limit===undefined||f.limit===null||String(f.limit).trim()===''?50:Number(f.limit);
+  const rawPage=f.page===undefined||f.page===null||String(f.page).trim()===''?1:Number(f.page);
+  if(!Number.isSafeInteger(rawLimit)||rawLimit<1||rawLimit>200)throw new Error('KANWIL_PAGE_LIMIT_INVALID');
+  if(!Number.isSafeInteger(rawPage)||rawPage<1||rawPage>1000000)throw new Error('KANWIL_PAGE_NUMBER_INVALID');
+  const limit=rawLimit,page=rawPage,start=(page-1)*limit;
+  if(!Number.isSafeInteger(start))throw new Error('KANWIL_PAGE_OFFSET_INVALID');
   const pageRows=filtered.slice(start,start+limit);
   kanwilAuditSensitiveReadV1_('KANWIL_RECORDS',pageRows.length,filtered.length,f);
   return {ok:true,contractVersion:'KANWIL_WORKSPACE_DATA_V1',
@@ -1111,7 +1633,7 @@ function resolveKanwilDuplicateV1(stagingId,resolution,reason){
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),header=kanwilHeader_(sheets.staging);
     const index=values.findIndex((row,i)=>i>0&&String(row[header.staging_id]||'')===id);
     if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
-    const row=values[index],state=String(row[header.state]||'');
+    const row=values[index];kanwilAssertStagingScopeV1_(sheets,row,header);const state=String(row[header.state]||'');
     if(!['VALIDATION_REQUIRED','REVIEW_REQUIRED'].includes(state))throw new Error('KANWIL_DUPLICATE_RESOLUTION_STATE_INVALID');
     let evidence={};try{evidence=JSON.parse(String(row[header.field_evidence_json]||'{}'));}catch(error){throw new Error('KANWIL_DUPLICATE_EVIDENCE_INVALID');}
     const trace=evidence.duplicateTrace;

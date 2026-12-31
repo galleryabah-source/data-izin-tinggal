@@ -94,6 +94,29 @@ for(const [file,src] of sources)for(const [name,body] of extract(src)){
   funcs.set(name,{file,body:stripComments(body)});
 }
 const manifest=require('./RpcManifest.js').RPC_MANIFEST_V1;
+const gatewaySource=sources.get('IdentityGatewayCore.gs')||'';
+const dispatcherStart=gatewaySource.indexOf('function identityGatewayDispatchRpcV1(');
+const handlerStart=gatewaySource.indexOf('const handlers = Object.freeze({',dispatcherStart);
+const handlerEnd=gatewaySource.indexOf('  });',handlerStart);
+assert(dispatcherStart>=0&&handlerStart>dispatcherStart&&handlerEnd>handlerStart,'Gateway dispatcher has a static handler registry');
+const dispatcherSource=gatewaySource.slice(handlerStart,handlerEnd);
+const dispatchedNames=[...dispatcherSource.matchAll(/^\s{4}([A-Za-z_$][\w$]*):function/gm)].map(match=>match[1]).sort();
+const expectedDispatchedNames=Object.keys(manifest).filter(name=>!['gateway_dispatch','web_entrypoint','uat_protected'].includes(manifest[name].access)).sort();
+assert.deepEqual(dispatchedNames,expectedDispatchedNames,'Static gateway handlers exactly cover every dispatchable manifest RPC');
+const codeSource=fs.readFileSync(path.join(gasDir,'Code.gs'),'utf8');
+assert(codeSource.includes('setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)'),'Web app uses the default restrictive HtmlService frame policy');
+assert(!codeSource.includes('XFrameOptionsMode.ALLOWALL'),'Web app does not permit arbitrary third-party iframe embedding');
+const indexSource=fs.readFileSync(path.join(gasDir,'index.html'),'utf8');
+const publicListStart=indexSource.indexOf('const INTAL_GATEWAY_PUBLIC_RPC_V1');
+const publicListEnd=indexSource.indexOf('));',publicListStart);
+assert(publicListStart>=0&&publicListEnd>publicListStart,'Frontend public RPC allowlist exists');
+const frontendPublicNames=[...indexSource.slice(publicListStart,publicListEnd).matchAll(/'([A-Za-z_$][\w$]*)'/g)].map(match=>match[1]).sort();
+const expectedPublicNames=Object.keys(manifest).filter(name=>['public_read_only','stateless_validation','public_onboarding'].includes(manifest[name].access)).sort();
+assert.deepEqual(frontendPublicNames,expectedPublicNames,'Frontend unauthenticated RPC allowlist exactly matches manifest public policies');
+const kanwilPage=fs.readFileSync(path.join(gasDir,'KanwilEntry.html'),'utf8');
+assert.equal(kanwilPage.split('google.script.run').length-1,1,'Kanwil page has exactly one Apps Script transport, inside the gateway RPC wrapper');
+assert(kanwilPage.includes('function kanwilRpcV1(')&&kanwilPage.includes('identityGatewayDispatchRpcV1(token,fn,args)'),'Kanwil RPC wrapper dispatches every protected operation through Identity Gateway');
+assert(indexSource.includes("returnView==='kanwil'")&&indexSource.includes("WEB_APP_URL+'?view=kanwil'"),'Gateway login resumes the protected Kanwil route after authentication');
 const declared=new Set([...funcs.keys()].filter(n=>!n.endsWith('_')));
 assert.deepEqual([...declared].filter(n=>!Object.hasOwn(manifest,n)),[],'All callable functions are classified');
 assert.deepEqual(Object.keys(manifest).filter(n=>!declared.has(n)),[],'Manifest has no stale functions');
@@ -125,8 +148,15 @@ for(const [name,policy] of Object.entries(manifest)){
   if(policy.access==='self_scope')assert(/\bgetCurrentUser_\s*\(/.test(executableCode),'Self-scope RPC resolves current principal: '+name);
   if(policy.access==='uat_protected'){
     assert(/\brequireWorkspaceIdentityUatPrincipalV1_\s*\(/.test(executableCode)||/\bresolveWorkspaceIdentityUatPrincipalV1_\s*\(/.test(executableCode),'UAT RPC resolves Workspace identity independently: '+name);
-    assert(/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(code),'UAT RPC uses dedicated UAT storage property: '+name);
-    assert(/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(code),'UAT RPC uses dedicated UAT domain property: '+name);
+    const workspaceUatSource=sources.get('WorkspaceIdentityUat.gs')||'';
+    const identityStorageSource=sources.get('IdentityGatewayCore.gs')||'';
+    assert(/identityGatewayStorageContextV1_\s*\(/.test(code)&&
+      /UAT_SPREADSHEET_PROPERTY:\s*'INTAL_UAT_SPREADSHEET_ID'/.test(identityStorageSource),
+      'UAT RPC uses the trusted identity storage context: '+name);
+    assert(/INTAL_WORKSPACE_UAT_ALLOWED_DOMAINS/.test(workspaceUatSource),
+      'UAT RPC uses the dedicated Workspace domain policy: '+name);
+    assert(!/INTAL_WORKSPACE_UAT_SPREADSHEET_ID/.test(workspaceUatSource),
+      'UAT RPC does not use a divergent spreadsheet selector: '+name);
     assert(!/\b(?:getDb_|getCurrentUser_|requirePermission_|commitImport|adminCreateUser|saveRunningText|deleteRunningText|closePeriod|reopenPeriod|setupApp_)\s*\(/.test(executableCode),'UAT RPC does not reach canonical auth or mutation services: '+name);
     assert(!/\.(?:appendRow|setValue|setValues|deleteRow|insertRow|insertSheet|deleteSheet|clear|clearContent|clearContents|setFormula|setFormulas|copyTo|moveTo)\s*\(/.test(executableCode),'UAT RPC has no write operations: '+name);
   }

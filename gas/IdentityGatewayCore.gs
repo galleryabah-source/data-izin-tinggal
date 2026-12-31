@@ -1,8 +1,9 @@
 /**
- * Personal Gmail Identity Gateway — server-side Google ID token verification.
+ * Personal Gmail Identity Gateway — server-side Google ID token verification,
+ * invitation redemption, session lifecycle, and per-RPC authorization.
  *
- * Foundation only: public challenge/exchange RPCs and per-RPC session transport
- * are deliberately not enabled until the complete cutover is ready.
+ * Production cutover remains governed by the documented audit gates; code
+ * presence or passing source contracts do not establish runtime readiness.
  * Never log ID tokens, nonces, or session credentials.
  */
 const IDENTITY_GATEWAY_V1_ = Object.freeze({
@@ -23,8 +24,9 @@ function getGoogleIdentityClientConfigV1() {
   return {configured:!!clientId, clientId:clientId || null, provider:'google'};
 }
 
-function beginGoogleIdentitySignInV1() {
-  return issueGoogleIdentityNonceV1_();
+function beginGoogleIdentitySignInV1(invitationToken) {
+  const invitationDigest = identityGatewayFindPendingInvitationDigestV1_(invitationToken);
+  return issueGoogleIdentityNonceV1_(invitationDigest);
 }
 
 function redeemGoogleInvitationV1(invitationToken, idToken, nonce) {
@@ -40,49 +42,89 @@ function identityGatewayDigestV1_(value) {
   return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/g, '');
 }
 
-function issueGoogleIdentityNonceV1_() {
+function identityGatewayFindPendingInvitationDigestV1_(invitationToken) {
+  const token = String(invitationToken || '');
+  if (!token || token.length < 32 || token.length > 256) {
+    throw new Error('INVITATION_TOKEN_INVALID_OR_UNAVAILABLE');
+  }
+  const digest = identityGatewayDigestV1_(token);
+  identityGatewayEnsureStorageV1_(false);
+  const sheet = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
+  if (!sheet) throw new Error('INVITATION_TOKEN_INVALID_OR_UNAVAILABLE');
+  const rows = sheet.getDataRange().getValues();
+  const matches = [];
+  rows.slice(1).forEach((row,index) => {
+    if (String(row[0] || '') === digest) matches.push(row);
+  });
+  if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID_OR_UNAVAILABLE');
+  const invite = matches[0];
+  const expiresAt = Date.parse(String(invite[6] || ''));
+  if (invite[7] || invite[8] || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    throw new Error('INVITATION_TOKEN_INVALID_OR_UNAVAILABLE');
+  }
+  return digest;
+}
+
+function issueGoogleIdentityNonceV1_(invitationDigest) {
+  const boundDigest = String(invitationDigest || '');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(boundDigest)) throw new Error('IDENTITY_NONCE_INVITATION_REQUIRED');
   const nonce = Utilities.getUuid() + '.' + Utilities.getUuid();
-  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + identityGatewayDigestV1_(nonce);
-  CacheService.getScriptCache().put(key, '1', IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS);
+  // One outstanding nonce slot per invitation prevents repeated calls with a
+  // leaked invitation from filling ScriptCache with unbounded nonce entries.
+  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + boundDigest;
+  CacheService.getScriptCache().put(key, identityGatewayDigestV1_(nonce), IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS);
   return { nonce, expiresIn: IDENTITY_GATEWAY_V1_.NONCE_TTL_SECONDS };
 }
 
-function consumeGoogleIdentityNonceV1_(nonce) {
+function consumeGoogleIdentityNonceV1_(nonce, expectedInvitationDigest) {
   const value = String(nonce || '');
+  const boundDigest = String(expectedInvitationDigest || '');
   if (!value || value.length > 256) throw new Error('IDENTITY_NONCE_INVALID');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(boundDigest)) throw new Error('IDENTITY_NONCE_INVITATION_REQUIRED');
   const cache = CacheService.getScriptCache();
-  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + identityGatewayDigestV1_(value);
+  const key = IDENTITY_GATEWAY_V1_.NONCE_PREFIX + boundDigest;
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    if (cache.get(key) !== '1') throw new Error('IDENTITY_NONCE_EXPIRED_OR_REPLAYED');
+    const cachedNonceDigest = cache.get(key);
+    if (!cachedNonceDigest) throw new Error('IDENTITY_NONCE_EXPIRED_OR_REPLAYED');
+    if (cachedNonceDigest !== identityGatewayDigestV1_(value)) throw new Error('IDENTITY_NONCE_REPLACED_OR_MISMATCHED');
     cache.remove(key);
   } finally {
     lock.releaseLock();
   }
 }
 
-function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
+function verifyGoogleIdTokenV1_(idToken, expectedNonce, expectedInvitationDigest) {
   const token = String(idToken || '');
   if (!token || token.length > 12000) throw new Error('GOOGLE_ID_TOKEN_INVALID');
   const clientId = String(PropertiesService.getScriptProperties()
     .getProperty(IDENTITY_GATEWAY_V1_.CLIENT_ID_PROPERTY) || '').trim();
   if (!clientId) throw new Error('GOOGLE_OAUTH_WEB_CLIENT_ID_NOT_CONFIGURED');
 
-  let response;
+  let responseCode, responseText;
   try {
-    response = UrlFetchApp.fetch(
+    const response = UrlFetchApp.fetch(
       IDENTITY_GATEWAY_V1_.TOKENINFO_URL + '?id_token=' + encodeURIComponent(token),
       { method: 'get', muteHttpExceptions: true }
     );
+    responseCode = response.getResponseCode();
+    if (responseCode === 200) responseText = response.getContentText();
   } catch (error) {
+    // Never propagate transport/HTTPResponse internals into browser-visible errors.
     throw new Error('GOOGLE_ID_TOKEN_VERIFICATION_UNAVAILABLE');
   }
-  if (response.getResponseCode() !== 200) throw new Error('GOOGLE_ID_TOKEN_INVALID');
+  if (responseCode !== 200) throw new Error('GOOGLE_ID_TOKEN_INVALID');
 
   let claims;
-  try { claims = JSON.parse(response.getContentText()); }
-  catch (error) { throw new Error('GOOGLE_ID_TOKEN_CLAIMS_INVALID'); }
+  try {
+    claims = JSON.parse(responseText);
+    if (!claims || typeof claims !== 'object' || Array.isArray(claims)) {
+      throw new Error('CLAIMS_OBJECT_REQUIRED');
+    }
+  } catch (error) {
+    throw new Error('GOOGLE_ID_TOKEN_CLAIMS_INVALID');
+  }
 
   const issuer = String(claims.iss || '');
   const audience = String(claims.aud || '');
@@ -107,7 +149,7 @@ function verifyGoogleIdTokenV1_(idToken, expectedNonce) {
   }
 
   // Consume only after every signed claim has passed validation.
-  consumeGoogleIdentityNonceV1_(expectedNonce);
+  consumeGoogleIdentityNonceV1_(expectedNonce, expectedInvitationDigest);
   return Object.freeze({
     provider: 'GOOGLE',
     subject: String(claims.sub || ''),
@@ -171,6 +213,8 @@ const IDENTITY_SESSION_V1_ = Object.freeze({
   SESSION_SHEET: 'IDENTITY_SESSIONS',
   INVITE_SHEET: 'IDENTITY_INVITATIONS',
   SESSION_TTL_SECONDS: 8 * 60 * 60,
+  SESSION_IDLE_TTL_SECONDS: 30 * 60,
+  SESSION_TOUCH_INTERVAL_SECONDS: 5 * 60,
   INVITE_TTL_SECONDS: 48 * 60 * 60,
   TOKEN_BYTES: 32
 });
@@ -224,18 +268,29 @@ function identityGatewayFindUserByEmailV1_(email) {
   const headers = values[0].map(String);
   const required = ['user_id','email','display_name','role','status'];
   if (required.some(column => headers.indexOf(column) < 0)) throw new Error('USERS_SCHEMA_INVALID');
+  const userIdIndex = headers.indexOf('user_id');
   const emailIndex = headers.indexOf('email');
+  const displayNameIndex = headers.indexOf('display_name');
+  const roleIndex = headers.indexOf('role');
   const statusIndex = headers.indexOf('status');
   const matches = values.slice(1).filter(row => String(row[emailIndex] || '').trim().toLowerCase() === email);
   if (matches.length > 1) throw new Error('USER_EMAIL_AMBIGUOUS');
   if (!matches.length) return null;
   const row = matches[0];
+  const userId = String(row[userIdIndex] || '').trim();
+  const role = String(row[roleIndex] || '').trim().toUpperCase();
+  const status = String(row[statusIndex] || '').trim().toUpperCase();
+  if (!userId || !role || !['ACTIVE','INACTIVE','DISABLED'].includes(status)) {
+    throw new Error('USER_IDENTITY_RECORD_INVALID');
+  }
+  const userIdMatches = values.slice(1).filter(candidate => String(candidate[userIdIndex] || '').trim() === userId);
+  if (userIdMatches.length !== 1) throw new Error('USER_IDENTITY_ID_AMBIGUOUS');
   return {
-    userId: String(row[headers.indexOf('user_id')] || ''),
+    userId,
     email,
-    displayName: String(row[headers.indexOf('display_name')] || ''),
-    role: String(row[headers.indexOf('role')] || '').toUpperCase(),
-    status: String(row[statusIndex] || '').toUpperCase()
+    displayName: String(row[displayNameIndex] || ''),
+    role,
+    status
   };
 }
 
@@ -246,11 +301,12 @@ function identityGatewayIssueSessionV1_(identity) {
   const rawToken = identityGatewayRandomTokenV1_();
   const digest = identityGatewayDigestV1_(rawToken);
   let expires;
+  let currentUser;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     identityGatewayEnsureStorageV1_();
-    const currentUser = identityGatewayFindUserByEmailV1_(identity.email);
+    currentUser = identityGatewayFindUserByEmailV1_(identity.email);
     if (!currentUser || currentUser.status !== 'ACTIVE' || currentUser.userId !== user.userId) throw new Error('USER_NOT_ACTIVE');
     const now = new Date();
     expires = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000);
@@ -259,7 +315,7 @@ function identityGatewayIssueSessionV1_(identity) {
   } finally {
     lock.releaseLock();
   }
-  return { token: rawToken, expiresAt: expires.toISOString(), user: {userId:user.userId,email:user.email,displayName:user.displayName,role:user.role} };
+  return { token: rawToken, expiresAt: expires.toISOString(), user: {userId:currentUser.userId,email:currentUser.email,displayName:currentUser.displayName,role:currentUser.role} };
 }
 
 function identityGatewayReadRolePermissionsV1_(role) {
@@ -286,7 +342,49 @@ function identityGatewayReadRolePermissionsV1_(role) {
     .filter(Boolean)));
 }
 
-function identityGatewayResolveSessionV1_(rawToken) {
+function identityGatewayAssertSessionTimelineV1_(issuedAt, expiresAt, lastSeenAt, now) {
+  const currentTime = Number(now);
+  if (!Number.isFinite(issuedAt) || !Number.isFinite(expiresAt) ||
+      !Number.isFinite(lastSeenAt) || !Number.isFinite(currentTime) ||
+      issuedAt > currentTime + 60000 || expiresAt <= issuedAt ||
+      lastSeenAt < issuedAt || lastSeenAt > currentTime + 60000) {
+    throw new Error('SESSION_ACTIVITY_INVALID');
+  }
+  return true;
+}
+
+function identityGatewayTouchSessionV1_(sheet, digest, now) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    // Re-read under the lock: concurrent requests must never write an older
+    // activity timestamp over a newer one observed by another request.
+    const values = sheet.getDataRange().getValues();
+    const matches = [];
+    values.slice(1).forEach((row,index) => {
+      if (String(row[0]) === digest) matches.push({row,rowNumber:index+2});
+    });
+    if (matches.length !== 1) throw new Error('SESSION_INVALID');
+    const current = matches[0];
+    const row = current.row;
+    if (row[6]) throw new Error('SESSION_REVOKED');
+    const expiresAt = Date.parse(String(row[5] || ''));
+    if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('SESSION_EXPIRED');
+    const issuedAt = Date.parse(String(row[4] || ''));
+    const lastSeenAt = Date.parse(String(row[7] || row[4] || ''));
+    identityGatewayAssertSessionTimelineV1_(issuedAt,expiresAt,lastSeenAt,now);
+    if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS * 1000) {
+      throw new Error('SESSION_IDLE_EXPIRED');
+    }
+    if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS * 1000) {
+      sheet.getRange(current.rowNumber,8).setValue(new Date(now).toISOString());
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function identityGatewayResolveSessionV1_(rawToken, options) {
   const token = String(rawToken || '');
   if (!token || token.length > 256) throw new Error('SESSION_INVALID');
   identityGatewayEnsureStorageV1_(false);
@@ -300,8 +398,19 @@ function identityGatewayResolveSessionV1_(rawToken) {
   if (row[6]) throw new Error('SESSION_REVOKED');
   const expiresAt = Date.parse(String(row[5] || ''));
   if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('SESSION_EXPIRED');
+  const issuedAt = Date.parse(String(row[4] || ''));
+  const lastSeenAt = Date.parse(String(row[7] || row[4] || ''));
+  identityGatewayAssertSessionTimelineV1_(issuedAt,expiresAt,lastSeenAt,now);
+  if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS * 1000) {
+    throw new Error('SESSION_IDLE_EXPIRED');
+  }
   const user = identityGatewayFindUserByEmailV1_(String(row[2] || '').toLowerCase());
   if (!user || user.status !== 'ACTIVE' || user.userId !== String(row[1])) throw new Error('SESSION_USER_INACTIVE');
+  // Internal revalidation paths already holding ScriptLock must not nest it.
+  if (!(options && options.skipTouch) &&
+      now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_TOUCH_INTERVAL_SECONDS * 1000) {
+    identityGatewayTouchSessionV1_(sh,digest,now);
+  }
   return {userId:user.userId,email:user.email,role:user.role,permissions:identityGatewayReadRolePermissionsV1_(user.role),googleSubject:String(row[3] || '')};
 }
 
@@ -396,6 +505,8 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
     reviseKanwilApplication:function(){if(typeof reviseKanwilApplication!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reviseKanwilApplication.apply(null,arguments);},
     reconcileKanwilBatch:function(){if(typeof reconcileKanwilBatch!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reconcileKanwilBatch.apply(null,arguments);},
     inspectKanwilRecovery:function(){if(typeof inspectKanwilRecovery!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return inspectKanwilRecovery.apply(null,arguments);},
+    requestKanwilRecoveryPlanApproval:function(){if(typeof requestKanwilRecoveryPlanApproval!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return requestKanwilRecoveryPlanApproval.apply(null,arguments);},
+    approveKanwilRecoveryPlan:function(){if(typeof approveKanwilRecoveryPlan!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return approveKanwilRecoveryPlan.apply(null,arguments);},
     commitKanwilApplication:function(){if(typeof commitKanwilApplication!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return commitKanwilApplication.apply(null,arguments);},
     listRunningTextsAdmin:function(){if(typeof listRunningTextsAdmin!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listRunningTextsAdmin.apply(null,arguments);},
     saveRunningText:function(){if(typeof saveRunningText!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return saveRunningText.apply(null,arguments);},
@@ -480,6 +591,7 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
   if (!Array.isArray(argv) || argv.length > 12) throw new Error('RPC_ARGUMENTS_INVALID');
   identityGatewayAssertRpcEnvironmentV1_(name);
   const authorization = identityGatewayAuthorizeRpcV1_(sessionToken,name);
+  identityGatewayValidateRpcArgumentsV1_(name,argv);
   const previousContext = typeof INTAL_RPC_IDENTITY_CONTEXT_V1_ === 'undefined'
     ? null : INTAL_RPC_IDENTITY_CONTEXT_V1_;
   try {
@@ -519,7 +631,7 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
     identityGatewayEnsureStorageV1_();
     const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
     const values = sh.getDataRange().getValues();
@@ -533,7 +645,219 @@ function identityGatewayRevokeSessionV1_(actorSessionToken, targetSessionToken) 
     if (target.row[6]) return {ok:true,alreadyRevoked:true,revokedAt:String(target.row[6])};
     const now = new Date().toISOString();
     sh.getRange(target.index,7).setValue(now);
+    const verifiedRows = sh.getDataRange().getValues();
+    const verifiedMatches = verifiedRows.slice(1).filter(row => String(row[0] || '') === digest);
+    if (verifiedMatches.length !== 1 || String(verifiedMatches[0][6] || '') !== now) {
+      throw new Error('SESSION_REVOCATION_NOT_CONFIRMED');
+    }
     return {ok:true,revokedAt:now};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+/**
+ * Internal lifecycle primitive for a future reviewed admin status/role mutation.
+ * Revokes every session for one stable user ID under the same ScriptLock used
+ * by session issuance/revocation. This is intentionally not an RPC endpoint.
+ */
+function identityGatewayRevokeAllUserSessionsV1_(actorSessionToken, targetUserId) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) {
+    throw new Error('SESSION_REVOKE_FORBIDDEN');
+  }
+  const targetId = String(targetUserId || '').trim();
+  if (!targetId || targetId.length > 128) throw new Error('USER_ID_INVALID');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
+    if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) {
+      throw new Error('SESSION_REVOKE_FORBIDDEN');
+    }
+    const userSheet = identityGatewayGetStorageV1_().getSheetByName(SHEETS.USERS);
+    const sessionSheet = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    if (!userSheet || !sessionSheet) throw new Error('SESSION_STORAGE_NOT_INITIALIZED');
+    const users = userSheet.getDataRange().getValues();
+    const userHeaders = (users[0] || []).map(String);
+    const userIdIndex = userHeaders.indexOf('user_id');
+    if (userIdIndex < 0) throw new Error('USERS_SCHEMA_INVALID');
+    const userMatches = users.slice(1).filter(row => String(row[userIdIndex] || '').trim() === targetId);
+    if (userMatches.length !== 1) throw new Error(userMatches.length ? 'USER_IDENTITY_ID_AMBIGUOUS' : 'USER_NOT_FOUND');
+
+    const before = sessionSheet.getDataRange().getValues();
+    const targets = [];
+    before.slice(1).forEach((row,index) => {
+      if (String(row[1] || '') === targetId && !row[6]) targets.push(index + 2);
+    });
+    const revokedAt = new Date().toISOString();
+    const failures = [];
+    targets.forEach(rowNumber => {
+      try {
+        sessionSheet.getRange(rowNumber,7).setValue(revokedAt);
+      } catch (error) {
+        failures.push(String(rowNumber) + ':' + String(error && error.message || error));
+      }
+    });
+    const after = sessionSheet.getDataRange().getValues();
+    const remaining = after.slice(1).filter(row => String(row[1] || '') === targetId && !row[6]).length;
+    const matching = after.slice(1).filter(row => String(row[1] || '') === targetId);
+    if (failures.length || remaining !== 0 || matching.some(row => !row[6])) {
+      throw new Error('SESSION_REVOKE_ALL_RECOVERY_REQUIRED:remaining=' + remaining + ':failures=' + failures.join('|'));
+    }
+    return {ok:true,userId:targetId,revokedCount:targets.length,alreadyRevokedCount:matching.length-targets.length,revokedAt};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+/**
+ * Internal account lifecycle transaction primitive. Not an RPC endpoint.
+ * Status/role mutation and session invalidation share one ScriptLock. If any
+ * write or readback fails, both the user row and affected session markers are
+ * restored and verified; ambiguous compensation fails closed.
+ */
+function identityGatewayMutateUserLifecycleV1_(actorSessionToken, targetUserId, nextStatus, nextRole) {
+  const actor = identityGatewayResolveSessionV1_(actorSessionToken);
+  if (actor.role !== 'ADMIN' || !actor.permissions.includes('admin.users')) throw new Error('USER_LIFECYCLE_FORBIDDEN');
+  const targetId = String(targetUserId || '').trim();
+  const status = String(nextStatus || '').trim().toUpperCase();
+  const role = String(nextRole || '').trim().toUpperCase();
+  if (!targetId || targetId.length > 128) throw new Error('USER_ID_INVALID');
+  if (!['ACTIVE','INACTIVE','DISABLED'].includes(status)) throw new Error('USER_STATUS_INVALID');
+  if (!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(role)) throw new Error('USER_ROLE_INVALID');
+  if (targetId === actor.userId) throw new Error('USER_SELF_MUTATION_FORBIDDEN');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
+    if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('USER_LIFECYCLE_FORBIDDEN');
+    const storage = identityGatewayGetStorageV1_();
+    const userSheet = storage.getSheetByName(SHEETS.USERS);
+    const sessionSheet = storage.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    const auditSheet = storage.getSheetByName(SHEETS.AUDIT_LOG);
+    if (!userSheet || !sessionSheet || !auditSheet) throw new Error('USER_LIFECYCLE_STORAGE_NOT_INITIALIZED');
+    const userValues = userSheet.getDataRange().getValues();
+    const headers = (userValues[0] || []).map(String);
+    const indexes = {id:headers.indexOf('user_id'),role:headers.indexOf('role'),status:headers.indexOf('status')};
+    if (Object.values(indexes).some(index => index < 0)) throw new Error('USERS_SCHEMA_INVALID');
+    const matches = [];
+    userValues.slice(1).forEach((row,index) => {
+      if (String(row[indexes.id] || '').trim() === targetId) matches.push({rowNumber:index+2,row});
+    });
+    if (matches.length !== 1) throw new Error(matches.length ? 'USER_IDENTITY_ID_AMBIGUOUS' : 'USER_NOT_FOUND');
+    const target = matches[0];
+    const priorRole = String(target.row[indexes.role] || '').trim().toUpperCase();
+    const priorStatus = String(target.row[indexes.status] || '').trim().toUpperCase();
+    if (priorRole === 'ADMIN') throw new Error('ADMIN_LIFECYCLE_REQUIRES_EDITOR_RECOVERY');
+    if (!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(priorRole) || !['ACTIVE','INACTIVE','DISABLED'].includes(priorStatus)) {
+      throw new Error('USER_LIFECYCLE_RECORD_INVALID');
+    }
+    const sessionBefore = sessionSheet.getDataRange().getValues();
+    const sessionTargets = [];
+    sessionBefore.slice(1).forEach((row,index) => {
+      if (String(row[1] || '') === targetId && !row[6]) sessionTargets.push({rowNumber:index+2,priorValue:row[6] || ''});
+    });
+    const shouldRevoke = status !== 'ACTIVE' || role !== priorRole;
+    const updatedRow = target.row.slice();
+    updatedRow[indexes.role] = role;
+    updatedRow[indexes.status] = status;
+    let userWriteAttempted = false;
+    let auditOutcome = 'not_attempted';
+    let auditAppendError = null;
+    const auditEventId = Utilities.getUuid();
+    const auditDetails = JSON.stringify({userId:targetId,before:{role:priorRole,status:priorStatus},after:{role,status},revokedSessions:shouldRevoke?sessionTargets.length:0});
+    const sessionWrites = [];
+    try {
+      userWriteAttempted = true;
+      userSheet.getRange(target.rowNumber,1,1,updatedRow.length).setValues([updatedRow]);
+      const userAfter = userSheet.getDataRange().getValues();
+      const userAfterMatches = userAfter.slice(1).filter(row => String(row[indexes.id] || '').trim() === targetId);
+      if (userAfterMatches.length !== 1 ||
+          String(userAfterMatches[0][indexes.role] || '').toUpperCase() !== role ||
+          String(userAfterMatches[0][indexes.status] || '').toUpperCase() !== status) {
+        throw new Error('USER_LIFECYCLE_WRITE_NOT_CONFIRMED');
+      }
+      if (shouldRevoke) {
+        const revokedAt = new Date().toISOString();
+        sessionTargets.forEach(targetSession => {
+          sessionWrites.push(targetSession);
+          sessionSheet.getRange(targetSession.rowNumber,7).setValue(revokedAt);
+        });
+        const sessionAfter = sessionSheet.getDataRange().getValues();
+        const remaining = sessionAfter.slice(1).filter(row => String(row[1] || '') === targetId && !row[6]).length;
+        if (remaining) throw new Error('USER_LIFECYCLE_SESSION_REVOCATION_NOT_CONFIRMED');
+      }
+      try {
+        appendAudit_('USER_LIFECYCLE_UPDATE','', '',1,'SUCCESS',auditDetails,auditEventId);
+      } catch (error) {
+        auditAppendError = error;
+      }
+      try {
+        const auditValues = auditSheet.getDataRange().getValues();
+        const auditHeaders = (auditValues[0] || []).map(String);
+        const eventIndex = auditHeaders.indexOf('event_id');
+        const actionIndex = auditHeaders.indexOf('action');
+        const statusIndex = auditHeaders.indexOf('status');
+        const detailsIndex = auditHeaders.indexOf('details');
+        if ([eventIndex,actionIndex,statusIndex,detailsIndex].some(index => index < 0)) throw new Error('AUDIT_SCHEMA_INVALID');
+        const auditMatches = auditValues.slice(1).filter(row => String(row[eventIndex] || '') === auditEventId);
+        if (auditMatches.length === 1 &&
+            String(auditMatches[0][actionIndex] || '') === 'USER_LIFECYCLE_UPDATE' &&
+            String(auditMatches[0][statusIndex] || '') === 'SUCCESS' &&
+            String(auditMatches[0][detailsIndex] || '') === auditDetails) {
+          auditOutcome = 'verified';
+        } else if (auditMatches.length === 0) {
+          auditOutcome = 'absent';
+        } else {
+          auditOutcome = 'unknown';
+        }
+      } catch (auditReadError) {
+        auditOutcome = 'unknown';
+      }
+      if (auditOutcome === 'unknown') throw new Error('USER_LIFECYCLE_AUDIT_STATE_UNCONFIRMED');
+      if (auditOutcome === 'absent') throw new Error('USER_LIFECYCLE_AUDIT_NOT_PERSISTED' + (auditAppendError ? ':' + String(auditAppendError.message || auditAppendError) : ''));
+      return {ok:true,userId:targetId,previousRole:priorRole,previousStatus:priorStatus,role,status,revokedSessions:shouldRevoke?sessionTargets.length:0,auditEventId};
+    } catch (error) {
+      if (auditOutcome === 'unknown') throw new Error('USER_LIFECYCLE_RECOVERY_REQUIRED:AUDIT_STATE_UNCONFIRMED:' + String(error && error.message || error));
+      const failures = [];
+      if (userWriteAttempted) {
+        try {
+          userSheet.getRange(target.rowNumber,1,1,target.row.length).setValues([target.row]);
+          const restored = userSheet.getDataRange().getValues().slice(1).filter(row => String(row[indexes.id] || '').trim() === targetId);
+          if (restored.length !== 1 ||
+              String(restored[0][indexes.role] || '').toUpperCase() !== priorRole ||
+              String(restored[0][indexes.status] || '').toUpperCase() !== priorStatus) {
+            throw new Error('USER_ROW_RESTORE_NOT_CONFIRMED');
+          }
+        } catch (restoreError) {
+          failures.push('user_restore:' + String(restoreError && restoreError.message || restoreError));
+        }
+      }
+      sessionWrites.forEach(item => {
+        try {
+          sessionSheet.getRange(item.rowNumber,7).setValue(item.priorValue);
+        } catch (restoreError) {
+          failures.push('session_restore:' + item.rowNumber + ':' + String(restoreError && restoreError.message || restoreError));
+        }
+      });
+      try {
+        const restoredSessions = sessionSheet.getDataRange().getValues();
+        sessionWrites.forEach(item => {
+          const row = restoredSessions[item.rowNumber-1];
+          if (!row || String(row[1] || '') !== targetId || String(row[6] || '') !== String(item.priorValue || '')) {
+            failures.push('session_restore_verify:' + item.rowNumber);
+          }
+        });
+      } catch (verifyError) {
+        failures.push('session_restore_readback:' + String(verifyError && verifyError.message || verifyError));
+      }
+      if (failures.length) throw new Error('USER_LIFECYCLE_RECOVERY_REQUIRED:' + failures.join('|'));
+      throw error;
+    }
   } finally {
     lock.releaseLock();
   }
@@ -556,7 +880,7 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
     if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
     identityGatewayEnsureStorageV1_();
     const existing = identityGatewayFindUserByEmailV1_(normalizedEmail);
@@ -564,6 +888,17 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
     const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
     const values = sh.getDataRange().getValues();
     const now = new Date();
+    // Bound invitation email volume per administrator. Count persisted attempts
+    // (including redeemed/revoked invitations) so cache eviction cannot reset
+    // this limit. The enclosing ScriptLock makes the check-and-append atomic.
+    const invitationWindowMs = 15 * 60 * 1000;
+    const invitationLimit = 5;
+    const recentActorInvitations = values.slice(1).filter(row => {
+      const createdAt = Date.parse(String(row[5] || ''));
+      return String(row[4] || '') === currentActor.userId &&
+        Number.isFinite(createdAt) && createdAt > now.getTime() - invitationWindowMs;
+    }).length;
+    if (recentActorInvitations >= invitationLimit) throw new Error('INVITATION_RATE_LIMITED');
     const activeDuplicate = values.slice(1).some(row =>
       String(row[1] || '').toLowerCase() === normalizedEmail &&
       !row[7] && !row[8] && Date.parse(String(row[6] || '')) > now.getTime()
@@ -631,8 +966,8 @@ function identityGatewayCreateInvitationV1_(actorSessionToken, email, displayNam
 function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   const token = String(invitationToken || '');
   if (!token || token.length > 256) throw new Error('INVITATION_TOKEN_INVALID');
-  const identity = verifyGoogleIdTokenV1_(idToken, nonce);
   const digest = identityGatewayDigestV1_(token);
+  const identity = verifyGoogleIdTokenV1_(idToken, nonce, digest);
   const rawSessionToken = identityGatewayRandomTokenV1_();
   const sessionDigest = identityGatewayDigestV1_(rawSessionToken);
   const lock = LockService.getScriptLock();
@@ -640,7 +975,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   let sessionExpiresAt = '';
   let sessionUser = null;
   let userSheet = null, sessionSheet = null, inviteSheet = null;
-  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0;
+  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0, createdUserId = '', userWriteAttempted = false, sessionAppendAttempted = false, priorActiveUserSessions = [], sessionRevocationsAttempted = false;
   try {
     identityGatewayEnsureStorageV1_();
     const db = identityGatewayGetStorageV1_();
@@ -667,7 +1002,30 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
     const required = ['user_id','email','display_name','role','status','created_at','updated_at'];
     if (required.some(column => headers.indexOf(column) < 0)) throw new Error('USERS_SCHEMA_INVALID');
     const userId = existing ? existing.userId : Utilities.getUuid();
+    createdUserId = userId;
     if (existing) {
+      // Re-activating a disabled account must never revive sessions issued
+      // before deactivation. Revoke every still-active session for this user
+      // while holding ScriptLock and retain exact prior markers for rollback.
+      sessionSheet = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+      if (!sessionSheet) throw new Error('IDENTITY_SESSION_STORAGE_NOT_INITIALIZED');
+      const priorSessionRows = sessionSheet.getDataRange().getValues();
+      priorSessionRows.slice(1).forEach((row,index) => {
+        if (String(row[1] || '') === userId && !row[6]) {
+          if (!String(row[0] || '')) throw new Error('USER_SESSION_DIGEST_INVALID');
+          priorActiveUserSessions.push({digest:String(row[0]),revokedAt:String(row[6] || ''),row:index+2});
+        }
+      });
+      if (priorActiveUserSessions.length) {
+        sessionRevocationsAttempted = true;
+        const revokedAt = now.toISOString();
+        priorActiveUserSessions.forEach(item => sessionSheet.getRange(item.row,7).setValue(revokedAt));
+        const verifyRows = sessionSheet.getDataRange().getValues();
+        priorActiveUserSessions.forEach(item => {
+          const matches = verifyRows.slice(1).filter(row => String(row[0] || '') === item.digest && String(row[1] || '') === userId);
+          if (matches.length !== 1 || !matches[0][6]) throw new Error('USER_SESSION_REVOCATION_NOT_CONFIRMED');
+        });
+      }
       const matchIndex = userValues.findIndex((row,index) => index > 0 && String(row[headers.indexOf('user_id')]) === userId);
       if (matchIndex < 1) throw new Error('USER_RECORD_NOT_FOUND');
       createdUserRow = matchIndex + 1;
@@ -677,6 +1035,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
       updated[headers.indexOf('role')] = role;
       updated[headers.indexOf('status')] = 'ACTIVE';
       updated[headers.indexOf('updated_at')] = now.toISOString();
+      userWriteAttempted = true;
       userSheet.getRange(createdUserRow,1,1,headers.length).setValues([updated]);
     } else {
       const newRow = headers.map(column => ({
@@ -688,29 +1047,110 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
         role,status:'ACTIVE',password_hash:'',salt:'',
         created_at:now.toISOString(),updated_at:now.toISOString()
       })[column] : '');
+      createdUserRow = userSheet.getLastRow() + 1;
+      userWriteAttempted = true;
       userSheet.appendRow(newRow);
-      createdUserRow = userSheet.getLastRow();
     }
     sessionExpiresAt = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000).toISOString();
     sessionSheet = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    sessionAppendAttempted = true;
     sessionSheet.appendRow([sessionDigest,userId,identity.email,identity.subject,now.toISOString(),sessionExpiresAt,'',now.toISOString()]);
     sessionRow = sessionSheet.getLastRow();
     invitationRedeemAttempted = true;
     inviteSheet.getRange(invitationRow,8).setValue(now.toISOString());
     sessionUser = {userId,email:identity.email,displayName:String(invite[3] || identity.email),role};
   } catch (error) {
-    let compensationFailed = false;
-    try {
-      if (invitationRedeemAttempted && inviteSheet) inviteSheet.getRange(invitationRow,8).setValue('');
-      if (sessionRow && sessionSheet) sessionSheet.deleteRow(sessionRow);
-      if (createdUserRow && userSheet) {
-        if (priorUserValues) userSheet.getRange(createdUserRow,1,1,priorUserValues.length).setValues([priorUserValues]);
-        else userSheet.deleteRow(createdUserRow);
+    // Compensation is best-effort per resource, never stop after the first
+    // failed rollback. Verify persisted state before claiming recovery.
+    const compensationFailures = [];
+    const attemptCompensation = (label, action) => {
+      try { action(); }
+      catch (compensationError) {
+        compensationFailures.push(label + ':' + String(compensationError && compensationError.message || compensationError));
       }
-    } catch (compensationError) {
-      compensationFailed = true;
+    };
+    if (invitationRedeemAttempted && inviteSheet) {
+      attemptCompensation('invitation_reset',() => inviteSheet.getRange(invitationRow,8).setValue(''));
+      attemptCompensation('invitation_reset_verify',() => {
+        const rows = inviteSheet.getDataRange().getValues();
+        const matching = rows.slice(1).filter(row => String(row[0] || '') === digest);
+        if (matching.length !== 1 || matching[0][7]) throw new Error('INVITATION_REDEEMED_STATE_NOT_RESTORED');
+      });
     }
-    if (compensationFailed) throw new Error('INVITATION_REDEMPTION_COMPENSATION_REQUIRED');
+    if (sessionRevocationsAttempted && sessionSheet) {
+      attemptCompensation('prior_session_restore',() => {
+        const rows = sessionSheet.getDataRange().getValues();
+        priorActiveUserSessions.forEach(item => {
+          const matches = [];
+          rows.slice(1).forEach((row,index) => {
+            if (String(row[0] || '') === item.digest && String(row[1] || '') === createdUserId) matches.push(index+2);
+          });
+          if (matches.length !== 1) throw new Error('PRIOR_SESSION_ROLLBACK_TARGET_AMBIGUOUS');
+          sessionSheet.getRange(matches[0],7).setValue(item.revokedAt);
+        });
+      });
+      attemptCompensation('prior_session_restore_verify',() => {
+        const rows = sessionSheet.getDataRange().getValues();
+        priorActiveUserSessions.forEach(item => {
+          const matches = rows.slice(1).filter(row => String(row[0] || '') === item.digest && String(row[1] || '') === createdUserId);
+          if (matches.length !== 1 || String(matches[0][6] || '') !== item.revokedAt) {
+            throw new Error('PRIOR_SESSION_ROLLBACK_NOT_CONFIRMED');
+          }
+        });
+      });
+    }
+    if (sessionAppendAttempted && sessionSheet) {
+      attemptCompensation('session_delete',() => {
+        const rows = sessionSheet.getDataRange().getValues();
+        const matches = [];
+        rows.slice(1).forEach((row,index) => { if (String(row[0] || '') === sessionDigest) matches.push(index+2); });
+        if (matches.length > 1) throw new Error('SESSION_ROLLBACK_TARGET_AMBIGUOUS');
+        if (matches.length === 1) sessionSheet.deleteRow(matches[0]);
+      });
+      attemptCompensation('session_delete_verify',() => {
+        const rows = sessionSheet.getDataRange().getValues();
+        if (rows.slice(1).some(row => String(row[0] || '') === sessionDigest)) {
+          throw new Error('SESSION_ROLLBACK_NOT_CONFIRMED');
+        }
+      });
+    }
+    if (userWriteAttempted && userSheet) {
+      attemptCompensation('user_restore',() => {
+        const rows = userSheet.getDataRange().getValues();
+        const headers = rows[0].map(String);
+        const userIdIndex = headers.indexOf('user_id');
+        if (userIdIndex < 0) throw new Error('USER_ROLLBACK_SCHEMA_INVALID');
+        const matches = [];
+        rows.slice(1).forEach((row,index) => {
+          if (String(row[userIdIndex] || '') === String(createdUserId || (priorUserValues && priorUserValues[userIdIndex]) || '')) matches.push(index+2);
+        });
+        if (matches.length > 1) throw new Error('USER_ROLLBACK_TARGET_AMBIGUOUS');
+        if (priorUserValues) {
+          if (matches.length !== 1) throw new Error('USER_ROLLBACK_TARGET_MISSING');
+          userSheet.getRange(matches[0],1,1,priorUserValues.length).setValues([priorUserValues]);
+        } else if (matches.length === 1) {
+          userSheet.deleteRow(matches[0]);
+        }
+      });
+      attemptCompensation('user_restore_verify',() => {
+        const rows = userSheet.getDataRange().getValues();
+        const headers = rows[0].map(String);
+        const userIdIndex = headers.indexOf('user_id');
+        if (userIdIndex < 0) throw new Error('USER_ROLLBACK_SCHEMA_INVALID');
+        const userId = String(priorUserValues ? priorUserValues[userIdIndex] : createdUserId);
+        const matches = rows.slice(1).filter(row => String(row[userIdIndex] || '') === userId);
+        if (priorUserValues) {
+          if (matches.length !== 1 || JSON.stringify(matches[0]) !== JSON.stringify(priorUserValues)) {
+            throw new Error('USER_ROLLBACK_NOT_CONFIRMED');
+          }
+        } else if (matches.length) {
+          throw new Error('USER_ROLLBACK_NOT_CONFIRMED');
+        }
+      });
+    }
+    if (compensationFailures.length) {
+      throw new Error('INVITATION_REDEMPTION_COMPENSATION_REQUIRED:' + compensationFailures.join('|'));
+    }
     throw error;
   } finally {
     lock.releaseLock();
@@ -727,7 +1167,7 @@ function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken);
+    const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true});
     if (currentActor.role !== 'ADMIN' || !currentActor.permissions.includes('admin.users')) throw new Error('INVITATION_ADMIN_REQUIRED');
     identityGatewayEnsureStorageV1_();
     const sh = identityGatewayGetStorageV1_().getSheetByName(IDENTITY_SESSION_V1_.INVITE_SHEET);
@@ -736,8 +1176,14 @@ function identityGatewayRevokeInvitationV1_(actorSessionToken, invitationToken) 
     values.slice(1).forEach((row,index) => { if (String(row[0]) === digest) matches.push(index+2); });
     if (matches.length !== 1) throw new Error('INVITATION_TOKEN_INVALID');
     if (values[matches[0]-1][7]) throw new Error('INVITATION_ALREADY_REDEEMED');
-    sh.getRange(matches[0],9).setValue(new Date().toISOString());
-    return {ok:true};
+    const revokedAt = new Date().toISOString();
+    sh.getRange(matches[0],9).setValue(revokedAt);
+    const verifiedRows = sh.getDataRange().getValues();
+    const verifiedMatches = verifiedRows.slice(1).filter(row => String(row[0] || '') === digest);
+    if (verifiedMatches.length !== 1 || String(verifiedMatches[0][8] || '') !== revokedAt) {
+      throw new Error('INVITATION_REVOCATION_NOT_CONFIRMED');
+    }
+    return {ok:true,revokedAt};
   } finally {
     lock.releaseLock();
   }

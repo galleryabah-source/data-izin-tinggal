@@ -106,7 +106,7 @@ function adminCreateUser(email,displayName,role){
   const normalized=String(email||'').trim().toLowerCase();
   const normalizedRole=String(role||'').trim().toUpperCase();
   const name=String(displayName||normalized).trim();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)||!Object.prototype.hasOwnProperty.call(DEFAULT_ROLES,normalizedRole)||!name){
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)||!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(normalizedRole)||!name){
     throw new Error('Email/nama/role tidak valid.');
   }
   if(name.length>120)throw new Error('Nama pengguna maksimal 120 karakter.');
@@ -114,8 +114,6 @@ function adminCreateUser(email,displayName,role){
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try{
-    // Re-authorize after acquiring the lock so a permission revocation while
-    // waiting cannot be bypassed by an already-started request.
     requirePermission_('admin.users');
     if(workspaceIdentityEnforcementEnabledV1_()){
       const identity=getWorkspaceIdentityV1_();
@@ -125,28 +123,121 @@ function adminCreateUser(email,displayName,role){
       if(!identity.domain||!domains.includes(targetDomain))throw new Error('WORKSPACE_DOMAIN_NOT_ALLOWED');
     }
 
-    const identityStorage = typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
-    const sh=identityStorage.getSheetByName(SHEETS.USERS);
-    const values=sh.getDataRange().getValues();
-    const headers=values[0]||[];
+    const identityStorage=typeof identityGatewayGetStorageV1_==='function'?identityGatewayGetStorageV1_():getDb_();
+    const userSheet=identityStorage.getSheetByName(SHEETS.USERS);
+    const auditSheet=identityStorage.getSheetByName(SHEETS.AUDIT_LOG);
+    if(!userSheet||!auditSheet)throw new Error('USER_CREATE_STORAGE_NOT_INITIALIZED');
+    const values=userSheet.getDataRange().getValues();
+    const headers=(values[0]||[]).map(String);
     const emailIndex=headers.indexOf('email');
-    if(emailIndex<0)throw new Error('USERS_SCHEMA_INVALID: email column missing');
-    const duplicate=values.slice(1).some(row=>String(row[emailIndex]||'').trim().toLowerCase()===normalized);
-    if(duplicate)throw new Error('USER_EMAIL_ALREADY_EXISTS');
+    const userIdIndex=headers.indexOf('user_id');
+    const roleIndex=headers.indexOf('role'),statusIndex=headers.indexOf('status');
+    if(emailIndex<0||userIdIndex<0||roleIndex<0||statusIndex<0)throw new Error('USERS_SCHEMA_INVALID');
+    if(values.slice(1).some(row=>String(row[emailIndex]||'').trim().toLowerCase()===normalized)){
+      throw new Error('USER_EMAIL_ALREADY_EXISTS');
+    }
 
-    const id=Utilities.getUuid(),now=nowIso_();
-    sh.appendRow([id,normalized,name,normalizedRole,'ACTIVE','','',now,now]);
-    appendAudit_('USER_CREATE','', '',1,'SUCCESS',JSON.stringify({email:normalized,role:normalizedRole}));
-    return {ok:true,userId:id};
+    const userId=Utilities.getUuid(),now=nowIso_();
+    const auditEventId=Utilities.getUuid();
+    const auditDetails=JSON.stringify({email:normalized,role:normalizedRole});
+    let userWriteAttempted=false;
+    let auditOutcome='not_attempted';
+    try{
+      userWriteAttempted=true;
+      userSheet.appendRow([userId,normalized,name,normalizedRole,'ACTIVE','','',now,now]);
+      const persistedUsers=userSheet.getDataRange().getValues();
+      const userMatches=persistedUsers.slice(1).filter(row=>
+        String(row[userIdIndex]||'')===userId&&
+        String(row[emailIndex]||'').trim().toLowerCase()===normalized&&
+        String(row[roleIndex]||'').toUpperCase()===normalizedRole&&
+        String(row[statusIndex]||'').toUpperCase()==='ACTIVE'
+      );
+      if(userMatches.length!==1)throw new Error('USER_CREATE_WRITE_NOT_CONFIRMED');
+
+      let auditAppendError=null;
+      try{
+        appendAudit_('USER_CREATE','', '',1,'SUCCESS',auditDetails,auditEventId);
+      }catch(error){
+        auditAppendError=error;
+      }
+      try{
+        const auditValues=auditSheet.getDataRange().getValues();
+        const auditHeaders=(auditValues[0]||[]).map(String);
+        const eventIndex=auditHeaders.indexOf('event_id');
+        const actionIndex=auditHeaders.indexOf('action');
+        const statusIndex=auditHeaders.indexOf('status');
+        const detailsIndex=auditHeaders.indexOf('details');
+        if([eventIndex,actionIndex,statusIndex,detailsIndex].some(index=>index<0)){
+          throw new Error('AUDIT_SCHEMA_INVALID');
+        }
+        const auditMatches=auditValues.slice(1).filter(row=>String(row[eventIndex]||'')===auditEventId);
+        if(auditMatches.length===1&&String(auditMatches[0][actionIndex]||'')==='USER_CREATE'&&
+           String(auditMatches[0][statusIndex]||'')==='SUCCESS'&&String(auditMatches[0][detailsIndex]||'')===auditDetails){
+          auditOutcome='verified';
+        }else if(auditMatches.length===0){
+          auditOutcome='absent';
+        }else{
+          auditOutcome='unknown';
+        }
+      }catch(auditReadError){
+        auditOutcome='unknown';
+      }
+      if(auditOutcome==='unknown'){
+        throw new Error('USER_CREATE_AUDIT_STATE_UNCONFIRMED');
+      }
+      if(auditOutcome==='absent'){
+        throw new Error('USER_CREATE_AUDIT_NOT_PERSISTED'+(auditAppendError?':'+String(auditAppendError.message||auditAppendError):''));
+      }
+      return {ok:true,userId};
+    }catch(error){
+      if(auditOutcome==='verified')throw error;
+      if(auditOutcome==='unknown'){
+        throw new Error('USER_CREATE_RECOVERY_REQUIRED:AUDIT_STATE_UNCONFIRMED:'+String(error&&error.message||error));
+      }
+      if(userWriteAttempted){
+        const failures=[];
+        try{
+          const current=userSheet.getDataRange().getValues();
+          const matches=[];
+          current.slice(1).forEach((row,index)=>{if(String(row[userIdIndex]||'')===userId)matches.push(index+2);});
+          if(matches.length>1)throw new Error('USER_ROLLBACK_TARGET_AMBIGUOUS');
+          if(matches.length===1)userSheet.deleteRow(matches[0]);
+        }catch(rollbackError){
+          failures.push('user_delete:'+String(rollbackError&&rollbackError.message||rollbackError));
+        }
+        try{
+          const current=userSheet.getDataRange().getValues();
+          if(current.slice(1).some(row=>String(row[userIdIndex]||'')===userId))throw new Error('USER_ROLLBACK_NOT_CONFIRMED');
+        }catch(verifyError){
+          failures.push('user_delete_verify:'+String(verifyError&&verifyError.message||verifyError));
+        }
+        if(failures.length)throw new Error('USER_CREATE_RECOVERY_REQUIRED:'+failures.join('|'));
+      }
+      throw error;
+    }
   }finally{
     lock.releaseLock();
   }
 }
-
 function bootstrapAdmin_(email,displayName){
-  const ss=typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_(),sh=ss.getSheetByName(SHEETS.USERS),normalized=String(email||'').trim().toLowerCase();
-  if(!normalized||normalized.indexOf('@')<1)throw new Error('Email admin tidak valid.');
-  if(sh.getLastRow()>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
-  const id=Utilities.getUuid();sh.appendRow([id,normalized,String(displayName||'Administrator'),'ADMIN','ACTIVE','','',nowIso_(),nowIso_()]);
-  return {ok:true,email:normalized,role:'ADMIN',userId:id};
+  const normalized=String(email||'').trim().toLowerCase();
+  const name=String(displayName||'Administrator').trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)||!name||name.length>120)throw new Error('Email admin/nama tidak valid.');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const ss=typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_();
+    const sh=ss.getSheetByName(SHEETS.USERS);
+    if(!sh)throw new Error('USERS_SCHEMA_INVALID');
+    const values=sh.getDataRange().getValues();
+    if(values.length>1)throw new Error('Bootstrap admin hanya boleh dijalankan pada USERS yang masih kosong.');
+    const id=Utilities.getUuid(),now=nowIso_();
+    sh.appendRow([id,normalized,name,'ADMIN','ACTIVE','','',now,now]);
+    const persisted=sh.getDataRange().getValues();
+    const matches=persisted.slice(1).filter(row=>String(row[0]||'')===id&&String(row[1]||'').trim().toLowerCase()===normalized&&String(row[3]||'').toUpperCase()==='ADMIN'&&String(row[4]||'').toUpperCase()==='ACTIVE');
+    if(matches.length!==1)throw new Error('BOOTSTRAP_ADMIN_WRITE_NOT_CONFIRMED');
+    return {ok:true,email:normalized,role:'ADMIN',userId:id};
+  }finally{
+    lock.releaseLock();
+  }
 }
