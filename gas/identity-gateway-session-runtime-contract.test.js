@@ -12,7 +12,7 @@ let onLockWait = null;
 const sheets = {
   IDENTITY_SESSIONS: { values: [
     ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
-    [digest,'user-1','operator@gmail.com','google-subject-1',new Date(now-10*60*1000).toISOString(),new Date(now+3600000).toISOString(),'','']
+    [digest,'user-1','operator@gmail.com','google-subject-1',new Date(now-60*60*1000).toISOString(),new Date(now+3600000).toISOString(),'',new Date(now-60*1000).toISOString()]
   ]},
   IDENTITY_INVITATIONS: { values: [['invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at']] },
   PERMISSIONS: { values: [ ['role','permission'], ['OPERATOR','daily.read'], ['OPERATOR','daily.draft'] ] },
