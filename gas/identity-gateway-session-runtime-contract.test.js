@@ -262,4 +262,25 @@ assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.strin
  assert.equal(revokedAgain.revokedCount,0,'repeated all-session revocation is idempotent');
  assert.equal(revokedAgain.alreadyRevokedCount,1,'repeated revocation reports previously revoked sessions');
 
+
+ // Status/role mutation updates the user and invalidates every existing session.
+ sheets.USERS.values.push(['user-3','mutate@example.gov.id','Mutate Target','VIEWER','ACTIVE','','','','']);
+ const mutationDigestA=crypto.createHash('sha256').update('mutation-session-a','utf8').digest('base64url');
+ const mutationDigestB=crypto.createHash('sha256').update('mutation-session-b','utf8').digest('base64url');
+ const issued=new Date(now-60*1000).toISOString(), expires=new Date(now+3600000).toISOString();
+ sheets.IDENTITY_SESSIONS.values.push(
+  [mutationDigestA,'user-3','mutate@example.gov.id','google-subject-a',issued,expires,'',''],
+  [mutationDigestB,'user-3','mutate@example.gov.id','google-subject-b',issued,expires,'','']
+ );
+ const mutateUser=()=>vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-3','DISABLED','AUDITOR')",context);
+ const mutationResult=mutateUser();
+ assert.equal(mutationResult.status,'DISABLED','lifecycle mutation persists the requested account status');
+ assert.equal(mutationResult.role,'AUDITOR','lifecycle mutation persists the requested role');
+ assert.equal(mutationResult.revokedSessions,2,'role/status mutation revokes every prior active session');
+ assert.equal(sheets.USERS.values.filter(row=>row[0]==='user-3')[0][3],'AUDITOR','role mutation is persisted');
+ assert.equal(sheets.USERS.values.filter(row=>row[0]==='user-3')[0][4],'DISABLED','status mutation is persisted');
+ assert(sheets.IDENTITY_SESSIONS.values.filter(row=>row[1]==='user-3').every(row=>Boolean(row[6])),'all prior sessions are persisted as revoked');
+ assert.throws(()=>vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-1','INACTIVE','VIEWER')",context),/USER_SELF_MUTATION_FORBIDDEN/,'administrator cannot mutate own account through routine lifecycle path');
+ assert.throws(()=>vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-3','ACTIVE','ADMIN')",context),/USER_ROLE_INVALID/,'routine lifecycle mutation cannot grant ADMIN');
+
 console.log('Identity Gateway session runtime contract passed.');
