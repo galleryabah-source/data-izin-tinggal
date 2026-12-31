@@ -2009,7 +2009,7 @@ const kanwilNavSource=read('index.html');
 assert(kanwilNavSource.includes('href="<?= WEB_APP_URL ?>?view=kanwil" target="_top"')&&kanwilNavSource.includes('Input Layanan Kanwil'),'Back-office navigation exposes the Kanwil entry workspace through the canonical same-tab route');
 const kanwilPageSource=read('KanwilEntry.html');
 assert(kanwilPageSource.includes('Kanwil staging')&&kanwilPageSource.includes('google.script.run'),'Kanwil manual entry is connected to isolated server-side staging');
-assert((kanwilPageSource.match(/google\\.script\\.run/g)||[]).length===1&&kanwilPageSource.includes('identityGatewayDispatchRpcV1(token,fn,args)'),'Every Kanwil server operation uses the single Identity Gateway transport; no direct protected RPC bypass remains');
+assert(kanwilPageSource.split('google.script.run').length-1===1&&kanwilPageSource.includes('identityGatewayDispatchRpcV1(token,fn,args)'),'Every Kanwil server operation uses the single Identity Gateway transport; no direct protected RPC bypass remains');
 assert(kanwilPageSource.includes('@4fe649c8b676623599a1c5eb546c81aeceb5620c/gas/'),'Kanwil browser parser modules are pinned to the latest reviewed immutable commit');
 assert(!kanwilPageSource.includes('data-izin-tinggal@main/gas/'),'Kanwil browser parser never executes mutable main-branch code');
 assert(kanwilPageSource.includes('id="kpePasteImage"')&&kanwilPageSource.includes("clipboardData.items")&&kanwilPageSource.includes("kpeProcessPastedImage"),'Kanwil screenshot intake accepts a directly pasted clipboard image');
