@@ -82,6 +82,31 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     if (v.sourceReason !== undefined) str(v.sourceReason,0,250,false);
   };
 
+  const kanwilImportFields = ['tanggal_pembayaran','tanggal_mulai_verifikasi','tanggal_auto_terbit','layanan','kategori_produk','nomor_permohonan','tanggal_permohonan','penjamin','nama','jenis_kelamin','tanggal_lahir','kebangsaan','no_passport','jenis_produk','tujuan','posisi_permohonan','status_permohonan'];
+  const kanwilImportRecord = (v) => {
+    obj(v,['sourceRowNumber','rawValues','normalizedValues','values','warnings','fieldEvidence','validationErrors','validationWarnings','rowGeometry'],100000,false);
+    if (v.sourceRowNumber !== undefined && v.sourceRowNumber !== null &&
+        (!Number.isSafeInteger(v.sourceRowNumber) || v.sourceRowNumber < 1 || v.sourceRowNumber > 1000000)) fail();
+    ['rawValues','normalizedValues','values'].forEach(key => {
+      if (v[key] === undefined || v[key] === null) return;
+      obj(v[key],kanwilImportFields,12000,false);
+      Object.keys(v[key]).forEach(field => {
+        const value=v[key][field];
+        if (value !== null && value !== undefined &&
+            !((typeof value === 'string' && value.length <= 500) ||
+              (typeof value === 'number' && Number.isFinite(value)))) fail();
+      });
+    });
+    if (v.fieldEvidence !== undefined && v.fieldEvidence !== null)
+      obj(v.fieldEvidence,kanwilImportFields,250000,false);
+    ['warnings','validationErrors','validationWarnings'].forEach(key => {
+      if (v[key] === undefined || v[key] === null) return;
+      if (!Array.isArray(v[key]) || v[key].length > 100 || JSON.stringify(v[key]).length > 20000) fail();
+    });
+    if (v.rowGeometry !== undefined && v.rowGeometry !== null)
+      obj(v.rowGeometry,['yStart','yEnd','lineCount','lineYCoordinates','boundaryReason','hasAnyDateAnchor','hasPaymentDateAnchor','confidence'],16000,false);
+  };
+
   const adminEmail = (v) => {
     str(v,3,254,false);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) fail();
@@ -288,6 +313,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
       str(args[0].sourceFile.base64Data,1,14000000,false);
       if (!Array.isArray(args[0].records) || args[0].records.length < 1 || args[0].records.length > 500) fail();
       if (JSON.stringify(args[0].records).length > 12000000) fail();
+      args[0].records.forEach(kanwilImportRecord);
       const channel = String(args[0].sourceChannel || '').toUpperCase();
       const evidence = args[0].sourceEvidence;
       if (['CSV','EXCEL'].includes(channel)) {
