@@ -360,3 +360,14 @@ No production deployment, OAuth Script Properties, deployment access settings, o
 - Added positive and negative regression cases to `gas/identity-gateway-argument-contract.test.js`, covering CSV, XLSX, screenshot, row-number mismatch, count mismatch, and the obsolete evidence shape.
 - Implementation commit: `20839a6bf83dad0af8f0973face646448c1ee27a`; regression test commit: `af3ad74e34d327aac601de99d3103f4d0923b502`.
 - This is source-level contract alignment only. The repository workflow has not yet returned a run for the latest head; no live Kanwil import, staging spreadsheet, Drive archive, canonical dataset, or production deployment was changed.
+
+
+## 2026-12-31 follow-up — Kanwil rollback verification and recovery visibility
+
+- Reviewed append-only rollback behavior for manual intake, file import, batch reconciliation, review, revision, cancellation, and commit transactions.
+- Found that `kanwilRollbackV1_` previously deleted rows beyond per-sheet checkpoints without verifying the restored row count. Several callers swallowed rollback exceptions. In the file-import path, Drive trash cleanup failures were also swallowed, potentially leaving an orphaned source file while the caller received only a generic write failure.
+- Hardened the shared rollback helper: it now validates checkpoints, attempts rollback for every participating sheet, verifies each final row count, aggregates failures, and throws `KANWIL_ROLLBACK_INCOMPLETE` when restoration cannot be confirmed.
+- Hardened the file-import failure path: it now confirms Drive trash state, reports unresolved spreadsheet/Drive cleanup as `KANWIL_IMPORT_RECOVERY_REQUIRED`, and distinguishes verified rollback (`KANWIL_IMPORT_WRITE_FAILED_ROLLED_BACK`) from incomplete recovery.
+- Added `gas/kanwil-rollback-verification-contract.test.js` and registered it first in `npm test`. The test exercises successful multi-sheet rollback, continued rollback after one sheet fails, and import recovery error signaling.
+- Implementation commit: `5e691eda57541b22c0262f7677eba0c77622165b`; regression test: `e4c568fa390632760a75c4285ec6936e7ec2f99e`; test registration: `ea8bab8e38355f8c3a84aa355e8206643519132b`.
+- Source-level limitation: this helper still relies on append-only writes and last-row checkpoints under the Apps Script lock. It is not a database transaction, and live fault-injection tests against the actual Kanwil staging spreadsheet and Drive folder remain outstanding. No UAT or production storage was modified.
