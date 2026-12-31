@@ -1531,6 +1531,8 @@ function getKanwilWorkspaceDataV1(filters){
   const readStore=kanwilRequireFinalRecordsReadReadyV1_(),f=filters&&typeof filters==='object'?filters:{};
   const source=kanwilRowsAsObjectsV1_(readStore.records),rows=[];
   source.forEach(record=>{
+    if(String(record.kanwil_scope_id||'').trim()!==String(readStore.scopeId||'').trim())
+      throw new Error('KANWIL_RECORD_SCOPE_MISMATCH');
     let values={};
     try{values=JSON.parse(String(record.current_payload_json||'{}'));}catch(error){return;}
     if(!values||typeof values!=='object'||Array.isArray(values))return;
@@ -1573,8 +1575,12 @@ function getKanwilWorkspaceDataV1(filters){
   const analytics={totalPermohonan:filtered.length,jumlahLayanan:countBy('layanan'),jenisKelamin:countBy('jenis_kelamin'),
     kebangsaan:countBy('kebangsaan'),matriksKebangsaan:nationalityMatrix,kategoriProduk:countBy('kategori_produk').filter(item=>KANWIL_ITAP_PRODUCT_CATEGORIES_V1.includes(item.label)),kategoriProdukBelumTerklasifikasi:filtered.filter(row=>!row.kategori_produk).length,jenisProduk:countBy('jenis_produk'),
     bulanan:Object.keys(monthlyCounts).sort().map(month=>({month,count:monthlyCounts[month]}))};
-  const limit=Math.min(200,Math.max(1,Number(f.limit)||50));
-  const page=Math.max(1,Number(f.page)||1),start=(page-1)*limit;
+  const rawLimit=f.limit===undefined||f.limit===null||String(f.limit).trim()===''?50:Number(f.limit);
+  const rawPage=f.page===undefined||f.page===null||String(f.page).trim()===''?1:Number(f.page);
+  if(!Number.isSafeInteger(rawLimit)||rawLimit<1||rawLimit>200)throw new Error('KANWIL_PAGE_LIMIT_INVALID');
+  if(!Number.isSafeInteger(rawPage)||rawPage<1||rawPage>1000000)throw new Error('KANWIL_PAGE_NUMBER_INVALID');
+  const limit=rawLimit,page=rawPage,start=(page-1)*limit;
+  if(!Number.isSafeInteger(start))throw new Error('KANWIL_PAGE_OFFSET_INVALID');
   const pageRows=filtered.slice(start,start+limit);
   kanwilAuditSensitiveReadV1_('KANWIL_RECORDS',pageRows.length,filtered.length,f);
   return {ok:true,contractVersion:'KANWIL_WORKSPACE_DATA_V1',
