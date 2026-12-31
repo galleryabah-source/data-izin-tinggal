@@ -308,3 +308,10 @@ This remains a source-level browser contract. It does not replace browser runtim
 - The public OAuth client-config endpoint remains read-only and returns only the public Web Client ID/configuration state.
 
 No production deployment, OAuth Script Properties, deployment access settings, or canonical business datasets were changed. Live UAT remains required to prove the end-to-end Google sign-in and invitation flow.
+### UAT identity storage read-only validation contract
+
+- Extended `gas/identity-gateway-storage-isolation-contract.test.js` to execute `identityGatewayEnsureStorageV1_(false)` against synthetic UAT storage fixtures.
+- The test proves that a missing identity invitation sheet fails closed with `IDENTITY_STORAGE_NOT_INITIALIZED:IDENTITY_INVITATIONS` and does not call `insertSheet`.
+- A fully prepared UAT identity fixture passes schema validation without any sheet creation.
+- CI #1429 passed for exact test commit `85dd600e1f56a3473bbf76971cf7842b5654c33f`: https://github.com/galleryabah-source/data-izin-tinggal/actions/runs/52873317387
+- This is still a VM/source contract, not a live Apps Script UAT project execution. Real project IDs, Script Properties, UAT spreadsheet access, OAuth origins, and actual sign-in remain runtime evidence requirements.
