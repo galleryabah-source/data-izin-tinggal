@@ -26,6 +26,7 @@ const sheets = {
 };
 function sheet(name){const x=sheets[name];if(!x)return null;return {
  getLastRow:()=>x.values.length,
+ getLastColumn:()=>x.values[0]?x.values[0].length:0,
  getRange:(r,c,nr,nc)=>({
   getValues:()=>x.values.slice(r-1,r-1+nr).map(row=>row.slice(c-1,c-1+nc)),
   setValue:value=>{if(!x.values[r-1])throw new Error('RANGE_NOT_FOUND');x.values[r-1][c-1]=value;if(sessionFailureMode==='write_then_throw'&&name==='IDENTITY_SESSIONS'&&c===7&&value){sessionFailureMode=null;throw new Error('SIMULATED_SESSION_ACK_FAILURE');}},
@@ -308,6 +309,13 @@ assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.strin
  assert.throws(()=>vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-6','DISABLED','AUDITOR')",context),/SIMULATED_SESSION_ACK_FAILURE/,'session acknowledgement failure rejects lifecycle mutation');
  assert.deepEqual(sheets.USERS.values.find(row=>row[0]==='user-6'),beforeSessionFailUser,'session write failure restores original user row');
  assert.equal(sheets.IDENTITY_SESSIONS.values.find(row=>row[1]==='user-6')[6],'','session write failure restores active session marker');
+ // Session issuance returns the account identity re-read under the issuance lock.
+ sheets.USERS.values.push(['user-7','issue-race@example.gov.id','Issue Race','VIEWER','ACTIVE','','','','']);
+ onLockWait=()=>{sheets.USERS.values.find(row=>row[0]==='user-7')[3]='AUDITOR';onLockWait=null;};
+ const issuedSession=vm.runInContext("identityGatewayIssueSessionV1_({email:'issue-race@example.gov.id',subject:'google-issue-race'})",context);
+ assert.equal(issuedSession.user.role,'AUDITOR','session issuance returns the role revalidated inside ScriptLock, not the stale pre-lock role');
+ const issuedSessionRow=sheets.IDENTITY_SESSIONS.values.find(row=>row[3]==='google-issue-race');
+ assert(issuedSessionRow&&issuedSessionRow[1]==='user-7','session issuance persists the lock-revalidated account identity');
  // If append acknowledgement is lost after persistence, readback must recognize the event and retain the mutation.
  sheets.USERS.values.push(['user-5','audit-ack@example.gov.id','Audit Ack','VIEWER','ACTIVE','','','','']);
  auditFailureMode='write_then_throw';
