@@ -419,3 +419,10 @@ This remains source-level protection. Runtime tests must still exercise concurre
 - Both conditions are P0 findings and require owner-reviewed reconciliation; the inspection remains read-only and does not relink or rewrite evidence.
 - Added source-contract assertions for both cross-batch identity guards.
 - CI evidence must be evaluated against the exact resulting branch head. Apps Script live Drive/Sheets fault-injection remains outstanding; production cutover remains HOLD.
+
+## 2026-12-31 follow-up — snapshot-bound recovery approval
+
+- Recovery inspection now emits a deterministic SHA-256 snapshot over batch identity, findings, and severity summary.
+- Back-office users can record a recovery-plan request tied to that snapshot and a correlation ID.
+- Only an explicitly configured owner may approve the request. Approval re-runs inspection and fails closed if the snapshot changed, the request is missing/ambiguous, or approval already exists.
+- Approval is an audit-only authorization record. It does not execute repairs, relink evidence, delete archives, or write canonical records. A separately reviewed repair executor and Apps Script fault-injection verification remain outstanding.
