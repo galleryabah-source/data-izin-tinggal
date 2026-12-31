@@ -176,9 +176,9 @@ const makeFaultAdminHarness=(userAppendMode,auditMode)=>{
   return {fn,users,audits};
 };
 const partialAppend=makeFaultAdminHarness('write_then_throw','ok');
-let partialAppendRecovery=false;
-try{partialAppend.fn.adminCreateUser('partial@example.gov.id','Partial','VIEWER');}catch(e){partialAppendRecovery=String(e.message).includes('simulated append acknowledgement loss');}
-assert(partialAppendRecovery&&partialAppend.users.length===1,'A USERS append that persists and then throws is located, removed, and verified');
+let partialAppendRecovery=false,partialAppendError='';
+try{partialAppend.fn.adminCreateUser('partial@example.gov.id','Partial','VIEWER');}catch(e){partialAppendError=String(e&&e.message||e);partialAppendRecovery=partialAppendError.includes('simulated append acknowledgement loss');}
+assert(partialAppendRecovery&&partialAppend.users.length===1,'A USERS append that persists and then throws is located, removed, and verified; error='+partialAppendError+'; rows='+partialAppend.users.length);
 const auditFailure=makeFaultAdminHarness('ok','throw_before_write');
 let auditFailureRecovery=false;
 try{auditFailure.fn.adminCreateUser('audit-fail@example.gov.id','Audit Fail','VIEWER');}catch(e){auditFailureRecovery=String(e.message).includes('USER_CREATE_AUDIT_NOT_PERSISTED');}
