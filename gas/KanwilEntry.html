@@ -138,25 +138,40 @@ function initManualForm(){
   if(revisionTarget){
    const target=revisionTarget,reason=window.prompt('Alasan koreksi/revisi data:');
    if(!reason||!reason.trim()){button.disabled=!state.enabled;return;}
-   google.script.run.withSuccessHandler(result=>{
+   kanwilRpcV1('reviseKanwilApplication',target.stagingId,target.revision,{values},reason.trim(),target.recordId||'').then(result=>{
     revisionTarget=null;event.target.reset();say('Revisi berhasil disimpan ke antrean pemeriksaan. Versi '+result.revision+'. Status: '+result.state+'. Data final belum berubah sampai reviewer independen menyetujui revisi.');
     button.disabled=!state.enabled;loadKanwilQueue();loadKanwilWorkspace();
-   }).withFailureHandler(error=>{
-    say('Revisi gagal dan tidak ada perubahan final: '+(error&&error.message||String(error)));button.disabled=!state.enabled;
-   }).reviseKanwilApplication(target.stagingId,target.revision,{values},reason.trim(),target.recordId||'');
+   }).catch(error=>{say('Revisi gagal dan tidak ada perubahan final: '+(error&&error.message||String(error)));button.disabled=!state.enabled;});
    return;
   }
   const payload={submissionId:crypto.randomUUID(),values,sourceReason:'MANUAL_ENTRY'};
-  google.script.run.withSuccessHandler(result=>{
+  kanwilRpcV1('saveKanwilApplication',payload).then(result=>{
     event.target.reset();say('Tersimpan di staging Kanwil. Status: '+result.state+'. ID: '+result.stagingId);
     button.disabled=!state.enabled;loadKanwilQueue();
-  }).withFailureHandler(error=>{
-    say('Gagal menyimpan: '+(error&&error.message||String(error)));button.disabled=!state.enabled;
-  }).saveKanwilApplication(payload);
+   }).catch(error=>{say('Gagal menyimpan: '+(error&&error.message||String(error)));button.disabled=!state.enabled;});
  });
 }
 
 const say=t=>{$('kpeStatus').textContent=t;};
+const INTAL_GATEWAY_SESSION_KEY_V1='INTAL_GATEWAY_SESSION_V1';
+function kanwilRpcV1(fn,...args){
+ let token='';
+ try{token=String(window.sessionStorage.getItem(INTAL_GATEWAY_SESSION_KEY_V1)||'');}catch(e){}
+ if(!token){
+  try{const target=new URL(window.top.location.href);target.searchParams.delete('view');target.searchParams.set('returnView','kanwil');window.top.location.href=target.toString();}catch(e){}
+  return Promise.reject(new Error('GATEWAY_SESSION_REQUIRED'));
+ }
+ return new Promise((resolve,reject)=>{
+  google.script.run.withSuccessHandler(resolve).withFailureHandler(error=>{
+   const message=String(error&&error.message||error||'');
+   if(/SESSION_(INVALID|REVOKED|EXPIRED|IDLE_EXPIRED|USER_INACTIVE|ACTIVITY_INVALID)/.test(message)){
+    try{window.sessionStorage.removeItem(INTAL_GATEWAY_SESSION_KEY_V1);}catch(e){}
+    try{const target=new URL(window.top.location.href);target.searchParams.delete('view');target.searchParams.set('returnView','kanwil');window.top.location.href=target.toString();}catch(e){}
+   }
+   reject(error);
+  }).identityGatewayDispatchRpcV1(token,fn,args);
+ });
+}
 function addScript(url){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=resolve;s.onerror=()=>reject(new Error('Gagal memuat library '+url));document.head.appendChild(s);});}
 async function loadXlsx(){if(!window.XLSX)await addScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');if(!window.XLSX)throw Error('SheetJS tidak tersedia');return window.XLSX;}
 async function loadTesseract(){if(!window.Tesseract)await addScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');if(!window.Tesseract)throw Error('Tesseract.js tidak tersedia');return window.Tesseract;}
@@ -276,7 +291,7 @@ async function processImage(file,shot,ocrAdapter){
  }finally{await worker.terminate();}
 }
 function saveKanwilImport(payload){
- return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).saveKanwilImportBatch(payload));
+ return kanwilRpcV1('saveKanwilImportBatch',payload);
 }
 async function persistKanwilFiles(){
  if(state.busy||!state.enabled||!state.imports.length)return;
@@ -393,8 +408,7 @@ let kanwilShowRejected=false;
 function loadKanwilQueue(){
  if(!state.enabled)return;
  const historyButton=$('kpeRejectedToggle');if(historyButton)historyButton.textContent=kanwilShowRejected?'Kembali ke permohonan aktif':'Lihat riwayat penolakan';
- google.script.run.withSuccessHandler(result=>{
-  const body=$('kpeQueue');body.replaceChildren();const rows=result&&result.rows||[];
+ kanwilRpcV1('listKanwilApplications',{limit:100,state:kanwilShowRejected?'REJECTED':''}).then(result=>{const body=$('kpeQueue');body.replaceChildren();const rows=result&&result.rows||[];
   if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.textContent='Belum ada permohonan tersimpan.';tr.append(td);body.append(tr);return;}
   rows.forEach(row=>{
    const tr=document.createElement('tr'),number=document.createElement('td'),name=document.createElement('td'),status=document.createElement('td'),actions=document.createElement('td');
@@ -419,7 +433,7 @@ function loadKanwilQueue(){
    }
    if(row.values&&row.values.nomor_permohonan==='UAT-KW-2026-001'&&String(row.values.nama||'').trim().toUpperCase()==='PEMOHON UJI KANWIL'){
     const remove=document.createElement('button');remove.type='button';remove.textContent='Hapus permanen contoh UAT';remove.className='secondary';
-    remove.addEventListener('click',()=>{if(!window.confirm('HAPUS PERMANEN contoh uji UAT-KW-2026-001 / PEMOHON UJI KANWIL dari staging Kanwil? Tindakan ini tidak dapat dibatalkan. Audit tombstone tetap disimpan.'))return;const reason=window.prompt('Alasan penghapusan permanen contoh uji:');if(!reason||!reason.trim()){say('Penghapusan dibatalkan: alasan wajib diisi.');return;}remove.disabled=true;google.script.run.withSuccessHandler(result=>{say(result&&result.deleted?'Contoh UAT-KW-2026-001 telah dihapus permanen dari staging. Audit penghapusan dipertahankan.':'Penghapusan tidak dikonfirmasi server.');loadKanwilQueue();}).withFailureHandler(error=>{say('Penghapusan gagal: '+(error&&error.message||String(error)));remove.disabled=false;}).permanentlyDeleteKanwilUatSampleV1(row.stagingId,reason.trim());});
+    remove.addEventListener('click',()=>{if(!window.confirm('HAPUS PERMANEN contoh uji UAT-KW-2026-001 / PEMOHON UJI KANWIL dari staging Kanwil? Tindakan ini tidak dapat dibatalkan. Audit tombstone tetap disimpan.'))return;const reason=window.prompt('Alasan penghapusan permanen contoh uji:');if(!reason||!reason.trim()){say('Penghapusan dibatalkan: alasan wajib diisi.');return;}remove.disabled=true;kanwilRpcV1('permanentlyDeleteKanwilUatSampleV1',row.stagingId,reason.trim()).then(result=>{say(result&&result.deleted?'Contoh UAT-KW-2026-001 telah dihapus permanen dari staging. Audit penghapusan dipertahankan.':'Penghapusan tidak dikonfirmasi server.');loadKanwilQueue();}).catch(error=>{say('Penghapusan gagal: '+(error&&error.message||String(error)));remove.disabled=false;});});
     actions.append(remove);
    }
    const detailCell=document.createElement('td');
@@ -461,7 +475,7 @@ function loadKanwilQueue(){
    }
    detailCell.append(detail);tr.append(number,name,status,actions,detailCell);body.append(tr);
   });
- }).withFailureHandler(error=>say('Gagal memuat antrean Kanwil: '+(error&&error.message||String(error)))).listKanwilApplications({limit:100,state:kanwilShowRejected?'REJECTED':''});
+ }).catch(error=>say('Gagal memuat antrean Kanwil: '+(error&&error.message||String(error))));
 }
 function startKanwilRecordRevision(row){
  const form=$('kpeManualForm'),button=form.querySelector('button[type="submit"]');
@@ -489,9 +503,7 @@ function resolveKanwilDuplicate(stagingId){
  if(!['CONFIRMED_DUPLICATE','POSSIBLE_REVISION','ESCALATE'].includes(resolution)){say('Pilihan resolusi tidak dikenal.');return;}
  const reason=window.prompt('Alasan dan bukti pemeriksaan (minimal 8 karakter):');
  if(!reason||reason.trim().length<8)return;
- google.script.run.withSuccessHandler(result=>{say('Resolusi duplikat tercatat: '+result.resolution+'. Status permohonan tidak diubah.');loadKanwilQueue();})
-  .withFailureHandler(error=>say('Resolusi duplikat gagal: '+(error&&error.message||String(error))))
-  .resolveKanwilDuplicateV1(stagingId,resolution,reason.trim());
+ kanwilRpcV1('resolveKanwilDuplicateV1',stagingId,resolution,reason.trim()).then(result=>{say('Resolusi duplikat tercatat: '+result.resolution+'. Status permohonan tidak diubah.');loadKanwilQueue();}).catch(error=>say('Resolusi duplikat gagal: '+(error&&error.message||String(error))));
 }
 
 function actKanwil(id,action,button,actionsCell){
@@ -501,27 +513,21 @@ function actKanwil(id,action,button,actionsCell){
  if(action==='APPROVE'&&!window.confirm('Pastikan Anda telah membuka dan memeriksa seluruh 17 kolom serta bukti sumber. Setujui data ini?')){report('Persetujuan dibatalkan. Tidak ada perubahan data.');return;}
  const reason=window.prompt('Masukkan alasan tindakan '+action+':');
  if(!reason||!reason.trim()){report('Tindakan dibatalkan: alasan wajib diisi. Tidak ada perubahan data.');return;}
- if(!window.google||!google.script||!google.script.run){report('GAGAL: koneksi Apps Script RPC tidak tersedia. Muat ulang aplikasi dan coba kembali.');return;}
  if(button)button.disabled=true;
  report('Memproses '+(action==='APPROVE'?'persetujuan':action==='REJECT'?'penolakan':'finalisasi')+'…');
- let completed=false;
- try{
-  const runner=google.script.run.withSuccessHandler(result=>{
-   completed=true;if(button)button.disabled=false;
-   if(!result||result.ok!==true){report('GAGAL: server tidak mengembalikan konfirmasi keberhasilan. Periksa antrean sebelum mencoba ulang.');return;}
-   report(action==='APPROVE'?'BERHASIL: permohonan disetujui dan berhasil masuk KANWIL_RECORDS. Record ID: '+(result.recordId||'—'):
-    action==='REJECT'?'BERHASIL: permohonan ditolak dan dipindahkan ke riwayat penolakan. Data dipertahankan untuk audit.':'BERHASIL: record lama difinalisasi. Record ID: '+(result.recordId||'—'));
-   loadKanwilQueue();loadKanwilWorkspace();
-  }).withFailureHandler(error=>{
-   completed=true;if(button)button.disabled=false;
-   report('GAGAL '+action+': '+(error&&error.message||String(error)||'Kesalahan RPC tidak diketahui')+'. Data belum dinyatakan berubah; periksa status antrean sebelum mengulangi tindakan.');
-  });
-  if(action==='COMMIT')runner.commitKanwilApplication(id,reason.trim());
-  else runner.reviewKanwilApplication(id,action,reason.trim());
- }catch(error){
+ const operation=action==='COMMIT'
+  ?kanwilRpcV1('commitKanwilApplication',id,reason.trim())
+  :kanwilRpcV1('reviewKanwilApplication',id,action,reason.trim());
+ operation.then(result=>{
   if(button)button.disabled=false;
-  report('GAGAL '+action+': '+(error&&error.message||String(error)));
- }
+  if(!result||result.ok!==true){report('GAGAL: server tidak mengembalikan konfirmasi keberhasilan. Periksa antrean sebelum mencoba ulang.');return;}
+  report(action==='APPROVE'?'BERHASIL: permohonan disetujui dan berhasil masuk KANWIL_RECORDS. Record ID: '+(result.recordId||'—'):
+   action==='REJECT'?'BERHASIL: permohonan ditolak dan dipindahkan ke riwayat penolakan. Data dipertahankan untuk audit.':'BERHASIL: record lama difinalisasi. Record ID: '+(result.recordId||'—'));
+  loadKanwilQueue();loadKanwilWorkspace();
+ }).catch(error=>{
+  if(button)button.disabled=false;
+  report('GAGAL '+action+': '+(error&&error.message||String(error)||'Kesalahan RPC tidak diketahui')+'. Data belum dinyatakan berubah; periksa status antrean sebelum mengulangi tindakan.');
+ });
 }
 
 let kanwilWorkspacePage=1,kanwilWorkspaceTotalPages=1;
@@ -701,15 +707,15 @@ function loadKanwilWorkspace(){
  const requestId=++kanwilWorkspaceRequestSequence;
  $('kpeWorkspaceStatus').textContent='Memuat data final dan menghitung statistik…';
  $('kpeNationalityMatrixBody').innerHTML='<tr><td colspan="7">Memuat statistik kebangsaan…</td></tr>';
- google.script.run.withSuccessHandler(result=>{
-  if(requestId!==kanwilWorkspaceRequestSequence)return;
-  kanwilWorkspaceLastResult=result||{};if(typeof renderKanwilWorkspace==='function'){renderKanwilWorkspace(kanwilWorkspaceLastResult);}else{render(kanwilWorkspaceLastResult);}
- }).withFailureHandler(error=>{
-  if(requestId!==kanwilWorkspaceRequestSequence)return;
-  const message=error&&error.message||String(error);
-  $('kpeWorkspaceStatus').textContent='Gagal membaca data final Kanwil: '+message;
-  $('kpeNationalityMatrixBody').innerHTML='<tr><td colspan="7">Data belum dapat dimuat. Periksa akses dan konfigurasi KANWIL_RECORDS. Detail: '+String(message).replace(/[&<>]/g,' ')+'</td></tr>';
- }).getKanwilWorkspaceDataV1(kanwilWorkspaceFilters());
+ kanwilRpcV1('getKanwilWorkspaceDataV1',kanwilWorkspaceFilters()).then(result=>{
+   if(requestId!==kanwilWorkspaceRequestSequence)return;
+   kanwilWorkspaceLastResult=result||{};if(typeof renderKanwilWorkspace==='function'){renderKanwilWorkspace(kanwilWorkspaceLastResult);}else{render(kanwilWorkspaceLastResult);}
+  }).catch(error=>{
+   if(requestId!==kanwilWorkspaceRequestSequence)return;
+   const message=error&&error.message||String(error);
+   $('kpeWorkspaceStatus').textContent='Gagal membaca data final Kanwil: '+message;
+   $('kpeNationalityMatrixBody').innerHTML='<tr><td colspan="7">Data belum dapat dimuat. Periksa akses dan konfigurasi KANWIL_RECORDS. Detail: '+String(message).replace(/[&<>]/g,' ')+'</td></tr>';
+  });
 }
 $('kpeApplyWorkspaceFilters').addEventListener('click',()=>{kanwilWorkspacePage=1;loadKanwilWorkspace();});
 $('kpeRefreshWorkspace').addEventListener('click',loadKanwilWorkspace);
@@ -719,18 +725,18 @@ $('kpeRecordNext').addEventListener('click',()=>{kanwilWorkspacePage=Math.min(ka
 function initializeKanwilPersistence(){
  // Start the read-only workspace immediately; do not wait for write/staging readiness.
  loadKanwilWorkspace();
- google.script.run.withSuccessHandler(status=>{
-  state.enabled=!!status.enabled;
-  const button=$('kpeManualForm').querySelector('button[type="submit"]');button.disabled=!state.enabled;
-  say(state.enabled?'Penyimpanan Kanwil dan folder arsip Drive siap. Input dan impor dapat digunakan.':'Modul input belum siap: '+status.reason+'. Pembacaan data final tetap berjalan terpisah.');
-  loadKanwilQueue();
- }).withFailureHandler(error=>{
-  const message=error&&error.message||String(error);
-  say('Status storage/input tidak dapat dibaca: '+message+'. Dashboard data final tetap dicoba melalui jalur baca terpisah.');
- }).getKanwilEntryStatus();
+ kanwilRpcV1('getKanwilEntryStatus').then(status=>{
+   state.enabled=!!status.enabled;
+   const button=$('kpeManualForm').querySelector('button[type="submit"]');button.disabled=!state.enabled;
+   say(state.enabled?'Penyimpanan Kanwil dan folder arsip Drive siap. Input dan impor dapat digunakan.':'Modul input belum siap: '+status.reason+'. Pembacaan data final tetap berjalan terpisah.');
+   loadKanwilQueue();
+  }).catch(error=>{
+   const message=error&&error.message||String(error);
+   say('Status storage/input tidak dapat dibaca: '+message+'. Dashboard data final tetap dicoba melalui jalur baca terpisah.');
+  });
 }
 $('kpeRejectedToggle').addEventListener('click',()=>{kanwilShowRejected=!kanwilShowRejected;loadKanwilQueue();});
-$('kpeCancelIncomplete').addEventListener('click',()=>{if(!window.confirm('Batalkan semua entri staging aktif yang belum memiliki status_permohonan? Data tidak dihapus permanen; entri dipindahkan ke CANCELLED dan jejak audit dipertahankan.'))return;const reason=window.prompt('Alasan pembatalan untuk input ulang:');if(!reason||!reason.trim()){say('Pembatalan dibatalkan: alasan wajib diisi.');return;}const button=$('kpeCancelIncomplete');button.disabled=true;google.script.run.withSuccessHandler(result=>{say('Pembatalan selesai. '+result.cancelled+' entri tidak lengkap dipindahkan ke CANCELLED; riwayat audit dipertahankan.');button.disabled=false;loadKanwilQueue();}).withFailureHandler(error=>{say('Pembatalan gagal: '+(error&&error.message||String(error)));button.disabled=false;}).cancelKanwilIncompleteEntriesV1(reason.trim());});
+$('kpeCancelIncomplete').addEventListener('click',()=>{if(!window.confirm('Batalkan semua entri staging aktif yang belum memiliki status_permohonan? Data tidak dihapus permanen; entri dipindahkan ke CANCELLED dan jejak audit dipertahankan.'))return;const reason=window.prompt('Alasan pembatalan untuk input ulang:');if(!reason||!reason.trim()){say('Pembatalan dibatalkan: alasan wajib diisi.');return;}const button=$('kpeCancelIncomplete');button.disabled=true;kanwilRpcV1('cancelKanwilIncompleteEntriesV1',reason.trim()).then(result=>{say('Pembatalan selesai. '+result.cancelled+' entri tidak lengkap dipindahkan ke CANCELLED; riwayat audit dipertahankan.');button.disabled=false;loadKanwilQueue();}).catch(error=>{say('Pembatalan gagal: '+(error&&error.message||String(error)));button.disabled=false;});});
 initManualForm();
 initializeKanwilPersistence();
 })();
@@ -792,9 +798,7 @@ initializeKanwilPersistence();
  }
  function load(){
   const id=++request;text('kpeWorkspaceStatus','Memuat data final dari KANWIL_RECORDS…');
-  google.script.run.withSuccessHandler(data=>{if(id===request)render(data||{});})
-   .withFailureHandler(error=>{if(id===request)showError(error);})
-   .getKanwilWorkspaceDataV1(filters());
+  kanwilRpcV1('getKanwilWorkspaceDataV1',filters()).then(data=>{if(id===request)render(data||{});}).catch(error=>{if(id===request)showError(error);});
  }
  // Export controls are bound in the owning Kanwil IIFE above; do not intercept clicks here.
  const apply=$('kpeApplyWorkspaceFilters'),refresh=$('kpeRefreshWorkspace');
