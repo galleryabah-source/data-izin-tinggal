@@ -127,6 +127,10 @@ for(const code of ['REVISION_IDENTITY_EVIDENCE_MISSING','REVISION_HASH_CHAIN_INC
   assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
 assert.ok(recoveryBody.includes('prior_payload_sha256')&&recoveryBody.includes('prior_payload_json'),'revision chain must verify previous payload evidence');
 assert.ok(recoveryBody.includes('Number(row.event_sequence)<Number(terminal.event_sequence)'),'approval must precede terminal commit');
+for(const code of ['EVENT_ACTOR_REASON_CORRELATION_INCOMPLETE','EVENT_AUDIT_PAIR_MISSING_OR_AMBIGUOUS','EVENT_AUDIT_ACTOR_MISMATCH','EVENT_AUDIT_REASON_MISMATCH','SELF_APPROVAL_DETECTED','REVISION_REVIEWER_EVIDENCE_MISSING','REVISION_SELF_APPROVAL_DETECTED','OWNER_OVERRIDE_ACTOR_NOT_CONFIGURED'])
+  assert.ok(recoveryBody.includes(code),'recovery inspection must detect '+code);
+assert.ok(recoveryBody.includes('kanwilIsExplicitOwnerV1_({email:actor})'),'owner override must be checked against configured owner identities');
+assert.ok(recoveryBody.includes('auditByEventKey'),'event and audit evidence must be paired by staging, record, correlation, and action');
 assert.ok(recoveryBody.includes('kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||\'\')'),'recovery inspection must recompute canonical final payload hash');
 
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
