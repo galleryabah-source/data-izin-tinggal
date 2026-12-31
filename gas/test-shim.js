@@ -2195,16 +2195,32 @@ const kanwilDriveMockFile=(access)=>({
  getBlob:()=>({getBytes:()=>[1,2,3]}),
  getParents:()=>{let used=false;return {hasNext:()=>!used,next:()=>{used=true;return {getId:()=>'FOLDER-1'};}};}
 });
-const kanwilDriveUtilities={DigestAlgorithm:{SHA_256:'SHA_256'},computeDigest:()=>[1,2,3]};
+const kanwilDriveUtilities={DigestAlgorithm:{SHA_256:'SHA_256'},computeDigest:()=>Array(32).fill(1)};
 const kanwilDriveAccess={ANYONE:'ANYONE',ANYONE_WITH_LINK:'ANYONE_WITH_LINK'};
-const kanwilDriveVerifyPrivate=kanwilDriveVerifyFactory(kanwilDriveUtilities,{Access:kanwilDriveAccess,getFileById:()=>kanwilDriveMockFile('PRIVATE')});
-assert(kanwilDriveVerifyPrivate({drive_file_id:'D1',source_file_sha256:'010203',server_verified_sha256:'010203',source_file_size:3},'FOLDER-1').verified===true,'Kanwil archive verifier accepts private, hash-verified archive in configured folder');
+const kanwilDriveMockFolder={getId:()=>'FOLDER-1',isTrashed:()=>false,getSharingAccess:()=>'PRIVATE'};
+const kanwilDriveMockApp={Access:kanwilDriveAccess,getFileById:()=>kanwilDriveMockFile('PRIVATE'),getFolderById:()=>kanwilDriveMockFolder};
+const kanwilDriveExpectedHash='01'.repeat(32);
+const kanwilDriveVerifyPrivate=kanwilDriveVerifyFactory(kanwilDriveUtilities,kanwilDriveMockApp);
+assert(kanwilDriveVerifyPrivate({drive_file_id:'D1',source_file_sha256:kanwilDriveExpectedHash,server_verified_sha256:kanwilDriveExpectedHash,source_file_size:3},'FOLDER-1').verified===true,'Kanwil archive verifier accepts private, hash-verified archive in configured folder');
 for(const publicAccess of ['ANYONE','ANYONE_WITH_LINK']){
- const kanwilDriveVerifyPublic=kanwilDriveVerifyFactory(kanwilDriveUtilities,{Access:kanwilDriveAccess,getFileById:()=>kanwilDriveMockFile(publicAccess)});
+ const kanwilDriveVerifyPublic=kanwilDriveVerifyFactory(kanwilDriveUtilities,{...kanwilDriveMockApp,getFileById:()=>kanwilDriveMockFile(publicAccess)});
  let publicArchiveRejected=false;
  try{kanwilDriveVerifyPublic({drive_file_id:'D1',source_file_sha256:'010203',server_verified_sha256:'010203',source_file_size:3},'FOLDER-1');}
  catch(error){publicArchiveRejected=/KANWIL_DRIVE_ARCHIVE_PUBLIC_SHARING_FORBIDDEN/.test(String(error&&error.message||error));}
  assert(publicArchiveRejected,'Kanwil archive verifier rejects public sharing mode '+publicAccess);
+}
+const kanwilDriveVerifyInheritedPublic=kanwilDriveVerifyFactory(kanwilDriveUtilities,{...kanwilDriveMockApp,
+ getFolderById:()=>({...kanwilDriveMockFolder,getSharingAccess:()=> 'ANYONE'})});
+let inheritedPublicRejected=false;
+try{kanwilDriveVerifyInheritedPublic({drive_file_id:'D1',source_file_sha256:kanwilDriveExpectedHash,server_verified_sha256:kanwilDriveExpectedHash,source_file_size:3},'FOLDER-1');}
+catch(error){inheritedPublicRejected=/KANWIL_DRIVE_ARCHIVE_INHERITED_PUBLIC_SHARING_FORBIDDEN/.test(String(error&&error.message||error));}
+assert(inheritedPublicRejected,'Kanwil archive verifier rejects public sharing inherited from the configured folder');
+const kanwilDriveVerifyExtraParent=kanwilDriveVerifyFactory(kanwilDriveUtilities,{...kanwilDriveMockApp,
+ getFileById:()=>({...kanwilDriveMockFile('PRIVATE'),getParents:()=>{let index=0;const ids=['FOLDER-1','EXTRA'];return {hasNext:()=>index<ids.length,next:()=>({getId:()=>ids[index++]})};}})});
+let extraParentRejected=false;
+try{kanwilDriveVerifyExtraParent({drive_file_id:'D1',source_file_sha256:kanwilDriveExpectedHash,server_verified_sha256:kanwilDriveExpectedHash,source_file_size:3},'FOLDER-1');}
+catch(error){extraParentRejected=/KANWIL_DRIVE_ARCHIVE_PARENT_FOLDER_MISMATCH/.test(String(error&&error.message||error));}
+assert(extraParentRejected,'Kanwil archive verifier rejects unexpected extra parent folders');
 }
 
 const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
