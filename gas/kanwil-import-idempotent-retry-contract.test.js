@@ -145,5 +145,10 @@ assert.ok(requestRecoveryBody.includes('KANWIL_RECOVERY_PLAN_APPROVAL_ALREADY_PE
 assert.ok(approveRecoveryBody.includes('requests[0].actor_id'),'approval must read canonical audit actor_id');
 assert.ok(approveRecoveryBody.includes('KANWIL_RECOVERY_SELF_APPROVAL_FORBIDDEN'),'recovery requester cannot approve their own plan');
 assert.ok(approveRecoveryBody.includes('KANWIL_RECOVERY_REQUESTER_IDENTITY_MISSING'),'approval fails closed when requester identity evidence is missing');
+const workspaceStart=source.indexOf('function getKanwilWorkspaceDataV1('),workspaceEnd=source.indexOf('\nfunction ',workspaceStart+12),workspaceBody=source.slice(workspaceStart,workspaceEnd);
+assert.ok(workspaceBody.includes('KANWIL_RECORD_SCOPE_MISMATCH'),'every returned final record must be rechecked against configured scope');
+assert.ok(workspaceBody.includes('KANWIL_PAGE_LIMIT_INVALID'),'workspace pagination limit must be a safe bounded integer');
+assert.ok(workspaceBody.includes('KANWIL_PAGE_NUMBER_INVALID'),'workspace page number must be a safe bounded integer');
+assert.ok(workspaceBody.includes('KANWIL_PAGE_OFFSET_INVALID'),'workspace page offset must be a safe integer');
 
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
