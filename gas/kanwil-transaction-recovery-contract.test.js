@@ -90,6 +90,11 @@ assert.match(reconciliationBody, /SOURCE_ROW_IDENTITY_INVALID_OR_DUPLICATE/,
 assert.match(recoveryBody, /SOURCE_ROW_IDENTITY_INVALID_OR_DUPLICATE/,
   'recovery inspection must reject duplicate or invalid persisted source row identities');
 
+assert.ok(source.includes('COMMIT_RECORD_CORRELATION_MISMATCH'),
+  'reconciliation must detect a final record whose transaction correlation differs from its terminal commit event');
+assert.match(source, /String\(row\.correlation_id\|\|''\)===String\(terminal\.correlation_id\|\|''\)/,
+  'approval and terminal commit events must share one transaction correlation ID');
+
 assert.ok(recoveryBody.includes("if(String(row.source_evidence_status||'')===(String(batch.source_channel||'').toUpperCase()==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED'))"),
   'recovery inspection must verify source-row manifest for both CSV server-verified and Excel client-attested evidence');
 
