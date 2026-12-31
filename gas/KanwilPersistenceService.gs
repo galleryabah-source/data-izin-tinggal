@@ -1114,7 +1114,7 @@ function approveKanwilRecoveryPlan(batchId,correlationId,snapshotSha256,reason){
     const requests=audit.filter(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlation&&
       String(row.action||'')==='RECOVERY_PLAN_REQUESTED'&&String(row.reason||'').includes('[snapshot_sha256='+expectedHash+']'));
     if(requests.length!==1)throw new Error(requests.length?'KANWIL_RECOVERY_REQUEST_AMBIGUOUS':'KANWIL_RECOVERY_REQUEST_NOT_FOUND');
-    const requester=String(requests[0].actor||requests[0].actor_email||'').trim().toLowerCase();
+    const requester=String(requests[0].actor_id||'').trim().toLowerCase();
     if(!requester)throw new Error('KANWIL_RECOVERY_REQUESTER_IDENTITY_MISSING');
     if(requester===String(user.email||'').trim().toLowerCase())throw new Error('KANWIL_RECOVERY_SELF_APPROVAL_FORBIDDEN');
     const approvals=audit.filter(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlation&&
