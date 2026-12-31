@@ -330,6 +330,17 @@ function identityGatewayReadRolePermissionsV1_(role) {
     .filter(Boolean)));
 }
 
+function identityGatewayAssertSessionTimelineV1_(issuedAt, expiresAt, lastSeenAt, now) {
+  const currentTime = Number(now);
+  if (!Number.isFinite(issuedAt) || !Number.isFinite(expiresAt) ||
+      !Number.isFinite(lastSeenAt) || !Number.isFinite(currentTime) ||
+      issuedAt > currentTime + 60000 || expiresAt <= issuedAt ||
+      lastSeenAt < issuedAt || lastSeenAt > currentTime + 60000) {
+    throw new Error('SESSION_ACTIVITY_INVALID');
+  }
+  return true;
+}
+
 function identityGatewayTouchSessionV1_(sheet, digest, now) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -349,9 +360,7 @@ function identityGatewayTouchSessionV1_(sheet, digest, now) {
     if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('SESSION_EXPIRED');
     const issuedAt = Date.parse(String(row[4] || ''));
     const lastSeenAt = Date.parse(String(row[7] || row[4] || ''));
-    if (!Number.isFinite(issuedAt) || !Number.isFinite(lastSeenAt) || lastSeenAt > now + 60000) {
-      throw new Error('SESSION_ACTIVITY_INVALID');
-    }
+    identityGatewayAssertSessionTimelineV1_(issuedAt,expiresAt,lastSeenAt,now);
     if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS * 1000) {
       throw new Error('SESSION_IDLE_EXPIRED');
     }
@@ -379,9 +388,7 @@ function identityGatewayResolveSessionV1_(rawToken, options) {
   if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error('SESSION_EXPIRED');
   const issuedAt = Date.parse(String(row[4] || ''));
   const lastSeenAt = Date.parse(String(row[7] || row[4] || ''));
-  if (!Number.isFinite(issuedAt) || !Number.isFinite(lastSeenAt) || lastSeenAt > now + 60000) {
-    throw new Error('SESSION_ACTIVITY_INVALID');
-  }
+  identityGatewayAssertSessionTimelineV1_(issuedAt,expiresAt,lastSeenAt,now);
   if (now - lastSeenAt >= IDENTITY_SESSION_V1_.SESSION_IDLE_TTL_SECONDS * 1000) {
     throw new Error('SESSION_IDLE_EXPIRED');
   }
