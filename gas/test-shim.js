@@ -2215,6 +2215,12 @@ let inheritedPublicRejected=false;
 try{kanwilDriveVerifyInheritedPublic({drive_file_id:'D1',source_file_sha256:kanwilDriveExpectedHash,server_verified_sha256:kanwilDriveExpectedHash,source_file_size:3},'FOLDER-1');}
 catch(error){inheritedPublicRejected=/KANWIL_DRIVE_ARCHIVE_INHERITED_PUBLIC_SHARING_FORBIDDEN/.test(String(error&&error.message||error));}
 assert(inheritedPublicRejected,'Kanwil archive verifier rejects public sharing inherited from the configured folder');
+const kanwilDriveVerifyTrashedFolder=kanwilDriveVerifyFactory(kanwilDriveUtilities,{...kanwilDriveMockApp,
+ getFolderById:()=>({...kanwilDriveMockFolder,isTrashed:()=>true})});
+let trashedFolderRejected=false;
+try{kanwilDriveVerifyTrashedFolder({drive_file_id:'D1',source_file_sha256:kanwilDriveExpectedHash,server_verified_sha256:kanwilDriveExpectedHash,source_file_size:3},'FOLDER-1');}
+catch(error){trashedFolderRejected=/KANWIL_DRIVE_ARCHIVE_FOLDER_TRASHED/.test(String(error&&error.message||error));}
+assert(trashedFolderRejected,'Kanwil archive verifier rejects a trashed configured folder');
 const kanwilDriveVerifyExtraParent=kanwilDriveVerifyFactory(kanwilDriveUtilities,{...kanwilDriveMockApp,
  getFileById:()=>({...kanwilDriveMockFile('PRIVATE'),getParents:()=>{let index=0;const ids=['FOLDER-1','EXTRA'];return {hasNext:()=>index<ids.length,next:()=>({getId:()=>ids[index++]})};}})});
 let extraParentRejected=false;
@@ -2224,6 +2230,16 @@ assert(extraParentRejected,'Kanwil archive verifier rejects unexpected extra par
 
 const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconPass.status==='PASS'&&kanwilReconPass.stagedRows===2&&kanwilReconPass.committedRows===1,'Kanwil batch reconciliation passes when source, staging, and committed records agree');
+const kanwilDuplicateSourceRows=[{...kanwilReconStage[0],source_row_number:1},{...kanwilReconStage[1],source_row_number:1}];
+const kanwilManifestForDuplicateRows=kanwilReconcileHelpers.kanwilHashV1_({fileSha256:'a'.repeat(64),parserVersion:'parser-v1',
+ sourceDataRowCount:2,parsedRecordCount:2,sourceRowNumbers:[1,1]});
+const kanwilDuplicateSourceRowRecon=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(
+ {...kanwilReconBatch,source_channel:'CSV'},
+ [{...kanwilReconFiles[0],source_data_row_count:2,source_evidence_status:'SERVER_VERIFIED_CSV',
+   source_row_manifest_sha256:kanwilManifestForDuplicateRows}],
+ kanwilDuplicateSourceRows,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
+assert(kanwilDuplicateSourceRowRecon.mismatches.some(x=>x.code==='SOURCE_ROW_IDENTITY_INVALID_OR_DUPLICATE'),
+ 'Kanwil reconciliation detects duplicate source row identities even when the manifest hash matches');
 const kanwilReconMismatch=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,[{batch_id:'B1',file_id:'F1',source_row_count:3}],kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconMismatch.status==='MISMATCH'&&kanwilReconMismatch.mismatches.some(x=>x.code==='SOURCE_TO_STAGING_COUNT_MISMATCH'),'Kanwil batch reconciliation fails closed when source row counts diverge from staging');
 const kanwilReconOrphan=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,
