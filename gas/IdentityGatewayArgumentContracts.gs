@@ -20,7 +20,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
   const measureKeys = ['bvk','voa','itk','itk_peralihan','itas','itap','itkt','alih_status_itk_ke_itas','alih_status_itas_ke_itap','abg','epo','imk','skim','biasa_24','biasa_48','elektronik_48','e_polikarbonat'];
   const isoCalendarDate = (v) => {
     str(v,10,10,false);
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(v)) fail();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) fail();
     const parsed = new Date(v + 'T00:00:00.000Z');
     if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== v) fail();
   };
@@ -32,7 +32,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     Object.keys(v.measures).forEach(k => {
       const n = v.measures[k];
       if (!((typeof n === 'number' && Number.isSafeInteger(n) && n >= 0) ||
-            (typeof n === 'string' && n.length <= 20 && /^\d+$/.test(n)))) fail();
+            (typeof n === 'string' && n.length <= 16 && /^\d+$/.test(n) && Number.isSafeInteger(Number(n))))) fail();
     });
     str(v.submissionId,36,36,false);
     str(v.serviceFamily,1,32,false);
