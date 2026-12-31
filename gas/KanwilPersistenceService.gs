@@ -851,8 +851,10 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
       add('P1','REVISION_SEQUENCE_GAP','revision',id,'Append-only revision history does not account for every revision up to the current staging revision.','Compare prior/current payload hashes and audit evidence before deciding whether history can be reconstructed.');
   });
   (events||[]).forEach(row=>{
-    const id=String(row.staging_id||'');
+    const id=String(row.staging_id||''),stage=stageById.get(id);
     if(id&&!allStageIds.has(id))add('P1','EVENT_STAGING_ORPHAN','event',row.event_id,'Lifecycle event references a missing staging_id.','Retain the event as evidence and investigate the missing staging row; do not synthesize a replacement.');
+    if(stage&&String(row.batch_id||'')&&String(row.batch_id)!==String(stage.batch_id||''))
+      add('P0','EVENT_BATCH_STAGING_MISMATCH','event',row.event_id,'Lifecycle event batch_id does not match its staging row batch_id.','Preserve the event and staging evidence; resolve the cross-batch identity conflict with owner approval.');
     if(String(row.to_state||'')==='COMMITTED'&&!String(row.record_id||''))
       add('P0','COMMIT_EVENT_RECORD_MISSING','event',row.event_id,'COMMIT event has no record_id.','Block further finalization and reconcile the event with records and audit history.');
   });
@@ -865,7 +867,12 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
   (records||[]).forEach(row=>{
     const id=String(row.source_staging_id||'');
     if(id&&!allStageIds.has(id))add('P1','RECORD_STAGING_ORPHAN','record',row.record_id,'Committed record references a missing staging_id.','Do not delete the record; verify the original approval and commit evidence with the owner.');
-    if(stageById.has(id)){const list=recordsByStage.get(id)||[];list.push(row);recordsByStage.set(id,list);}
+    if(stageById.has(id)){
+      const stage=stageById.get(id);
+      if(String(row.batch_id||'')&&String(row.batch_id)!==String(stage.batch_id||''))
+        add('P0','RECORD_BATCH_STAGING_MISMATCH','record',row.record_id,'Final record batch_id does not match its source staging batch_id.','Freeze downstream use and resolve the cross-batch link against the commit event and audit evidence.');
+      const list=recordsByStage.get(id)||[];list.push(row);recordsByStage.set(id,list);
+    }
   });
   recordsByStage.forEach((rows,id)=>{
     if(rows.length>1)add('P0','MULTIPLE_RECORDS_FOR_STAGING','record',id,'More than one committed record references the same staging_id.','Suspend downstream use of the duplicate records and resolve against immutable commit/audit evidence.');
