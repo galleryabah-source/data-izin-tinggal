@@ -10,6 +10,7 @@ const token = 'session-token-for-runtime-contract';
 const digest = crypto.createHash('sha256').update(token,'utf8').digest('base64url');
 let onLockWait = null;
 let auditFailureMode = null;
+let sessionFailureMode = null;
 const sheets = {
   IDENTITY_SESSIONS: { values: [
     ['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'],
@@ -27,7 +28,7 @@ function sheet(name){const x=sheets[name];if(!x)return null;return {
  getLastRow:()=>x.values.length,
  getRange:(r,c,nr,nc)=>({
   getValues:()=>x.values.slice(r-1,r-1+nr).map(row=>row.slice(c-1,c-1+nc)),
-  setValue:value=>{if(!x.values[r-1])throw new Error('RANGE_NOT_FOUND');x.values[r-1][c-1]=value;},
+  setValue:value=>{if(!x.values[r-1])throw new Error('RANGE_NOT_FOUND');x.values[r-1][c-1]=value;if(sessionFailureMode==='write_then_throw'&&name==='IDENTITY_SESSIONS'&&c===7&&value){sessionFailureMode=null;throw new Error('SIMULATED_SESSION_ACK_FAILURE');}},
   setValues:matrix=>{matrix.forEach((row,ri)=>{if(!x.values[r-1+ri])throw new Error('RANGE_NOT_FOUND');row.forEach((value,ci)=>{x.values[r-1+ri][c-1+ci]=value;});});}
  }),
  getDataRange:()=>({getValues:()=>x.values.map(row=>row.slice())})
@@ -298,6 +299,15 @@ assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.strin
  const restoredAuditFailUser=sheets.USERS.values.find(row=>row[0]==='user-4');
  assert.deepEqual(restoredAuditFailUser,beforeAuditFailUsers,'missing audit event restores original user row');
  assert.equal(sheets.IDENTITY_SESSIONS.values.find(row=>row[1]==='user-4')[6],'','missing audit event restores prior active session state');
+ // A session write that persists then throws is compensated and verified with the user row.
+ sheets.USERS.values.push(['user-6','session-fail@example.gov.id','Session Fail','VIEWER','ACTIVE','','','','']);
+ const sessionFailDigest=crypto.createHash('sha256').update('lifecycle-session-fail','utf8').digest('base64url');
+ sheets.IDENTITY_SESSIONS.values.push([sessionFailDigest,'user-6','session-fail@example.gov.id','google-subject-session-fail',issued,expires,'','']);
+ const beforeSessionFailUser=sheets.USERS.values.find(row=>row[0]==='user-6').slice();
+ sessionFailureMode='write_then_throw';
+ assert.throws(()=>vm.runInContext("identityGatewayMutateUserLifecycleV1_("+JSON.stringify(token)+",'user-6','DISABLED','AUDITOR')",context),/SIMULATED_SESSION_ACK_FAILURE/,'session acknowledgement failure rejects lifecycle mutation');
+ assert.deepEqual(sheets.USERS.values.find(row=>row[0]==='user-6'),beforeSessionFailUser,'session write failure restores original user row');
+ assert.equal(sheets.IDENTITY_SESSIONS.values.find(row=>row[1]==='user-6')[6],'','session write failure restores active session marker');
  // If append acknowledgement is lost after persistence, readback must recognize the event and retain the mutation.
  sheets.USERS.values.push(['user-5','audit-ack@example.gov.id','Audit Ack','VIEWER','ACTIVE','','','','']);
  auditFailureMode='write_then_throw';
