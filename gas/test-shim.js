@@ -2205,7 +2205,7 @@ assert(kanwilDriveVerifyPrivate({drive_file_id:'D1',source_file_sha256:kanwilDri
 for(const publicAccess of ['ANYONE','ANYONE_WITH_LINK']){
  const kanwilDriveVerifyPublic=kanwilDriveVerifyFactory(kanwilDriveUtilities,{...kanwilDriveMockApp,getFileById:()=>kanwilDriveMockFile(publicAccess)});
  let publicArchiveRejected=false;
- try{kanwilDriveVerifyPublic({drive_file_id:'D1',source_file_sha256:'010203',server_verified_sha256:'010203',source_file_size:3},'FOLDER-1');}
+ try{kanwilDriveVerifyPublic({drive_file_id:'D1',source_file_sha256:kanwilDriveExpectedHash,server_verified_sha256:kanwilDriveExpectedHash,source_file_size:3},'FOLDER-1');}
  catch(error){publicArchiveRejected=/KANWIL_DRIVE_ARCHIVE_PUBLIC_SHARING_FORBIDDEN/.test(String(error&&error.message||error));}
  assert(publicArchiveRejected,'Kanwil archive verifier rejects public sharing mode '+publicAccess);
 }
@@ -2221,7 +2221,6 @@ let extraParentRejected=false;
 try{kanwilDriveVerifyExtraParent({drive_file_id:'D1',source_file_sha256:kanwilDriveExpectedHash,server_verified_sha256:kanwilDriveExpectedHash,source_file_size:3},'FOLDER-1');}
 catch(error){extraParentRejected=/KANWIL_DRIVE_ARCHIVE_PARENT_FOLDER_MISMATCH/.test(String(error&&error.message||error));}
 assert(extraParentRejected,'Kanwil archive verifier rejects unexpected extra parent folders');
-}
 
 const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconPass.status==='PASS'&&kanwilReconPass.stagedRows===2&&kanwilReconPass.committedRows===1,'Kanwil batch reconciliation passes when source, staging, and committed records agree');
