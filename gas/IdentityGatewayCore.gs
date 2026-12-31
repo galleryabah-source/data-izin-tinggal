@@ -751,7 +751,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   let sessionExpiresAt = '';
   let sessionUser = null;
   let userSheet = null, sessionSheet = null, inviteSheet = null;
-  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0, createdUserId = '', userWriteAttempted = false, sessionAppendAttempted = false;
+  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0, createdUserId = '', userWriteAttempted = false, sessionAppendAttempted = false, priorActiveUserSessions = [], sessionRevocationsAttempted = false;
   try {
     identityGatewayEnsureStorageV1_();
     const db = identityGatewayGetStorageV1_();
@@ -780,6 +780,28 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
     const userId = existing ? existing.userId : Utilities.getUuid();
     createdUserId = userId;
     if (existing) {
+      // Re-activating a disabled account must never revive sessions issued
+      // before deactivation. Revoke every still-active session for this user
+      // while holding ScriptLock and retain exact prior markers for rollback.
+      sessionSheet = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+      if (!sessionSheet) throw new Error('IDENTITY_SESSION_STORAGE_NOT_INITIALIZED');
+      const priorSessionRows = sessionSheet.getDataRange().getValues();
+      priorSessionRows.slice(1).forEach((row,index) => {
+        if (String(row[1] || '') === userId && !row[6]) {
+          if (!String(row[0] || '')) throw new Error('USER_SESSION_DIGEST_INVALID');
+          priorActiveUserSessions.push({digest:String(row[0]),revokedAt:String(row[6] || ''),row:index+2});
+        }
+      });
+      if (priorActiveUserSessions.length) {
+        sessionRevocationsAttempted = true;
+        const revokedAt = now.toISOString();
+        priorActiveUserSessions.forEach(item => sessionSheet.getRange(item.row,7).setValue(revokedAt));
+        const verifyRows = sessionSheet.getDataRange().getValues();
+        priorActiveUserSessions.forEach(item => {
+          const matches = verifyRows.slice(1).filter(row => String(row[0] || '') === item.digest && String(row[1] || '') === userId);
+          if (matches.length !== 1 || !matches[0][6]) throw new Error('USER_SESSION_REVOCATION_NOT_CONFIRMED');
+        });
+      }
       const matchIndex = userValues.findIndex((row,index) => index > 0 && String(row[headers.indexOf('user_id')]) === userId);
       if (matchIndex < 1) throw new Error('USER_RECORD_NOT_FOUND');
       createdUserRow = matchIndex + 1;
@@ -829,6 +851,28 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
         const rows = inviteSheet.getDataRange().getValues();
         const matching = rows.slice(1).filter(row => String(row[0] || '') === digest);
         if (matching.length !== 1 || matching[0][7]) throw new Error('INVITATION_REDEEMED_STATE_NOT_RESTORED');
+      });
+    }
+    if (sessionRevocationsAttempted && sessionSheet) {
+      attemptCompensation('prior_session_restore',() => {
+        const rows = sessionSheet.getDataRange().getValues();
+        priorActiveUserSessions.forEach(item => {
+          const matches = [];
+          rows.slice(1).forEach((row,index) => {
+            if (String(row[0] || '') === item.digest && String(row[1] || '') === createdUserId) matches.push(index+2);
+          });
+          if (matches.length !== 1) throw new Error('PRIOR_SESSION_ROLLBACK_TARGET_AMBIGUOUS');
+          sessionSheet.getRange(matches[0],7).setValue(item.revokedAt);
+        });
+      });
+      attemptCompensation('prior_session_restore_verify',() => {
+        const rows = sessionSheet.getDataRange().getValues();
+        priorActiveUserSessions.forEach(item => {
+          const matches = rows.slice(1).filter(row => String(row[0] || '') === item.digest && String(row[1] || '') === createdUserId);
+          if (matches.length !== 1 || String(matches[0][6] || '') !== item.revokedAt) {
+            throw new Error('PRIOR_SESSION_ROLLBACK_NOT_CONFIRMED');
+          }
+        });
       });
     }
     if (sessionAppendAttempted && sessionSheet) {
