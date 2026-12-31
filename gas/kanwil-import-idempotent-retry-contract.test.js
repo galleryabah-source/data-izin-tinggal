@@ -42,4 +42,10 @@ assert.ok(source.includes("if(state==='COMMITTED'&&action==='APPROVE'){\n      c
 assert.ok(source.includes("if(state==='COMMITTED'){\n      const committed=kanwilAssertCommittedRecordLinkV1_(sheets,id,row,h);"), 'commit idempotency must verify the committed record before returning success');
 assert.ok(source.includes("matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND'"), 'review and commit must reject duplicate staging identifiers');
 
+assert.ok(source.includes('function kanwilAssertCommittedHistoryV1_(sheets,stagingId,recordId,stagingRow,stagingHeader){'), 'committed retry must validate revision and event history');
+assert.ok(source.includes('KANWIL_EVENT_SEQUENCE_GAP_OR_DUPLICATE'), 'event sequence gaps and duplicates must fail closed');
+assert.ok(source.includes('KANWIL_REVISION_HISTORY_MISSING_OR_AMBIGUOUS') && source.includes('KANWIL_REVISION_HISTORY_HASH_MISMATCH'), 'revision history must match the current staging revision and payload hash');
+assert.ok(source.includes('KANWIL_COMMIT_EVENT_EVIDENCE_MISMATCH') && source.includes('KANWIL_COMMIT_AUDIT_CORRELATION_MISMATCH'), 'terminal commit event must correlate to exactly one audit record');
+assert.ok(source.includes('kanwilAssertCommittedHistoryV1_(sheets,stagingId,String(record[header.record_id]),stagingRow,stagingHeader)'), 'committed record retry must invoke history verification');
+
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
