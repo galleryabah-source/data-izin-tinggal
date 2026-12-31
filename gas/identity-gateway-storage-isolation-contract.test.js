@@ -99,4 +99,55 @@ assert.match(auditSource,/identityGatewayGetStorageV1_\(\)/,
  'Gateway audit events must use the selected identity store');
 assert.ok(auditSource.includes("typeof identityGatewayGetStorageV1_ === 'function' ? identityGatewayGetStorageV1_() : getDb_()"),
  'Audit append must use the selected identity store in gateway context');
+
+function makeIdentitySheet(headers){
+  return {
+    values:[headers],
+    getLastRow(){return this.values.length;},
+    getLastColumn(){return headers.length;},
+    getRange(row,column,numRows,numColumns){
+      return {getValues:()=>this.values.slice(row-1,row-1+numRows).map(values=>values.slice(column-1,column-1+numColumns))};
+    }
+  };
+}
+function runUatEnsureStorage(sheetNames){
+  let insertCalls=0;
+  const sheets=Object.assign({
+    USERS:makeIdentitySheet(['user_id','email','display_name','role','status']),
+    PERMISSIONS:makeIdentitySheet(['role','permission'])
+  },sheetNames||{});
+  const storage={
+    getSheetByName:name=>sheets[name]||null,
+    insertSheet:name=>{insertCalls++;sheets[name]=makeIdentitySheet([]);return sheets[name];}
+  };
+  const start=source.indexOf('const IDENTITY_SESSION_V1_');
+  const end=source.indexOf('function identityGatewayFindUserByEmailV1_',start);
+  const lifecycle=source.slice(start,end);
+  const context={
+    SHEETS:{USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
+    identityGatewayStorageContextV1_:()=>({environment:'UAT'}),
+    identityGatewayGetStorageV1_:()=>storage,
+    Object, String, Error
+  };
+  vm.createContext(context);
+  vm.runInContext(lifecycle,context);
+  return {context,stats:()=>({insertCalls,sheetNames:Object.keys(sheets).sort()})};
+}
+{
+  const uat=runUatEnsureStorage({
+    IDENTITY_SESSIONS:makeIdentitySheet(['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at'])
+  });
+  assert.throws(()=>uat.context.identityGatewayEnsureStorageV1_(false),/IDENTITY_STORAGE_NOT_INITIALIZED:IDENTITY_INVITATIONS/,
+    'UAT read-only identity validation rejects a missing invitation sheet');
+  assert.equal(uat.stats().insertCalls,0,'UAT read-only validation never creates missing identity sheets');
+}
+{
+  const uat=runUatEnsureStorage({
+    IDENTITY_SESSIONS:makeIdentitySheet(['session_digest','user_id','email','google_subject','issued_at','expires_at','revoked_at','last_seen_at']),
+    IDENTITY_INVITATIONS:makeIdentitySheet(['invitation_digest','email','role','display_name','invited_by','created_at','expires_at','redeemed_at','revoked_at'])
+  });
+  uat.context.identityGatewayEnsureStorageV1_(false);
+  assert.equal(uat.stats().insertCalls,0,'UAT read-only validation accepts prepared schemas without mutation');
+}
+
 console.log('Identity storage isolation contract passed.');
