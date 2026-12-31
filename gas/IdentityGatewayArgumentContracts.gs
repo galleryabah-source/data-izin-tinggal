@@ -97,14 +97,57 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
               (typeof value === 'number' && Number.isFinite(value)))) fail();
       });
     });
-    if (v.fieldEvidence !== undefined && v.fieldEvidence !== null)
+    if (v.fieldEvidence !== undefined && v.fieldEvidence !== null) {
       obj(v.fieldEvidence,kanwilImportFields,250000,false);
+      Object.keys(v.fieldEvidence).forEach(field => {
+        const cell=v.fieldEvidence[field];
+        obj(cell,['cellStatus','bbox','columnBounds','wordCount','words','meanConfidence','reviewFlags'],240000,false);
+        if (cell.columnBounds !== undefined && cell.columnBounds !== null) {
+          obj(cell.columnBounds,['left','right'],256,false);
+          ['left','right'].forEach(k => { if (cell.columnBounds[k] !== undefined && !Number.isFinite(cell.columnBounds[k])) fail(); });
+        }
+        if (cell.bbox !== undefined && cell.bbox !== null) {
+          obj(cell.bbox,['x0','y0','x1','y1'],256,false);
+          ['x0','y0','x1','y1'].forEach(k => { if (cell.bbox[k] !== undefined && !Number.isFinite(cell.bbox[k])) fail(); });
+        }
+        if (cell.wordCount !== undefined && (!Number.isSafeInteger(cell.wordCount) || cell.wordCount < 0 || cell.wordCount > 2000)) fail();
+        if (cell.words !== undefined && (!Array.isArray(cell.words) || cell.words.length > 2000)) fail();
+        if (cell.reviewFlags !== undefined && (!Array.isArray(cell.reviewFlags) || cell.reviewFlags.length > 100 || cell.reviewFlags.some(x => typeof x !== 'string' || x.length > 120))) fail();
+        if (cell.cellStatus !== undefined && !['CAPTURED','EMPTY','REVIEW'].includes(cell.cellStatus)) fail();
+        if (cell.meanConfidence !== undefined && cell.meanConfidence !== null && (!Number.isFinite(cell.meanConfidence) || cell.meanConfidence < 0 || cell.meanConfidence > 1)) fail();
+        if (cell.words !== undefined) cell.words.forEach(word => {
+          obj(word,['text','confidence','bbox'],2048,false);
+          str(word.text,0,500,false);
+          if (word.confidence !== undefined && word.confidence !== null && (!Number.isFinite(word.confidence) || word.confidence < 0 || word.confidence > 1)) fail();
+          if (word.bbox !== undefined && word.bbox !== null) {
+            obj(word.bbox,['x0','y0','x1','y1'],256,false);
+            ['x0','y0','x1','y1'].forEach(k => { if (word.bbox[k] !== undefined && !Number.isFinite(word.bbox[k])) fail(); });
+          }
+        });
+      });
+    }
     ['warnings','validationErrors','validationWarnings'].forEach(key => {
       if (v[key] === undefined || v[key] === null) return;
       if (!Array.isArray(v[key]) || v[key].length > 100 || JSON.stringify(v[key]).length > 20000) fail();
+      v[key].forEach(item => {
+        if (typeof item === 'string') { if (item.length > 500) fail(); return; }
+        obj(item,['field','code'],1024,false);
+        if (item.field !== undefined) str(item.field,1,80,false);
+        if (item.code !== undefined) str(item.code,1,160,false);
+      });
     });
-    if (v.rowGeometry !== undefined && v.rowGeometry !== null)
-      obj(v.rowGeometry,['yStart','yEnd','lineCount','lineYCoordinates','boundaryReason','hasAnyDateAnchor','hasPaymentDateAnchor','confidence'],16000,false);
+    if (v.rowGeometry !== undefined && v.rowGeometry !== null) {
+      obj(v.rowGeometry,['yStart','yEnd','lineCount','gapBefore','boundaryReason','hasAnyDateAnchor','hasPaymentDateAnchor','dateAnchorFields','lineYCoordinates','segmentationMethod','confidence'],16000,false);
+      ['yStart','yEnd','gapBefore'].forEach(k => { if (v.rowGeometry[k] !== undefined && !Number.isFinite(v.rowGeometry[k])) fail(); });
+      ['lineCount'].forEach(k => { if (v.rowGeometry[k] !== undefined && (!Number.isSafeInteger(v.rowGeometry[k]) || v.rowGeometry[k] < 0 || v.rowGeometry[k] > 10000)) fail(); });
+      ['hasAnyDateAnchor','hasPaymentDateAnchor'].forEach(k => { if (v.rowGeometry[k] !== undefined && typeof v.rowGeometry[k] !== 'boolean') fail(); });
+      ['dateAnchorFields','lineYCoordinates'].forEach(k => { if (v.rowGeometry[k] !== undefined && (!Array.isArray(v.rowGeometry[k]) || v.rowGeometry[k].length > 2000)) fail(); });
+      if (v.rowGeometry.dateAnchorFields && v.rowGeometry.dateAnchorFields.some(x => typeof x !== 'string' || !kanwilImportFields.includes(x))) fail();
+      if (v.rowGeometry.lineYCoordinates && v.rowGeometry.lineYCoordinates.some(x => !Number.isFinite(x))) fail();
+      if (v.rowGeometry.boundaryReason !== undefined) str(v.rowGeometry.boundaryReason,0,160,false);
+      if (v.rowGeometry.segmentationMethod !== undefined) str(v.rowGeometry.segmentationMethod,0,160,false);
+      if (v.rowGeometry.confidence !== undefined && !['HIGH','MEDIUM','LOW','AMBIGUOUS'].includes(v.rowGeometry.confidence)) fail();
+    }
   };
 
   const adminEmail = (v) => {
