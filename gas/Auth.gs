@@ -106,7 +106,7 @@ function adminCreateUser(email,displayName,role){
   const normalized=String(email||'').trim().toLowerCase();
   const normalizedRole=String(role||'').trim().toUpperCase();
   const name=String(displayName||normalized).trim();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)||!Object.prototype.hasOwnProperty.call(DEFAULT_ROLES,normalizedRole)||!name){
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)||!['SUPERVISOR','OPERATOR','VIEWER','AUDITOR'].includes(normalizedRole)||!name){
     throw new Error('Email/nama/role tidak valid.');
   }
   if(name.length>120)throw new Error('Nama pengguna maksimal 120 karakter.');
