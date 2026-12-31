@@ -67,4 +67,6 @@ assert.ok(source.includes('DRIVE_ARCHIVE_SIZE_INVALID') && source.includes('DRIV
 assert.ok(source.includes("sourceRaw===''||sourceRaw===null||sourceRaw===undefined"), 'recovery inspection must not treat blank source counts as numeric zero');
 assert.ok(source.includes('kanwilVerifyDriveArchiveV1_(file,folderId)'), 'recovery inspection must perform live Drive archive readback');
 assert.ok(source.includes('DRIVE_ARCHIVE_RUNTIME_VERIFICATION_FAILED'), 'recovery inspection must surface live Drive archive failures as P0 findings');
+assert.ok(source.includes('EVENT_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect lifecycle events linked across different batches');
+assert.ok(source.includes('RECORD_BATCH_STAGING_MISMATCH'), 'recovery inspection must detect final records linked across different batches');
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
