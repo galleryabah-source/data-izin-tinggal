@@ -953,6 +953,48 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
     if(eventSequences.has(key))add('P0','EVENT_SEQUENCE_DUPLICATE','event',row.event_id,'A staging lifecycle stream contains duplicate event_sequence '+seq+'.','Freeze lifecycle transitions and compare all event and audit rows before controlled repair.');
     else eventSequences.set(key,String(row.event_id||''));
   });
+  const auditByEventKey=new Map();
+  (audit||[]).forEach(row=>{
+    const key=[String(row.staging_id||''),String(row.record_id||''),String(row.correlation_id||''),String(row.action||'')].join('::');
+    const list=auditByEventKey.get(key)||[];list.push(row);auditByEventKey.set(key,list);
+  });
+  (events||[]).forEach(event=>{
+    const stageId=String(event.staging_id||''),eventId=String(event.event_id||'');
+    const actor=String(event.actor_id||'').trim().toLowerCase();
+    const reason=String(event.reason||'').trim();
+    const correlation=String(event.correlation_id||'').trim();
+    if(!actor||!reason||!correlation)
+      add('P0','EVENT_ACTOR_REASON_CORRELATION_INCOMPLETE','event',eventId,'Lifecycle event lacks actor, reason, or correlation evidence.','Preserve the event and investigate source request and paired audit evidence before repair.');
+    const key=[stageId,String(event.record_id||''),correlation,String(event.event_type||'')].join('::');
+    const paired=auditByEventKey.get(key)||[];
+    if(paired.length!==1)
+      add('P0','EVENT_AUDIT_PAIR_MISSING_OR_AMBIGUOUS','event',eventId,'Lifecycle event must have exactly one audit row with matching staging, record, correlation, and action.','Preserve both evidence streams and resolve the missing or duplicate pair without rewriting history.');
+    else{
+      const auditRow=paired[0];
+      if(String(auditRow.actor_id||'').trim().toLowerCase()!==actor)
+        add('P0','EVENT_AUDIT_ACTOR_MISMATCH','event',eventId,'Event actor does not match paired audit actor.','Retain both rows and investigate authenticated actor evidence before repair.');
+      if(String(auditRow.reason||'').trim()!==reason)
+        add('P0','EVENT_AUDIT_REASON_MISMATCH','event',eventId,'Event reason does not match paired audit reason.','Retain both rows and compare original request evidence before repair.');
+    }
+    const stage=stageById.get(stageId);
+    if(!stage)return;
+    const type=String(event.event_type||'');
+    if(['REVIEW_APPROVE','REVISE_APPROVE'].includes(type)){
+      const creator=String(stage.created_by||'').trim().toLowerCase();
+      if(actor&&creator&&actor===creator)
+        add('P0','SELF_APPROVAL_DETECTED','event',eventId,'Approval actor matches the original staging submitter.','Freeze downstream use and verify reviewer identity and any owner override evidence.');
+      if(type==='REVISE_APPROVE'){
+        const revision=Number(event.revision);
+        const revisionRows=(revisions||[]).filter(row=>String(row.staging_id||'')===stageId&&Number(row.revision)===revision);
+        if(revisionRows.length!==1||!String(revisionRows[0].actor_id||'').trim())
+          add('P0','REVISION_REVIEWER_EVIDENCE_MISSING','event',eventId,'Revision approval lacks one unambiguous revision actor.','Preserve revision and approval rows and resolve actor evidence before accepting the approval.');
+        else if(actor===String(revisionRows[0].actor_id||'').trim().toLowerCase())
+          add('P0','REVISION_SELF_APPROVAL_DETECTED','event',eventId,'Approval actor matches the actor who submitted the revision.','Freeze downstream use and verify reviewer identity or documented owner override.');
+      }
+    }
+    if(['OWNER_OVERRIDE_APPROVE','OWNER_OVERRIDE_COMMIT'].includes(type)&&!kanwilIsExplicitOwnerV1_({email:actor}))
+      add('P0','OWNER_OVERRIDE_ACTOR_NOT_CONFIGURED','event',eventId,'Owner override event actor is not present in configured owner identities.','Do not accept the override; verify the privileged owner configuration and original actor evidence.');
+  });
   const batchRecords=(records||[]).filter(row=>stageById.has(String(row.source_staging_id||'')));
   const recordsByStage=new Map();
   (records||[]).forEach(row=>{
