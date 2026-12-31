@@ -738,6 +738,9 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records,events,re
     const expectedEvidenceStatus=tabularChannel==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED';
     if(['CSV','EXCEL'].includes(tabularChannel)&&String(file.source_evidence_status||'')===expectedEvidenceStatus){
       const sourceRowNumbers=fileStages.map(row=>Number(row.source_row_number));
+      const uniqueSourceRows=new Set(sourceRowNumbers);
+      if(sourceRowNumbers.some(value=>!Number.isSafeInteger(value)||value<1)||uniqueSourceRows.size!==sourceRowNumbers.length)
+        mismatches.push({code:'SOURCE_ROW_IDENTITY_INVALID_OR_DUPLICATE',fileId:String(file.file_id||''),observed:sourceRowNumbers});
       const manifest=kanwilHashV1_({fileSha256:String(file.source_file_sha256||''),parserVersion:String(file.parser_version||''),
         sourceDataRowCount:sourceExpected,parsedRecordCount:parsedExpected,sourceRowNumbers});
       if(manifest!==String(file.source_row_manifest_sha256||''))
@@ -762,7 +765,15 @@ function kanwilBuildBatchReconciliationV1_(batch,files,staging,records,events,re
 }
 function kanwilVerifyDriveArchiveV1_(file,expectedFolderId){
   const fileId=String(file&&file.drive_file_id||'').trim(),expectedHash=String(file&&file.source_file_sha256||'').toLowerCase();
-  if(!fileId||!expectedHash)throw new Error('KANWIL_DRIVE_ARCHIVE_METADATA_INCOMPLETE');
+  const folderId=String(expectedFolderId||'').trim();
+  if(!fileId||!expectedHash||!folderId)throw new Error('KANWIL_DRIVE_ARCHIVE_METADATA_INCOMPLETE');
+  if(!/^[a-f0-9]{64}$/.test(expectedHash))throw new Error('KANWIL_DRIVE_ARCHIVE_HASH_INVALID');
+  const folder=DriveApp.getFolderById(folderId);
+  if(!folder||String(folder.getId())!==folderId)throw new Error('KANWIL_DRIVE_FOLDER_IDENTITY_MISMATCH');
+  if(folder.isTrashed())throw new Error('KANWIL_DRIVE_ARCHIVE_FOLDER_TRASHED');
+  const folderAccess=folder.getSharingAccess();
+  if(folderAccess===DriveApp.Access.ANYONE||folderAccess===DriveApp.Access.ANYONE_WITH_LINK)
+    throw new Error('KANWIL_DRIVE_ARCHIVE_INHERITED_PUBLIC_SHARING_FORBIDDEN');
   const archived=DriveApp.getFileById(fileId);
   if(!archived||String(archived.getId())!==fileId)throw new Error('KANWIL_DRIVE_FILE_IDENTITY_MISMATCH');
   if(archived.isTrashed())throw new Error('KANWIL_DRIVE_ARCHIVE_TRASHED');
@@ -775,8 +786,9 @@ function kanwilVerifyDriveArchiveV1_(file,expectedFolderId){
     throw new Error('KANWIL_DRIVE_ARCHIVE_CONTENT_MISMATCH');
   const parents=archived.getParents(),parentIds=[];
   while(parents.hasNext())parentIds.push(String(parents.next().getId()));
-  if(!parentIds.includes(String(expectedFolderId)))throw new Error('KANWIL_DRIVE_ARCHIVE_PARENT_FOLDER_MISMATCH');
-  return {verified:true,fileId,driveFileId:fileId,size:bytes.length,sha256:actualHash,parentFolderId:String(expectedFolderId)};
+  if(parentIds.length!==1||parentIds[0]!==folderId)
+    throw new Error('KANWIL_DRIVE_ARCHIVE_PARENT_FOLDER_MISMATCH');
+  return {verified:true,fileId,driveFileId:fileId,size:bytes.length,sha256:actualHash,parentFolderId:folderId};
 }
 function reconcileKanwilBatch(batchId){
   const user=requireBackOfficeAccess_(),ss=kanwilRequireReady_(),id=String(batchId||'').trim();
@@ -876,6 +888,9 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
       if(String(row.source_evidence_status||'')===(String(batch.source_channel||'').toUpperCase()==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED')){
         const fileStages=stageRows.filter(stage=>String(stage.file_id||'')===id);
         const sourceRowNumbers=fileStages.map(stage=>Number(stage.source_row_number));
+        const uniqueSourceRows=new Set(sourceRowNumbers);
+        if(sourceRowNumbers.some(value=>!Number.isSafeInteger(value)||value<1)||uniqueSourceRows.size!==sourceRowNumbers.length)
+          add('P0','SOURCE_ROW_IDENTITY_INVALID_OR_DUPLICATE','file',id,'Persisted source row numbers must be unique positive safe integers.','Preserve source and staging evidence; reconcile row identities against the archived source before any repair.');
         const manifest=kanwilHashV1_({fileSha256:String(row.source_file_sha256||''),parserVersion:String(row.parser_version||''),
           sourceDataRowCount:sourceCount,parsedRecordCount:parsedCount,sourceRowNumbers});
         if(manifest!==String(row.source_row_manifest_sha256||''))
