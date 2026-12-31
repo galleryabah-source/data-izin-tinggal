@@ -2134,7 +2134,7 @@ const kanwilIndex=kanwilIdempotencyIndexBuilder([['KEY-A','HASH-A'],['KEY-B','HA
 assert(kanwilIndex.get('KEY-A')==='HASH-A','Kanwil persisted idempotency index preserves unique keys');
 let duplicateKanwilKeyRejected=false;try{kanwilIdempotencyIndexBuilder([['KEY-A','HASH-A'],['KEY-A','HASH-B']],0,1);}catch(e){duplicateKanwilKeyRejected=/KANWIL_STAGING_IDEMPOTENCY_KEY_DUPLICATE/.test(e.message);}
 assert(duplicateKanwilKeyRejected,'Kanwil import fails closed when persisted idempotency keys are duplicated');
-assert(kanwilPersistenceSourceSource.includes("sourceRowRaw=row.sourceRowNumber===undefined||row.sourceRowNumber===null||row.sourceRowNumber===''?index+1:row.sourceRowNumber"),'Kanwil import does not silently replace an explicitly supplied invalid source row number');
+assert(kanwilPersistenceSourceSource.includes('function kanwilSourceRowNumberV1_(record,index)')&&kanwilPersistenceSourceSource.includes("if(!Number.isSafeInteger(value)||value<1)throw new Error('KANWIL_SOURCE_ROW_NUMBER_INVALID')"),'Kanwil import uses one canonical source row normalizer and rejects explicitly supplied invalid row numbers');
 
 assert(kanwilPersistenceSourceSource.includes("function saveKanwilApplication(payload)")&&kanwilPersistenceSourceSource.includes("function saveKanwilImportBatch(payload)")&&kanwilPersistenceSourceSource.includes("function commitKanwilApplication(stagingId,reason)"),'Kanwil isolated staging persistence and finalization endpoints exist');
 assert(kanwilServiceSource.includes("revisions:['revision_id','staging_id','revision','prior_payload_sha256','payload_sha256','prior_payload_json','payload_json','reason','actor_id','created_at','correlation_id']"),'Kanwil storage provisions an append-only revision history sheet');
