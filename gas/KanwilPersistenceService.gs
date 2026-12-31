@@ -193,6 +193,15 @@ function kanwilResolveBatchScopeV1_(batchRows,batchHeader,batchId,configuredScop
   if(!persistedScope||persistedScope!==String(configuredScope||'').trim())throw new Error('KANWIL_BATCH_SCOPE_MISMATCH');
   return persistedScope;
 }
+function kanwilAssertStagingScopeV1_(sheets,stagingRow,stagingHeader){
+  const configuredScope=String(PropertiesService.getScriptProperties().getProperty('KANWIL_SCOPE_ID')||'').trim();
+  if(!configuredScope)throw new Error('KANWIL_SCOPE_ID_NOT_CONFIGURED');
+  const batchId=String(stagingRow[stagingHeader.batch_id]||'').trim();
+  const batchValues=sheets.batches.getDataRange().getValues(),batchHeader=kanwilHeader_(sheets.batches);
+  const resolved=kanwilResolveBatchScopeV1_(batchValues,batchHeader,batchId,configuredScope);
+  if(resolved!==configuredScope)throw new Error('KANWIL_STAGING_SCOPE_MISMATCH');
+  return resolved;
+}
 function kanwilAppendAuditV1_(sheets,batchId,recordId,stagingId,actor,action,reason,correlationId,fileId){
   sheets.audit.appendRow([Utilities.getUuid(),batchId||'',fileId||'',recordId||'',stagingId||'',actor,action,kanwilSafeCellTextV1_(reason||''),correlationId,nowIso_()]);
 }
@@ -1123,7 +1132,7 @@ function permanentlyDeleteKanwilUatSampleV1(stagingId,reason){
     const sheets=kanwilSheets_(ss),rows=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
     const index=rows.findIndex((row,i)=>i>0&&String(row[h.staging_id]||'')===id);
     if(index<1)throw new Error('KANWIL_UAT_SAMPLE_NOT_FOUND');
-    const row=rows[index],values=JSON.parse(String(row[h.normalized_values_json]||'{}'));
+    const row=rows[index];kanwilAssertStagingScopeV1_(sheets,row,h);const values=JSON.parse(String(row[h.normalized_values_json]||'{}'));
     if(String(values.nomor_permohonan||'')!=='UAT-KW-2026-001'||String(values.nama||'').trim().toUpperCase()!=='PEMOHON UJI KANWIL')
       throw new Error('KANWIL_PERMANENT_DELETE_TEST_SAMPLE_ONLY');
     const records=kanwilRowsAsObjectsV1_(sheets.records);
@@ -1150,6 +1159,7 @@ function cancelKanwilIncompleteEntriesV1(reason){
     rows.slice(1).forEach((row,i)=>{
       const state=String(row[h.state]||'').toUpperCase(),id=String(row[h.staging_id]||'');
       if(!id||!['VALIDATION_REQUIRED','REVIEW_REQUIRED'].includes(state)||committedStages.has(id))return;
+      kanwilAssertStagingScopeV1_(sheets,row,h);
       let errors=[];try{errors=JSON.parse(String(row[h.validation_errors_json]||'[]'));}catch(e){}
       let values={};try{values=JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(e){}
       const missingStatus=errors.includes('REQUIRED_FIELD_MISSING: status_permohonan')||!String(values.status_permohonan||'').trim();
@@ -1194,6 +1204,7 @@ function reviseKanwilApplication(stagingId,expectedRevision,payload,reason,sourc
     const matches=rows.map((r,i)=>({r,i})).filter(x=>x.i>0&&String(x.r[h.staging_id])===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND');
     const {r:row,i:index}=matches[0],state=String(row[h.state]||''),currentRevision=Number(row[h.revision]||0);
+    kanwilAssertStagingScopeV1_(sheets,row,h);
     if(currentRevision!==expected)throw new Error('KANWIL_REVISION_CONFLICT');
     const currentPayloadForCorrection=(()=>{try{return JSON.parse(String(row[h.normalized_values_json]||'{}'));}catch(error){return {};}})();
     const correctableReviewRequired=state==='REVIEW_REQUIRED';
@@ -1325,6 +1336,7 @@ function reviewKanwilApplication(stagingId,decision,reason){
     const matches=v.map((r,i)=>({r,i})).filter(x=>x.i>0&&String(x.r[h.staging_id])===id);
     if(matches.length!==1)throw new Error(matches.length?'KANWIL_STAGING_ID_NOT_UNIQUE':'KANWIL_STAGING_NOT_FOUND');
     const index=matches[0].i,row=matches[0].r,state=String(row[h.state]),now=nowIso_(),hash=String(row[h.payload_sha256]||'');
+    kanwilAssertStagingScopeV1_(sheets,row,h);
     if(state==='COMMITTED'&&action==='APPROVE'){
       const committed=kanwilAssertCommittedRecordLinkV1_(sheets,id,row,h);
       return {ok:true,stagingId:id,recordId:committed.recordId,state:'COMMITTED',idempotent:true};
@@ -1572,7 +1584,7 @@ function resolveKanwilDuplicateV1(stagingId,resolution,reason){
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),header=kanwilHeader_(sheets.staging);
     const index=values.findIndex((row,i)=>i>0&&String(row[header.staging_id]||'')===id);
     if(index<1)throw new Error('KANWIL_STAGING_NOT_FOUND');
-    const row=values[index],state=String(row[header.state]||'');
+    const row=values[index];kanwilAssertStagingScopeV1_(sheets,row,header);const state=String(row[header.state]||'');
     if(!['VALIDATION_REQUIRED','REVIEW_REQUIRED'].includes(state))throw new Error('KANWIL_DUPLICATE_RESOLUTION_STATE_INVALID');
     let evidence={};try{evidence=JSON.parse(String(row[header.field_evidence_json]||'{}'));}catch(error){throw new Error('KANWIL_DUPLICATE_EVIDENCE_INVALID');}
     const trace=evidence.duplicateTrace;
