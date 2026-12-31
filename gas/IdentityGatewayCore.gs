@@ -314,7 +314,7 @@ function identityGatewayIssueSessionV1_(identity) {
   } finally {
     lock.releaseLock();
   }
-  return { token: rawToken, expiresAt: expires.toISOString(), user: {userId:user.userId,email:user.email,displayName:user.displayName,role:user.role} };
+  return { token: rawToken, expiresAt: expires.toISOString(), user: {userId:currentUser.userId,email:currentUser.email,displayName:currentUser.displayName,role:currentUser.role} };
 }
 
 function identityGatewayReadRolePermissionsV1_(role) {
