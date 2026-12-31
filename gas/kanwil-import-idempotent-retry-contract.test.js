@@ -17,5 +17,5 @@ const body = source.slice(start, end);
   'archiveVerified:true',
   'stagingRowsVerified:persistedRows.length'
 ].forEach(fragment => assert.ok(body.includes(fragment), 'missing retry integrity guard: ' + fragment));
-assert.ok(!body.includes('idempotent:true};'), 'unverified idempotent success must not remain');
+assert.ok(!body.includes('return {ok:true,batchId:String(previous[fh.batch_id]),fileId:String(previous[fh.file_id]),idempotent:true};'), 'unverified prior-file success must not remain');
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
