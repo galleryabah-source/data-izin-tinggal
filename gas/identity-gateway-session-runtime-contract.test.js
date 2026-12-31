@@ -159,6 +159,28 @@ const dispatched=vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(
 assert.equal(dispatched.user.email,'operator@gmail.com');
 assert.equal(dispatched.user.authenticated,true);
 assert.equal(vm.runInContext('INTAL_RPC_IDENTITY_CONTEXT_V1_ === null',context),true,'Dispatcher clears trusted identity context after handler execution');
+
+// Permission changes are re-read from the canonical role-permission table on
+// every request; an existing session must not retain a stale permission set.
+const dailyReadIndex=sheets.PERMISSIONS.values.findIndex(row=>row[0]==='OPERATOR'&&row[1]==='daily.read');
+const revokedDailyPermission=sheets.PERMISSIONS.values.splice(dailyReadIndex,1)[0];
+assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap',[])",context),/FORBIDDEN/,'permission revocation takes effect for an existing session');
+sheets.PERMISSIONS.values.push(revokedDailyPermission);
+
+// Role changes are also live: the same session resolves the new role and
+// permission set rather than retaining the role from session issuance.
+sheets.PERMISSIONS.values.push(['SUPERVISOR','backoffice.access']);
+sheets.IDENTITY_SESSIONS.values[1][7]=new Date(now-60*1000).toISOString();
+sheets.USERS.values[1][3]='SUPERVISOR';
+const promoted=vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getBootstrap',[])",context);
+assert.equal(promoted.user.role,'SUPERVISOR','role changes are reloaded for an existing session');
+sheets.USERS.values[1][3]='OPERATOR';
+sheets.PERMISSIONS.values.pop();
+
+// Deactivation invalidates all subsequent use of the user's existing session.
+sheets.USERS.values[1][4]='INACTIVE';
+assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap',[])",context),/SESSION_USER_INACTIVE/,'inactive account cannot reuse an existing session');
+sheets.USERS.values[1][4]='ACTIVE';
 assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'adminCreateUser',[])",context),/FORBIDDEN/);
 assert.throws(()=>vm.runInContext("identityGatewayDispatchRpcV1("+JSON.stringify(token)+",'getDailyBootstrap','not-an-array')",context),/RPC_ARGUMENTS_INVALID/);
 assert.throws(()=>vm.runInContext("identityGatewayAuthorizeRpcV1_("+JSON.stringify(token)+",'adminCreateUser')",context),/FORBIDDEN/);
