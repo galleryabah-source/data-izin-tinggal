@@ -111,7 +111,7 @@ const frontendPublicNames=[...indexSource.slice(publicListStart,publicListEnd).m
 const expectedPublicNames=Object.keys(manifest).filter(name=>['public_read_only','stateless_validation','public_onboarding'].includes(manifest[name].access)).sort();
 assert.deepEqual(frontendPublicNames,expectedPublicNames,'Frontend unauthenticated RPC allowlist exactly matches manifest public policies');
 const kanwilPage=fs.readFileSync(path.join(gasDir,'KanwilEntry.html'),'utf8');
-assert.equal((kanwilPage.match(/google\\.script\\.run/g)||[]).length,1,'Kanwil page has exactly one Apps Script transport, inside the gateway RPC wrapper');
+assert.equal(kanwilPage.split('google.script.run').length-1,1,'Kanwil page has exactly one Apps Script transport, inside the gateway RPC wrapper');
 assert(kanwilPage.includes('function kanwilRpcV1(')&&kanwilPage.includes('identityGatewayDispatchRpcV1(token,fn,args)'),'Kanwil RPC wrapper dispatches every protected operation through Identity Gateway');
 assert(indexSource.includes("returnView==='kanwil'")&&indexSource.includes("WEB_APP_URL+'?view=kanwil'"),'Gateway login resumes the protected Kanwil route after authentication');
 const declared=new Set([...funcs.keys()].filter(n=>!n.endsWith('_')));
