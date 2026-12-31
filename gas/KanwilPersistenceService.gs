@@ -630,6 +630,16 @@ function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,allStaging,records,ev
            Number(terminal.revision)!==revision||
            String(terminal.payload_sha256||'')!==String(stage.payload_sha256||''))
           add('COMMIT_EVENT_RECORD_EVIDENCE_MISMATCH',id,'Commit event does not match final record and current staging evidence.');
+        if(Number(record.current_revision)!==revision||
+           String(record.current_payload_sha256||'')!==String(stage.payload_sha256||''))
+          add('FINAL_RECORD_REVISION_HASH_MISMATCH',id,'Final record current revision/hash does not match the approved staging revision/hash.');
+        let finalPayload=null;
+        try{finalPayload=kanwilPayloadV1_({values:JSON.parse(String(record.current_payload_json||'{}'))});}
+        catch(error){add('FINAL_RECORD_PAYLOAD_INVALID',id,'Final record payload JSON is invalid or does not satisfy the canonical payload contract.');}
+        if(finalPayload&&kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||''))
+          add('FINAL_RECORD_PAYLOAD_HASH_MISMATCH',id,'Canonical final record payload does not match the approved staging payload hash.');
+        if(finalPayload&&kanwilApplicationNumberKeyV1_(record.application_number)!==kanwilApplicationNumberKeyV1_(finalPayload.nomor_permohonan))
+          add('FINAL_RECORD_APPLICATION_NUMBER_MISMATCH',id,'Final record application number does not match its canonical payload.');
         const correlated=(audit||[]).filter(row=>String(row.staging_id||'')===id&&
           String(row.record_id||'')===String(record.record_id||'')&&
           String(row.correlation_id||'')===String(terminal.correlation_id||'')&&
