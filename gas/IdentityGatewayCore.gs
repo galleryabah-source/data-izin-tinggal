@@ -751,7 +751,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   let sessionExpiresAt = '';
   let sessionUser = null;
   let userSheet = null, sessionSheet = null, inviteSheet = null;
-  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0;
+  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0, createdUserId = ''; 
   try {
     identityGatewayEnsureStorageV1_();
     const db = identityGatewayGetStorageV1_();
@@ -778,6 +778,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
     const required = ['user_id','email','display_name','role','status','created_at','updated_at'];
     if (required.some(column => headers.indexOf(column) < 0)) throw new Error('USERS_SCHEMA_INVALID');
     const userId = existing ? existing.userId : Utilities.getUuid();
+    createdUserId = userId;
     if (existing) {
       const matchIndex = userValues.findIndex((row,index) => index > 0 && String(row[headers.indexOf('user_id')]) === userId);
       if (matchIndex < 1) throw new Error('USER_RECORD_NOT_FOUND');
@@ -850,7 +851,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
         if (userIdIndex < 0) throw new Error('USER_ROLLBACK_SCHEMA_INVALID');
         const matches = [];
         rows.slice(1).forEach((row,index) => {
-          if (String(row[userIdIndex] || '') === String(sessionUser && sessionUser.userId || (priorUserValues && priorUserValues[userIdIndex]) || '')) matches.push(index+2);
+          if (String(row[userIdIndex] || '') === String(createdUserId || (priorUserValues && priorUserValues[userIdIndex]) || '')) matches.push(index+2);
         });
         if (matches.length > 1) throw new Error('USER_ROLLBACK_TARGET_AMBIGUOUS');
         if (priorUserValues) {
@@ -865,7 +866,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
         const headers = rows[0].map(String);
         const userIdIndex = headers.indexOf('user_id');
         if (userIdIndex < 0) throw new Error('USER_ROLLBACK_SCHEMA_INVALID');
-        const userId = String(priorUserValues ? priorUserValues[userIdIndex] : sessionUser && sessionUser.userId || '');
+        const userId = String(priorUserValues ? priorUserValues[userIdIndex] : createdUserId);
         const matches = rows.slice(1).filter(row => String(row[userIdIndex] || '') === userId);
         if (priorUserValues) {
           if (matches.length !== 1 || JSON.stringify(matches[0]) !== JSON.stringify(priorUserValues)) {
