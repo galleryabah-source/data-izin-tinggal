@@ -115,7 +115,12 @@ const adminUserSheet={
   appendRow:(row)=>adminUsers.push(row.slice())
 };
 const adminPermissionRows=[['role','permission'],['ADMIN','admin.users']];
-const adminDb=()=>({getSheetByName:(name)=>name==='USERS'?adminUserSheet:makeSheet(adminPermissionRows)});
+const adminAuditRows=[['event_id','timestamp','actor','action','dataset_key','batch_id','affected_rows','status','details']];
+const adminAuditSheet={
+  getDataRange:()=>({getValues:()=>adminAuditRows.map(row=>row.slice())}),
+  appendRow:(row)=>adminAuditRows.push(row.slice())
+};
+const adminDb=()=>({getSheetByName:(name)=>name==='USERS'?adminUserSheet:name==='AUDIT_LOG'?adminAuditSheet:makeSheet(adminPermissionRows)});
 let adminLockAcquired=0,adminLockReleased=0,adminAuditCount=0;
 const adminLock={waitLock:()=>{adminLockAcquired++;},releaseLock:()=>{adminLockReleased++;}};
 const adminAuth=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_','SHEETS','DEFAULT_ROLES','LockService','Utilities','nowIso_','appendAudit_',authCode+'\nreturn {adminCreateUser};')(
@@ -127,11 +132,12 @@ const adminAuth=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_'
   {getScriptLock:()=>adminLock},
   {getUuid:()=>'new-user-id'},
   ()=>'2026-11-28T10:00:00+07:00',
-  ()=>{adminAuditCount++;}
+  (action,dataset,batch,affected,status,details,eventId)=>{adminAuditCount++;adminAuditRows.push([eventId,'2026-11-28T10:00:00+07:00','admin@example.gov.id',action,dataset,batch,affected,status,details]);}
 );
 const createdAdminUser=adminAuth.adminCreateUser('New.User@example.gov.id','New User','VIEWER');
 assert(createdAdminUser.ok&&adminUsers.length===3&&adminUsers[2][1]==='new.user@example.gov.id','User provisioning normalizes email and creates a valid account');
 assert(adminLockAcquired===1&&adminLockReleased===1&&adminAuditCount===1,'User provisioning serializes writes and records audit evidence');
+assert(adminAuditRows.length===2&&adminAuditRows[1][3]==='USER_CREATE'&&adminAuditRows[1][7]==='SUCCESS','User provisioning verifies the persisted success audit event by its unique event ID');
 let duplicateAdminEmailRejected=false;
 try{adminAuth.adminCreateUser('NEW.USER@example.gov.id','Duplicate','VIEWER');}catch(e){duplicateAdminEmailRejected=String(e.message)==='USER_EMAIL_ALREADY_EXISTS';}
 assert(duplicateAdminEmailRejected&&adminUsers.length===3,'User provisioning rejects duplicate email regardless of case without writing a row');
