@@ -95,7 +95,7 @@ assert.ok(source.includes("result.snapshotSha256=kanwilHashV1_({batchId:id,findi
 const lifecycleBody = name => {
   const at = source.indexOf('function ' + name + '(');
   assert.ok(at >= 0, name + ' must exist');
-  const next = source.slice(at + 1).search(/\\nfunction [A-Za-z0-9_]+\\(/);
+  const next = source.slice(at + 1).search(/\nfunction [A-Za-z0-9_]+\(/);
   return source.slice(at, next < 0 ? source.length : at + 1 + next);
 };
 const revisionBody = lifecycleBody('reviseKanwilApplication');
