@@ -68,7 +68,7 @@ assert(authCode.includes('function bootstrapAdmin_(')&&!authCode.includes('funct
 const bootstrapBody=authCode.slice(authCode.indexOf('function bootstrapAdmin_('));
 assert(bootstrapBody.includes('lock.waitLock(30000)')&&bootstrapBody.includes('lock.releaseLock()'),'Editor-only admin bootstrap serializes the empty-users check and write');
 assert(bootstrapBody.includes("if(values.length>1)throw new Error('Bootstrap admin")&&bootstrapBody.includes('BOOTSTRAP_ADMIN_WRITE_NOT_CONFIRMED'),'Admin bootstrap rechecks empty storage under lock and verifies the persisted ADMIN row');
-assert(bootstrapBody.includes("String(matches[0][3]||'').toUpperCase()==='ADMIN'")&&bootstrapBody.includes("String(matches[0][4]||'').toUpperCase()==='ACTIVE'"),'Bootstrap verifies the exact active ADMIN identity before success');
+assert(bootstrapBody.includes("String(row[3]||'').toUpperCase()==='ADMIN'")&&bootstrapBody.includes("String(row[4]||'').toUpperCase()==='ACTIVE'")&&bootstrapBody.includes('matches.length!==1'),'Bootstrap verifies exactly one persisted active ADMIN identity before success');
 
 const SHEETS={USERS:'USERS',PERMISSIONS:'PERMISSIONS'};
 const makeSheet=(values)=>({getDataRange:()=>({getValues:()=>values})});
