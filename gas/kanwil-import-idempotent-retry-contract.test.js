@@ -27,7 +27,7 @@ const manualBody=source.slice(manualStart,manualEnd);
 assert.ok(manualBody.includes('submissionMatches.length>1'), 'manual intake must fail closed on duplicate submission IDs');
 assert.ok(manualBody.includes('KANWIL_STAGING_IDEMPOTENCY_KEY_DUPLICATE'), 'manual intake must reject ambiguous idempotency identity');
 assert.ok(manualBody.includes('LockService.getScriptLock()'), 'manual intake must serialize duplicate application checks with a script lock');
-assert.ok(manualBody.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===kanwilApplicationNumberKeyV1_(p.nomor_permohonan)'), 'manual intake must use canonical application number normalization');
+assert.ok(manualBody.includes('const applicationNumberKey=kanwilApplicationNumberKeyV1_(p.nomor_permohonan)') && manualBody.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===applicationNumberKey'), 'manual intake must use canonical application number normalization');
 assert.ok(manualBody.includes('duplicateFinal') && manualBody.includes('recordHeader.application_number'), 'manual intake must check application-number uniqueness against final records');
 assert.ok(body.includes('committedApplicationKeys') && body.includes('DUPLICATE_APPLICATION_NUMBER_FINAL_RECORD'), 'file import must reject application numbers already present in final records');
 const keyStart = source.indexOf('function kanwilApplicationNumberKeyV1_(value){');
