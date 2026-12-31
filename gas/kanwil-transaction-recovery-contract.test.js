@@ -26,6 +26,16 @@ assert.match(source, /KANWIL_STAGING_WRITE_FAILED_ROLLED_BACK/);
 assert.match(source, /KANWIL_RECONCILIATION_WRITE_FAILED_ROLLED_BACK/);
 assert.match(source, /record row:/);
 assert.match(source, /staging column/);
+assert.match(source, /function kanwilRestoreCellV1_\(sheet,row,column,value,label\)/,
+  'staging rollback must use a shared read-back verifier');
+assert.match(source, /const actual=range\.getValue\(\)/,
+  'rollback must read the restored cell back from storage');
+assert.match(source, /KANWIL_ROLLBACK_READBACK_MISMATCH/,
+  'silent/no-op cell restoration must be reported as incomplete recovery');
+assert.match(source, /kanwilRestoreCellV1_\(sheets\.staging,index\+1,h\[key\]\+1,value,'revision '\+key\)/,
+  'revision rollback must verify every restored staging cell');
+assert.match(source, /kanwilRestoreCellV1_\(sheets\.staging,index\+1,column\+1,value,'review\/commit staging column '\+column\)/,
+  'review and commit rollback must verify restored staging cells');
 const recoveryStart = source.indexOf('function kanwilBuildRecoveryInspectionV1_(');
 const recoveryEnd = source.indexOf('\nfunction ', recoveryStart + 1);
 const recoveryBody = source.slice(recoveryStart, recoveryEnd);
