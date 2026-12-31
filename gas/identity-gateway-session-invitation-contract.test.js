@@ -53,9 +53,10 @@ assert.ok(redeemBody.includes('sessionSheet.appendRow([sessionDigest,userId,iden
 assert.ok(redeemBody.indexOf('sessionSheet.appendRow(') < redeemBody.indexOf('inviteSheet.getRange(invitationRow,8).setValue'), 'Invitation is marked redeemed only after session persistence');
 assert.ok(!redeemBody.includes('identityGatewayIssueSessionV1_('), 'Invitation redemption does not acquire a nested session lock');
 assert.ok(redeemBody.includes('let createdUserRow = 0, sessionRow = 0, priorUserValues = null'), 'Redemption tracks writes for compensation');
-assert.ok(redeemBody.includes('sessionSheet.deleteRow(sessionRow)'), 'Failed redemption removes an inserted session row');
-assert.ok(redeemBody.includes('userSheet.deleteRow(createdUserRow)'), 'Failed redemption removes a newly-created user row');
-assert.ok(redeemBody.includes('userSheet.getRange(createdUserRow,1,1,priorUserValues.length).setValues([priorUserValues])'), 'Failed reactivation restores the previous user row');
+assert.ok(redeemBody.includes('sessionSheet.deleteRow(matches[0])'), 'Failed redemption locates and removes an inserted session row by its unique digest');
+assert.ok(redeemBody.includes('userSheet.deleteRow(matches[0])'), 'Failed redemption locates and removes a newly-created user row by stable user ID');
+assert.ok(redeemBody.includes('userSheet.getRange(matches[0],1,1,priorUserValues.length).setValues([priorUserValues])'), 'Failed reactivation restores the previous user row by stable user ID');
+assert.ok(redeemBody.includes('session_delete_verify')&&redeemBody.includes('user_restore_verify'),'Failed redemption verifies persisted rollback state for session and user resources');
 assert.ok(redeemBody.includes("inviteSheet.getRange(invitationRow,8).setValue('')"), 'Failed redemption restores invitation availability');
 assert.ok(redeemBody.includes('INVITATION_REDEMPTION_COMPENSATION_REQUIRED'), 'Failed compensation surfaces an explicit reconciliation state');
 
