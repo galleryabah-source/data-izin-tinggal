@@ -2183,9 +2183,9 @@ const kanwilReconStage=[
  {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'},
  {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',revision:1,payload_sha256:kanwilReconPayloadHash,validation_errors_json:'[]'}
 ];
-const kanwilReconRecords=[{record_id:'R2',source_staging_id:'S2',application_number:'APP-2',current_revision:1,current_payload_sha256:kanwilReconPayloadHash,current_payload_json:JSON.stringify(kanwilReconPayload)}];
+const kanwilReconRecords=[{record_id:'R2',source_staging_id:'S2',application_number:'APP-2',current_revision:1,current_payload_sha256:kanwilReconPayloadHash,current_payload_json:JSON.stringify(kanwilReconPayload),correlation_id:'C2'}];
 const kanwilReconEvents=[
- {staging_id:'S2',event_sequence:1,event_type:'REVIEW_APPROVE',to_state:'APPROVED',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C1'},
+ {staging_id:'S2',event_sequence:1,event_type:'REVIEW_APPROVE',to_state:'APPROVED',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C2'},
  {staging_id:'S2',event_sequence:2,event_type:'COMMIT',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C2'}
 ];
 const kanwilReconAudit=[{staging_id:'S2',record_id:'R2',action:'COMMIT',correlation_id:'C2'}];
