@@ -138,5 +138,12 @@ for(const endpoint of ['permanentlyDeleteKanwilUatSampleV1','cancelKanwilIncompl
 }
 assert.ok(source.includes('KANWIL_BATCH_SCOPE_MISMATCH'),'scope mismatch must fail closed');
 assert.ok(recoveryBody.includes('kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||\'\')'),'recovery inspection must recompute canonical final payload hash');
+const requestRecoveryStart=source.indexOf('function requestKanwilRecoveryPlanApproval('),approveRecoveryStart=source.indexOf('function approveKanwilRecoveryPlan(');
+const requestRecoveryBody=source.slice(requestRecoveryStart,source.indexOf('\nfunction ',requestRecoveryStart+12));
+const approveRecoveryBody=source.slice(approveRecoveryStart,source.indexOf('\nfunction ',approveRecoveryStart+12));
+assert.ok(requestRecoveryBody.includes('KANWIL_RECOVERY_PLAN_APPROVAL_ALREADY_PENDING'),'duplicate pending recovery requests must be rejected');
+assert.ok(approveRecoveryBody.includes('requests[0].actor_id'),'approval must read canonical audit actor_id');
+assert.ok(approveRecoveryBody.includes('KANWIL_RECOVERY_SELF_APPROVAL_FORBIDDEN'),'recovery requester cannot approve their own plan');
+assert.ok(approveRecoveryBody.includes('KANWIL_RECOVERY_REQUESTER_IDENTITY_MISSING'),'approval fails closed when requester identity evidence is missing');
 
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
