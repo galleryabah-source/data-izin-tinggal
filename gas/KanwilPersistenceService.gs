@@ -924,7 +924,52 @@ function inspectKanwilRecovery(batchId){
       p1:result.findings.filter(x=>x.severity==='P1').length,p2:result.findings.filter(x=>x.severity==='P2').length};
     result.recoveryPlan=result.findings.map((finding,index)=>({step:index+1,code:finding.code,entityType:finding.entityType,
       entityId:finding.entityId,action:finding.recommendedAction,requiresOwnerApproval:true,automatic:false}));
+    result.snapshotSha256=kanwilHashV1_({batchId:id,findings:result.findings,summary:result.summary});
     return {ok:true,...result,inspectedAt:nowIso_(),inspectedBy:user.email};
+  }finally{lock.releaseLock();}
+}
+
+
+function requestKanwilRecoveryPlanApproval(batchId,reason){
+  const user=requireBackOfficeAccess_(),id=String(batchId||'').trim(),why=String(reason||'').trim();
+  if(!id||!why)throw new Error('KANWIL_RECOVERY_REQUEST_INPUT_REQUIRED');
+  if(why.length>500)throw new Error('KANWIL_RECOVERY_REASON_TOO_LONG');
+  const inspection=inspectKanwilRecovery(id);
+  if(!inspection.findings.length)throw new Error('KANWIL_RECOVERY_NO_FINDINGS');
+  const correlationId=Utilities.getUuid(),ss=kanwilRequireReady_(),lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const sheets=kanwilSheets_(ss),audit=kanwilRowsAsObjectsV1_(sheets.audit);
+    const duplicate=audit.some(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlationId);
+    if(duplicate)throw new Error('KANWIL_RECOVERY_CORRELATION_COLLISION');
+    kanwilAppendAuditV1_(sheets,id,'','',user.email,'RECOVERY_PLAN_REQUESTED',
+      '[snapshot_sha256='+inspection.snapshotSha256+'] '+why,correlationId);
+    return {ok:true,batchId:id,correlationId,snapshotSha256:inspection.snapshotSha256,
+      findingCount:inspection.findings.length,approvalRequired:true,mutationsApplied:false,canonicalWrites:false};
+  }finally{lock.releaseLock();}
+}
+function approveKanwilRecoveryPlan(batchId,correlationId,snapshotSha256,reason){
+  const user=requireBackOfficeAccess_(),id=String(batchId||'').trim(),correlation=String(correlationId||'').trim(),
+    expectedHash=String(snapshotSha256||'').toLowerCase(),why=String(reason||'').trim();
+  if(!kanwilIsExplicitOwnerV1_(user))throw new Error('KANWIL_OWNER_REQUIRED');
+  if(!id||!correlation||! /^[a-f0-9]{64}$/.test(expectedHash)||!why)
+    throw new Error('KANWIL_RECOVERY_APPROVAL_INPUT_INVALID');
+  if(why.length>500)throw new Error('KANWIL_RECOVERY_REASON_TOO_LONG');
+  const inspection=inspectKanwilRecovery(id);
+  if(inspection.snapshotSha256!==expectedHash)throw new Error('KANWIL_RECOVERY_SNAPSHOT_CHANGED');
+  const ss=kanwilRequireReady_(),lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const sheets=kanwilSheets_(ss),audit=kanwilRowsAsObjectsV1_(sheets.audit);
+    const requests=audit.filter(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlation&&
+      String(row.action||'')==='RECOVERY_PLAN_REQUESTED'&&String(row.reason||'').includes('[snapshot_sha256='+expectedHash+']'));
+    if(requests.length!==1)throw new Error(requests.length?'KANWIL_RECOVERY_REQUEST_AMBIGUOUS':'KANWIL_RECOVERY_REQUEST_NOT_FOUND');
+    const approvals=audit.filter(row=>String(row.batch_id||'')===id&&String(row.correlation_id||'')===correlation&&
+      String(row.action||'')==='RECOVERY_PLAN_APPROVED');
+    if(approvals.length)throw new Error('KANWIL_RECOVERY_PLAN_ALREADY_APPROVED');
+    kanwilAppendAuditV1_(sheets,id,'','',user.email,'RECOVERY_PLAN_APPROVED',
+      '[snapshot_sha256='+expectedHash+'] '+why,correlation);
+    return {ok:true,batchId:id,correlationId:correlation,snapshotSha256:expectedHash,
+      approvedBy:user.email,approved:true,repairExecuted:false,mutationsApplied:false,canonicalWrites:false};
   }finally{lock.releaseLock();}
 }
 
