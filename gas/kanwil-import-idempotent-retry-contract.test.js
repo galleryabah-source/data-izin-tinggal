@@ -150,5 +150,8 @@ assert.ok(workspaceBody.includes('KANWIL_RECORD_SCOPE_MISMATCH'),'every returned
 assert.ok(workspaceBody.includes('KANWIL_PAGE_LIMIT_INVALID'),'workspace pagination limit must be a safe bounded integer');
 assert.ok(workspaceBody.includes('KANWIL_PAGE_NUMBER_INVALID'),'workspace page number must be a safe bounded integer');
 assert.ok(workspaceBody.includes('KANWIL_PAGE_OFFSET_INVALID'),'workspace page offset must be a safe integer');
+const listStart=source.indexOf('function listKanwilApplications('),listEnd=source.indexOf('\nfunction ',listStart+12),listBody=source.slice(listStart,listEnd);
+assert.ok(listBody.includes('kanwilAssertStagingScopeV1_(sheets,r,h)'),'staging list must revalidate each returned row scope');
+assert.ok(listBody.includes('KANWIL_STAGING_PAGE_LIMIT_INVALID'),'staging list limit must be a safe bounded integer');
 
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
