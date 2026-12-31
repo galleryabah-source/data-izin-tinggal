@@ -133,6 +133,13 @@ function kanwilValidateSourceFileEnvelopeV1_(channel,fileName,mime,bytes){
     throw new Error('KANWIL_CSV_BINARY_CONTENT_REJECTED');
   return {extension,contentType};
 }
+function kanwilSourceRowNumberV1_(record,index){
+  const row=record&&typeof record==='object'?record:{};
+  const raw=row.sourceRowNumber===undefined||row.sourceRowNumber===null||row.sourceRowNumber===''?index+1:row.sourceRowNumber;
+  const value=Number(raw);
+  if(!Number.isSafeInteger(value)||value<1)throw new Error('KANWIL_SOURCE_ROW_NUMBER_INVALID');
+  return value;
+}
 function kanwilAssertCsvRowsMatchV1_(clientRows,serverRows){
   if(!Array.isArray(clientRows)||!Array.isArray(serverRows)||clientRows.length!==serverRows.length)
     throw new Error('KANWIL_BROWSER_SERVER_ROW_COUNT_MISMATCH');
@@ -314,7 +321,7 @@ function saveKanwilImportBatch(payload){
       throw new Error('KANWIL_SOURCE_ROW_MANIFEST_INVALID');
     records.forEach((record,index)=>{
       const row=record&&typeof record==='object'?record:{};
-      if(Number(sourceEvidence.sourceRowNumbers[index])!==Number(row.sourceRowNumber))
+      if(Number(sourceEvidence.sourceRowNumbers[index])!==kanwilSourceRowNumberV1_(row,index))
         throw new Error('KANWIL_SOURCE_ROW_MANIFEST_MISMATCH');
     });
   }
@@ -357,7 +364,7 @@ function saveKanwilImportBatch(payload){
          Number(previous[fh.parsed_record_count])!==records.length)
         throw new Error('KANWIL_FILE_MANIFEST_COUNT_MISMATCH');
       const expectedSourceRows=records.map((record,index)=>
-        Number(record&&record.sourceRowNumber!==undefined?record.sourceRowNumber:index+1));
+        kanwilSourceRowNumberV1_(record,index));
       const retryEvidence=serverCsvVerification?serverCsvVerification.sourceEvidence:sourceEvidence;
       const retrySourceDataRowCount=tabularSource?Number(retryEvidence.sourceDataRowCount):null;
       const retryManifestSha=kanwilHashV1_({fileSha256:sha,parserVersion,
@@ -390,8 +397,7 @@ function saveKanwilImportBatch(payload){
     const stageRows=[],eventRows=[],seenApplications=new Set(),seenSourceRows=new Set();
     let validCount=0,invalidCount=0;
     records.forEach((record,index)=>{
-      const row=record&&typeof record==='object'?record:{},sourceRowRaw=row.sourceRowNumber===undefined||row.sourceRowNumber===null||row.sourceRowNumber===''?index+1:row.sourceRowNumber,sourceRow=Number(sourceRowRaw);
-      if(!Number.isInteger(sourceRow)||sourceRow<1)throw new Error('KANWIL_SOURCE_ROW_NUMBER_INVALID');
+      const row=record&&typeof record==='object'?record:{},sourceRow=kanwilSourceRowNumberV1_(row,index);
       if(seenSourceRows.has(sourceRow))throw new Error('KANWIL_DUPLICATE_SOURCE_ROW_NUMBER');
       seenSourceRows.add(sourceRow);
       const raw=kanwilLoosePayloadV1_(row.rawValues||row.values||row.normalizedValues||{});
@@ -469,7 +475,7 @@ function saveKanwilImportBatch(payload){
       file_count:1,record_count:stageRows.length,correlation_id:correlationId
     };
     const batchRow=KANWIL_STAGING_SHEETS_V1.batches.map(k=>batchValues[k]??'');
-    const sourceRowNumbers=records.map((record,index)=>Number(record&&record.sourceRowNumber!==undefined?record.sourceRowNumber:index+1));
+    const sourceRowNumbers=records.map((record,index)=>kanwilSourceRowNumberV1_(record,index));
     const effectiveSourceEvidence=serverCsvVerification?serverCsvVerification.sourceEvidence:sourceEvidence;
     const sourceDataRowCount=tabularSource?Number(effectiveSourceEvidence.sourceDataRowCount):null;
     const sourceEvidenceStatus=serverCsvVerification?'SERVER_VERIFIED_CSV':(tabularSource?'CLIENT_ATTESTED':'UNAVAILABLE');
