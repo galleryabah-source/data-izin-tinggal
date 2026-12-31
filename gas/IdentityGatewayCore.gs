@@ -810,18 +810,75 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
     inviteSheet.getRange(invitationRow,8).setValue(now.toISOString());
     sessionUser = {userId,email:identity.email,displayName:String(invite[3] || identity.email),role};
   } catch (error) {
-    let compensationFailed = false;
-    try {
-      if (invitationRedeemAttempted && inviteSheet) inviteSheet.getRange(invitationRow,8).setValue('');
-      if (sessionRow && sessionSheet) sessionSheet.deleteRow(sessionRow);
-      if (createdUserRow && userSheet) {
-        if (priorUserValues) userSheet.getRange(createdUserRow,1,1,priorUserValues.length).setValues([priorUserValues]);
-        else userSheet.deleteRow(createdUserRow);
+    // Compensation is best-effort per resource, never stop after the first
+    // failed rollback. Verify persisted state before claiming recovery.
+    const compensationFailures = [];
+    const attemptCompensation = (label, action) => {
+      try { action(); }
+      catch (compensationError) {
+        compensationFailures.push(label + ':' + String(compensationError && compensationError.message || compensationError));
       }
-    } catch (compensationError) {
-      compensationFailed = true;
+    };
+    if (invitationRedeemAttempted && inviteSheet) {
+      attemptCompensation('invitation_reset',() => inviteSheet.getRange(invitationRow,8).setValue(''));
+      attemptCompensation('invitation_reset_verify',() => {
+        const rows = inviteSheet.getDataRange().getValues();
+        const matching = rows.slice(1).filter(row => String(row[0] || '') === digest);
+        if (matching.length !== 1 || matching[0][7]) throw new Error('INVITATION_REDEEMED_STATE_NOT_RESTORED');
+      });
     }
-    if (compensationFailed) throw new Error('INVITATION_REDEMPTION_COMPENSATION_REQUIRED');
+    if (sessionRow && sessionSheet) {
+      attemptCompensation('session_delete',() => {
+        const rows = sessionSheet.getDataRange().getValues();
+        const matches = [];
+        rows.slice(1).forEach((row,index) => { if (String(row[0] || '') === sessionDigest) matches.push(index+2); });
+        if (matches.length > 1) throw new Error('SESSION_ROLLBACK_TARGET_AMBIGUOUS');
+        if (matches.length === 1) sessionSheet.deleteRow(matches[0]);
+      });
+      attemptCompensation('session_delete_verify',() => {
+        const rows = sessionSheet.getDataRange().getValues();
+        if (rows.slice(1).some(row => String(row[0] || '') === sessionDigest)) {
+          throw new Error('SESSION_ROLLBACK_NOT_CONFIRMED');
+        }
+      });
+    }
+    if (createdUserRow && userSheet) {
+      attemptCompensation('user_restore',() => {
+        const rows = userSheet.getDataRange().getValues();
+        const headers = rows[0].map(String);
+        const userIdIndex = headers.indexOf('user_id');
+        if (userIdIndex < 0) throw new Error('USER_ROLLBACK_SCHEMA_INVALID');
+        const matches = [];
+        rows.slice(1).forEach((row,index) => {
+          if (String(row[userIdIndex] || '') === String(sessionUser && sessionUser.userId || (priorUserValues && priorUserValues[userIdIndex]) || '')) matches.push(index+2);
+        });
+        if (matches.length > 1) throw new Error('USER_ROLLBACK_TARGET_AMBIGUOUS');
+        if (priorUserValues) {
+          if (matches.length !== 1) throw new Error('USER_ROLLBACK_TARGET_MISSING');
+          userSheet.getRange(matches[0],1,1,priorUserValues.length).setValues([priorUserValues]);
+        } else if (matches.length === 1) {
+          userSheet.deleteRow(matches[0]);
+        }
+      });
+      attemptCompensation('user_restore_verify',() => {
+        const rows = userSheet.getDataRange().getValues();
+        const headers = rows[0].map(String);
+        const userIdIndex = headers.indexOf('user_id');
+        if (userIdIndex < 0) throw new Error('USER_ROLLBACK_SCHEMA_INVALID');
+        const userId = String(priorUserValues ? priorUserValues[userIdIndex] : sessionUser && sessionUser.userId || '');
+        const matches = rows.slice(1).filter(row => String(row[userIdIndex] || '') === userId);
+        if (priorUserValues) {
+          if (matches.length !== 1 || JSON.stringify(matches[0]) !== JSON.stringify(priorUserValues)) {
+            throw new Error('USER_ROLLBACK_NOT_CONFIRMED');
+          }
+        } else if (matches.length) {
+          throw new Error('USER_ROLLBACK_NOT_CONFIRMED');
+        }
+      });
+    }
+    if (compensationFailures.length) {
+      throw new Error('INVITATION_REDEMPTION_COMPENSATION_REQUIRED:' + compensationFailures.join('|'));
+    }
     throw error;
   } finally {
     lock.releaseLock();
