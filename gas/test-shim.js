@@ -2120,17 +2120,22 @@ assert(kanwilServiceSource.includes("reconciliations:['reconciliation_id','batch
 assert(kanwilPersistenceSourceSource.includes('function reconcileKanwilBatch(batchId)'),'Kanwil exposes a batch reconciliation RPC');
 assert(kanwilPersistenceSourceSource.includes("KANWIL_RECONCILIATION_WRITE_FAILED")&&kanwilPersistenceSourceSource.includes("'BATCH_RECONCILIATION'"),'Kanwil reconciliation snapshots and audit are written with rollback protection');
 assert(read('RpcManifest.js').includes("reconcileKanwilBatch:{access:'protected',permission:'backoffice.access'}"),'Kanwil batch reconciliation RPC is protected by back-office permission');
-const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSourceSource+'\nreturn {kanwilBuildBatchReconciliationV1_};')({
+const kanwilReconcileHelpers=new Function('Utilities',kanwilPersistenceSourceSource+'\nreturn {kanwilBuildBatchReconciliationV1_,kanwilHashV1_,kanwilPayloadV1_};')({
   DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:()=>[1,2,3]
 });
 const kanwilReconBatch={batch_id:'B1',file_count:1,record_count:2};
 const kanwilReconFiles=[{batch_id:'B1',file_id:'F1',source_file_sha256:'a'.repeat(64),server_verified_sha256:'a'.repeat(64),parser_version:'parser-v1',parsed_record_count:2,source_row_count:2,storage_status:'STORED',drive_file_id:'D1'}];
+const kanwilReconPayload=kanwilReconcileHelpers.kanwilPayloadV1_({values:{nomor_permohonan:'APP-2',nama:'Nama Pemohon'}});
+const kanwilReconPayloadHash=kanwilReconcileHelpers.kanwilHashV1_(kanwilReconPayload);
 const kanwilReconStage=[
  {batch_id:'B1',staging_id:'S1',file_id:'F1',state:'REVIEW_REQUIRED',revision:1,validation_errors_json:'[]'},
- {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',revision:1,payload_sha256:'H2',validation_errors_json:'[]'}
+ {batch_id:'B1',staging_id:'S2',file_id:'F1',state:'COMMITTED',revision:1,payload_sha256:kanwilReconPayloadHash,validation_errors_json:'[]'}
 ];
-const kanwilReconRecords=[{record_id:'R2',source_staging_id:'S2'}];
-const kanwilReconEvents=[{staging_id:'S2',event_sequence:1,event_type:'COMMIT',record_id:'R2',revision:1,payload_sha256:'H2',correlation_id:'C2'}];
+const kanwilReconRecords=[{record_id:'R2',source_staging_id:'S2',application_number:'APP-2',current_revision:1,current_payload_sha256:kanwilReconPayloadHash,current_payload_json:JSON.stringify(kanwilReconPayload)}];
+const kanwilReconEvents=[
+ {staging_id:'S2',event_sequence:1,event_type:'REVIEW_APPROVE',to_state:'APPROVED',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C1'},
+ {staging_id:'S2',event_sequence:2,event_type:'COMMIT',record_id:'R2',revision:1,payload_sha256:kanwilReconPayloadHash,correlation_id:'C2'}
+];
 const kanwilReconAudit=[{staging_id:'S2',record_id:'R2',action:'COMMIT',correlation_id:'C2'}];
 const kanwilReconPass=kanwilReconcileHelpers.kanwilBuildBatchReconciliationV1_(kanwilReconBatch,kanwilReconFiles,kanwilReconStage,kanwilReconRecords,kanwilReconEvents,[],kanwilReconAudit);
 assert(kanwilReconPass.status==='PASS'&&kanwilReconPass.stagedRows===2&&kanwilReconPass.committedRows===1,'Kanwil batch reconciliation passes when source, staging, and committed records agree');
