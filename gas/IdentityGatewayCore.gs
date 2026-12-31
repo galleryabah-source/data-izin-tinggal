@@ -486,6 +486,8 @@ function identityGatewayDispatchRpcV1(sessionToken, rpcName, args) {
     reviseKanwilApplication:function(){if(typeof reviseKanwilApplication!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reviseKanwilApplication.apply(null,arguments);},
     reconcileKanwilBatch:function(){if(typeof reconcileKanwilBatch!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return reconcileKanwilBatch.apply(null,arguments);},
     inspectKanwilRecovery:function(){if(typeof inspectKanwilRecovery!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return inspectKanwilRecovery.apply(null,arguments);},
+    requestKanwilRecoveryPlanApproval:function(){if(typeof requestKanwilRecoveryPlanApproval!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return requestKanwilRecoveryPlanApproval.apply(null,arguments);},
+    approveKanwilRecoveryPlan:function(){if(typeof approveKanwilRecoveryPlan!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return approveKanwilRecoveryPlan.apply(null,arguments);},
     commitKanwilApplication:function(){if(typeof commitKanwilApplication!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return commitKanwilApplication.apply(null,arguments);},
     listRunningTextsAdmin:function(){if(typeof listRunningTextsAdmin!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return listRunningTextsAdmin.apply(null,arguments);},
     saveRunningText:function(){if(typeof saveRunningText!=='function')throw new Error('RPC_HANDLER_UNAVAILABLE');return saveRunningText.apply(null,arguments);},
