@@ -69,6 +69,11 @@ assert.ok(redeemBody.includes('INVITATION_REDEMPTION_COMPENSATION_REQUIRED'), 'F
 const revokeInviteBody = source.slice(source.indexOf('function identityGatewayRevokeInvitationV1_'));
 assert.ok(revokeInviteBody.includes('const currentActor = identityGatewayResolveSessionV1_(actorSessionToken,{skipTouch:true})'), 'Invitation revocation revalidates actor after lock acquisition without nested activity lock');
 assert.ok(revokeInviteBody.includes("currentActor.permissions.includes('admin.users')"), 'Invitation revocation rechecks admin permission');
+assert.ok(revokeInviteBody.includes('INVITATION_REVOCATION_NOT_CONFIRMED'), 'Invitation revocation verifies the persisted revoked marker');
+const revokeSessionBody = source.slice(source.indexOf('function identityGatewayRevokeSessionV1_'), source.indexOf('function identityGatewayCreateInvitationV1_'));
+assert.ok(revokeSessionBody.includes('SESSION_REVOCATION_NOT_CONFIRMED'), 'Session revocation verifies the persisted revoked marker');
+assert.ok(revokeSessionBody.includes('verifiedMatches.length !== 1'), 'Session revocation fails closed for missing or duplicate digest rows');
+
 const createInviteBody = source.slice(source.indexOf('function identityGatewayCreateInvitationV1_'), source.indexOf('function identityGatewayRedeemInvitationV1_'));
 assert.ok(createInviteBody.includes("currentActor.userId,now.toISOString()"), 'Invitation records the actor revalidated inside the lock');
 assert.ok(createInviteBody.includes('const invitationWindowMs = 15 * 60 * 1000'), 'Invitation rate limit uses a 15-minute window');
