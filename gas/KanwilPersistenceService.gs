@@ -1019,6 +1019,19 @@ function kanwilBuildRecoveryInspectionV1_(batch,files,staging,records,events,rev
   });
   recordsByStage.forEach((rows,id)=>{
     if(rows.length>1)add('P0','MULTIPLE_RECORDS_FOR_STAGING','record',id,'More than one committed record references the same staging_id.','Suspend downstream use of the duplicate records and resolve against immutable commit/audit evidence.');
+    if(rows.length===1){
+      const record=rows[0],stage=stageById.get(id),revision=Number(stage.revision||1);
+      if(Number(record.current_revision)!==revision||
+         String(record.current_payload_sha256||'')!==String(stage.payload_sha256||''))
+        add('P0','FINAL_RECORD_REVISION_HASH_MISMATCH','record',id,'Final record current revision/hash does not match the current staging revision/hash.','Freeze downstream use and reconcile final record against approved staging evidence.');
+      let finalPayload=null;
+      try{finalPayload=kanwilPayloadV1_({values:JSON.parse(String(record.current_payload_json||'{}'))});}
+      catch(error){add('P0','FINAL_RECORD_PAYLOAD_INVALID','record',id,'Final record payload JSON is invalid or violates the canonical payload contract.','Preserve the record and inspect its original commit evidence before repair.');}
+      if(finalPayload&&kanwilHashV1_(finalPayload)!==String(stage.payload_sha256||''))
+        add('P0','FINAL_RECORD_PAYLOAD_HASH_MISMATCH','record',id,'Canonical final payload does not match the current staging payload hash.','Do not rewrite the record; compare immutable staging and commit evidence.');
+      if(finalPayload&&kanwilApplicationNumberKeyV1_(record.application_number)!==kanwilApplicationNumberKeyV1_(finalPayload.nomor_permohonan))
+        add('P0','FINAL_RECORD_APPLICATION_NUMBER_MISMATCH','record',id,'Final record application number does not match its canonical payload.','Freeze downstream use and reconcile the application identity against the approved payload.');
+    }
   });
   stageRows.forEach(row=>{
     const id=String(row.staging_id||''),state=String(row.state||''),linked=recordsByStage.get(id)||[];
