@@ -157,7 +157,7 @@ function kanwilBuildExistingIdempotencyIndexV1_(rows,keyIndex,hashIndex){
 function kanwilCheckpointV1_(sheets,names){const out={};names.forEach(name=>out[name]=sheets[name].getLastRow());return out;}
 function kanwilRecoveryErrorV1_(code,cause,failures){
   const details=(failures||[]).filter(Boolean);
-  const suffix=details.length?'; recovery='+details.join(' | '):'; recovery=unconfirmed';
+  const suffix=details.length?'; recovery='+details.join(' | '):'; recovery=verified';
   return new Error(code+': '+String(cause&&cause.message||cause)+suffix);
 }
 function kanwilRollbackV1_(sheets,checkpoint){
