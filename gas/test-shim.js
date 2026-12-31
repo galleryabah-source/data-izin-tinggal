@@ -127,7 +127,7 @@ const adminAuth=new Function('INTAL_RPC_IDENTITY_CONTEXT_V1_','Session','getDb_'
   {rpcName:'adminCreateUser',user:{authenticated:true,userId:'admin-1',email:'admin@example.gov.id',displayName:'Admin',role:'ADMIN',permissions:['admin.users']}},
   {getActiveUser:()=>({getEmail:()=>'admin@example.gov.id'})},
   adminDb,
-  {USERS:'USERS',PERMISSIONS:'PERMISSIONS'},
+  {USERS:'USERS',PERMISSIONS:'PERMISSIONS',AUDIT_LOG:'AUDIT_LOG'},
   {ADMIN:['admin.users'],VIEWER:['dashboard.read']},
   {getScriptLock:()=>adminLock},
   {getUuid:()=>'new-user-id'},
