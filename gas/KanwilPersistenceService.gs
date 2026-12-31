@@ -341,6 +341,13 @@ function saveKanwilImportBatch(payload){
         throw new Error('KANWIL_FILE_MANIFEST_COUNT_MISMATCH');
       const expectedSourceRows=records.map((record,index)=>
         Number(record&&record.sourceRowNumber!==undefined?record.sourceRowNumber:index+1));
+      const retryEvidence=serverCsvVerification?serverCsvVerification.sourceEvidence:sourceEvidence;
+      const retrySourceDataRowCount=tabularSource?Number(retryEvidence.sourceDataRowCount):null;
+      const retryManifestSha=kanwilHashV1_({fileSha256:sha,parserVersion,
+        sourceDataRowCount:retrySourceDataRowCount,parsedRecordCount:records.length,sourceRowNumbers:expectedSourceRows});
+      if(String(previous[fh.source_row_manifest_sha256]||'')!==retryManifestSha||
+         String(previous[fh.source_data_row_count]||'')!==(retrySourceDataRowCount===null?'':String(retrySourceDataRowCount)))
+        throw new Error('KANWIL_FILE_ROW_EVIDENCE_MISMATCH');
       const persistedRows=stagingValues.slice(1).filter(row=>
         String(row[sh.file_id]||'')===priorFileId
       );
@@ -350,7 +357,7 @@ function saveKanwilImportBatch(payload){
         throw new Error('KANWIL_FILE_STAGING_MANIFEST_MISMATCH');
       try{
         const archived=DriveApp.getFileById(String(previous[fh.drive_file_id]));
-        if(!archived||String(archived.getId())!==String(previous[fh.drive_file_id]))
+        if(!archived||String(archived.getId())!==String(previous[fh.drive_file_id])||archived.isTrashed())
           throw new Error('DRIVE_FILE_IDENTITY_MISMATCH');
         const archivedBytes=archived.getBlob().getBytes();
         if(archivedBytes.length!==size||kanwilSha256BytesV1_(archivedBytes)!==sha)
