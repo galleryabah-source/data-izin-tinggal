@@ -57,4 +57,5 @@ assert.ok(source.includes("if(!id){add('STAGING_ID_MISSING'"), 'reconciliation m
 assert.ok(source.includes("STAGING_ID_NOT_GLOBALLY_UNIQUE"), 'reconciliation must check staging identity uniqueness across batches');
 assert.ok(source.includes('kanwilBatchHistoryMismatchesV1_(batchId,stageRows,staging,records,events,revisions,audit)'), 'reconciliation must provide the complete staging set for global identity checks');
 assert.ok(source.includes('if(linked.length===1&&terminal){'), 'commit evidence validation must not dereference a missing final record');
+assert.ok(source.includes('FILE_ID_NOT_GLOBALLY_UNIQUE') && source.includes('DUPLICATE_SOURCE_FILE_IDENTITY'), 'batch reconciliation must detect cross-batch file identity collisions');
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
