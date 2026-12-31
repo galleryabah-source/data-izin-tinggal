@@ -94,7 +94,7 @@ function identityGatewayValidateRpcArgumentsV1_(rpcName,args) {
     });
     if (v.limit !== undefined && (!Number.isSafeInteger(v.limit) || v.limit < 1 || v.limit > 200)) fail();
     ['from','to'].forEach(k => {
-      if (v[k] && !/^\d{4}-\d{2}-\d{2}$/.test(v[k])) fail();
+      if (v[k]) isoCalendarDate(v[k]);
     });
   };
   const runningTextPayload = (v) => {
