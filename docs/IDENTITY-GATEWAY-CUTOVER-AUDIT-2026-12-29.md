@@ -330,3 +330,13 @@ No production deployment, OAuth Script Properties, deployment access settings, o
 - Exact RPC contract parity is also enforced in tests: no missing, extra, or duplicate contract entries, and unknown RPC names must fail closed.
 - Latest source/test changes are on branch `audit/identity-gateway-cutover-gates-2026-12-29`. CI status for the newest commits has not yet been returned by GitHub Actions; these changes are not reported as CI-verified until a run for the exact head SHA completes.
 - These are argument-boundary controls only. They do not replace business validation in the Daily Input service or prove live Apps Script runtime behavior.
+
+
+## 2026-12-31 follow-up — audit filter calendar-date validation
+
+- Continued semantic review of the RPC argument contracts and found that `listAuditEventsAdmin` accepted `from`/`to` values matching the `YYYY-MM-DD` shape without confirming that the date exists on the calendar.
+- Reused the strict UTC round-trip calendar-date validator for both audit date filters. Invalid dates such as `2026-02-30` and invalid months such as `2026-13-01` now fail at the dispatcher boundary; valid leap day `2024-02-29` is accepted.
+- Added positive and negative regression cases to `identity-gateway-argument-contract.test.js`.
+- Code commit: `f0d0f7e25c75e17fd6a9c055e9a9484e80cb858f`; test commit/head: `baebc9c0263af833d11b458d3ce9346714c6dc9a`.
+- Workflow status for the exact latest head had not been returned at the time of this addendum. Do not infer CI success from earlier runs.
+- This is argument-boundary hardening only; it does not replace handler-level authorization or audit query semantics. No production configuration, deployment, or canonical dataset was changed.
