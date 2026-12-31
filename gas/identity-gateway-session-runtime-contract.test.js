@@ -27,6 +27,7 @@ const sheets = {
 function sheet(name){const x=sheets[name];if(!x)return null;return {
  getLastRow:()=>x.values.length,
  getLastColumn:()=>x.values[0]?x.values[0].length:0,
+ appendRow:row=>x.values.push(row.slice()),
  getRange:(r,c,nr,nc)=>({
   getValues:()=>x.values.slice(r-1,r-1+nr).map(row=>row.slice(c-1,c-1+nc)),
   setValue:value=>{if(!x.values[r-1])throw new Error('RANGE_NOT_FOUND');x.values[r-1][c-1]=value;if(sessionFailureMode==='write_then_throw'&&name==='IDENTITY_SESSIONS'&&c===7&&value){sessionFailureMode=null;throw new Error('SIMULATED_SESSION_ACK_FAILURE');}},
