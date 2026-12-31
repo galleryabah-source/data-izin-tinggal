@@ -40,4 +40,7 @@ assert.ok(reconciliationBody.includes("tabularChannel==='CSV'?'SERVER_VERIFIED_C
 assert.ok(reconciliationBody.includes("mismatches.push({code:'SOURCE_ROW_MANIFEST_MISMATCH'"),
   'batch reconciliation must verify the source-row manifest for both tabular evidence modes');
 
+assert.ok(recoveryBody.includes("if(String(row.source_evidence_status||'')===(String(batch.source_channel||'').toUpperCase()==='CSV'?'SERVER_VERIFIED_CSV':'CLIENT_ATTESTED'))"),
+  'recovery inspection must verify source-row manifest for both CSV server-verified and Excel client-attested evidence');
+
 console.log('Kanwil transaction recovery reporting contracts: PASS');
