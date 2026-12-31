@@ -30,6 +30,12 @@ assert.match(source, /function kanwilRestoreCellV1_\(sheet,row,column,value,labe
   'staging rollback must use a shared read-back verifier');
 assert.match(source, /const actual=range\.getValue\(\)/,
   'rollback must read the restored cell back from storage');
+assert.match(source, /function kanwilRestoreRowV1_\(sheet,row,values,label\)/,
+  'existing finalized record rollback must use a row-level read-back verifier');
+assert.match(source, /const actual=range\.getValues\(\)\[0\]/,
+  'row rollback must read the complete restored row back from storage');
+assert.match(source, /kanwilRestoreRowV1_\(sheets\.records,existingRecordIndex\+1,previousRecordRow,'review existing record row'\)/,
+  'review rollback must verify restoration of an existing finalized record row');
 assert.match(source, /KANWIL_ROLLBACK_READBACK_MISMATCH/,
   'silent/no-op cell restoration must be reported as incomplete recovery');
 assert.match(source, /kanwilRestoreCellV1_\(sheets\.staging,index\+1,h\[key\]\+1,value,'revision '\+key\)/,
