@@ -651,6 +651,9 @@ function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,allStaging,records,ev
            Number(terminal.revision)!==revision||
            String(terminal.payload_sha256||'')!==String(stage.payload_sha256||''))
           add('COMMIT_EVENT_RECORD_EVIDENCE_MISMATCH',id,'Commit event does not match final record and current staging evidence.');
+        if(!String(terminal.correlation_id||'').trim()||
+           String(record.correlation_id||'')!==String(terminal.correlation_id||''))
+          add('COMMIT_RECORD_CORRELATION_MISMATCH',id,'Final record and terminal commit event must share the same non-empty transaction correlation ID.');
         if(Number(record.current_revision)!==revision||
            String(record.current_payload_sha256||'')!==String(stage.payload_sha256||''))
           add('FINAL_RECORD_REVISION_HASH_MISMATCH',id,'Final record current revision/hash does not match the approved staging revision/hash.');
@@ -666,6 +669,7 @@ function kanwilBatchHistoryMismatchesV1_(batchId,stageRows,allStaging,records,ev
         const approvals=stageEvents.filter(row=>String(row.event_type||'')===approvalType&&
           String(row.to_state||'')==='APPROVED'&&Number(row.revision)===revision&&
           String(row.payload_sha256||'')===String(stage.payload_sha256||'')&&
+          String(row.correlation_id||'')===String(terminal.correlation_id||'')&&
           Number(row.event_sequence)<Number(terminal.event_sequence));
         if(approvals.length!==1)
           add('P0','COMMIT_APPROVAL_EVIDENCE_MISSING_OR_AMBIGUOUS','event',id,'Terminal commit must have exactly one preceding approval for the same revision and payload hash.','Freeze downstream use and reconcile approval actor, revision, payload hash, and event ordering before any repair.');
