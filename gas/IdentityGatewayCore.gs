@@ -751,7 +751,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
   let sessionExpiresAt = '';
   let sessionUser = null;
   let userSheet = null, sessionSheet = null, inviteSheet = null;
-  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0, createdUserId = ''; 
+  let createdUserRow = 0, sessionRow = 0, priorUserValues = null, invitationRedeemAttempted = false, invitationRow = 0, createdUserId = '', userWriteAttempted = false, sessionAppendAttempted = false;
   try {
     identityGatewayEnsureStorageV1_();
     const db = identityGatewayGetStorageV1_();
@@ -789,6 +789,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
       updated[headers.indexOf('role')] = role;
       updated[headers.indexOf('status')] = 'ACTIVE';
       updated[headers.indexOf('updated_at')] = now.toISOString();
+      userWriteAttempted = true;
       userSheet.getRange(createdUserRow,1,1,headers.length).setValues([updated]);
     } else {
       const newRow = headers.map(column => ({
@@ -800,11 +801,13 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
         role,status:'ACTIVE',password_hash:'',salt:'',
         created_at:now.toISOString(),updated_at:now.toISOString()
       })[column] : '');
+      createdUserRow = userSheet.getLastRow() + 1;
+      userWriteAttempted = true;
       userSheet.appendRow(newRow);
-      createdUserRow = userSheet.getLastRow();
     }
     sessionExpiresAt = new Date(now.getTime() + IDENTITY_SESSION_V1_.SESSION_TTL_SECONDS * 1000).toISOString();
     sessionSheet = db.getSheetByName(IDENTITY_SESSION_V1_.SESSION_SHEET);
+    sessionAppendAttempted = true;
     sessionSheet.appendRow([sessionDigest,userId,identity.email,identity.subject,now.toISOString(),sessionExpiresAt,'',now.toISOString()]);
     sessionRow = sessionSheet.getLastRow();
     invitationRedeemAttempted = true;
@@ -828,7 +831,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
         if (matching.length !== 1 || matching[0][7]) throw new Error('INVITATION_REDEEMED_STATE_NOT_RESTORED');
       });
     }
-    if (sessionRow && sessionSheet) {
+    if (sessionAppendAttempted && sessionSheet) {
       attemptCompensation('session_delete',() => {
         const rows = sessionSheet.getDataRange().getValues();
         const matches = [];
@@ -843,7 +846,7 @@ function identityGatewayRedeemInvitationV1_(invitationToken, idToken, nonce) {
         }
       });
     }
-    if (createdUserRow && userSheet) {
+    if (userWriteAttempted && userSheet) {
       attemptCompensation('user_restore',() => {
         const rows = userSheet.getDataRange().getValues();
         const headers = rows[0].map(String);
