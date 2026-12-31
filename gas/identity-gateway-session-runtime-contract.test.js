@@ -245,4 +245,19 @@ assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.strin
 sheets.IDENTITY_SESSIONS.values[1][5]=new Date(now+3600000).toISOString();
 sheets.USERS.values[1][4]='DISABLED';
 assert.throws(()=>vm.runInContext('identityGatewayResolveSessionV1_('+JSON.stringify(token)+')',context),/SESSION_USER_INACTIVE/);
+
+ // Administrative lifecycle primitive revokes all active sessions for a target user.
+ sheets.USERS.values[1][3]='ADMIN';
+ sheets.PERMISSIONS.values.push(['ADMIN','admin.users']);
+ sheets.USERS.values.push(['user-2','target@example.gov.id','Target','VIEWER','ACTIVE','','','','']);
+ const targetDigest2=crypto.createHash('sha256').update('target-session-2','utf8').digest('base64url');
+ sheets.IDENTITY_SESSIONS.values.push([targetDigest2,'user-2','target@example.gov.id','google-subject-2',new Date(now-60*1000).toISOString(),new Date(now+3600000).toISOString(),'','']);
+ const revokeAll=()=>vm.runInContext('identityGatewayRevokeAllUserSessionsV1_('+JSON.stringify(token)+',"user-2")',context);
+ const revokedResult=revokeAll();
+ assert.equal(revokedResult.revokedCount,1,'all-session revocation reports the number of active sessions revoked');
+ assert(sheets.IDENTITY_SESSIONS.values.slice(1).filter(row=>row[1]==='user-2').every(row=>Boolean(row[6])),'all target sessions are persisted as revoked');
+ const revokedAgain=revokeAll();
+ assert.equal(revokedAgain.revokedCount,0,'repeated all-session revocation is idempotent');
+ assert.equal(revokedAgain.alreadyRevokedCount,1,'repeated revocation reports previously revoked sessions');
+
 console.log('Identity Gateway session runtime contract passed.');
