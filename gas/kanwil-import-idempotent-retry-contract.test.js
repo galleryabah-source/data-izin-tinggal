@@ -33,4 +33,6 @@ assert.ok(body.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)!=
 assert.ok(source.includes('kanwilApplicationNumberKeyV1_(saved.nomor_permohonan)===appNo'), 'revision must use the canonical duplicate key');
 assert.ok((source.match(/kanwilApplicationNumberKeyV1_\(r\[rh\.application_number\]\)/g) || []).length === 2, 'review and commit must guard finalized record duplicates using the canonical key');
 
+assert.ok(source.includes("const linkedRecords=records.slice(1).filter(r=>String(r[rh.source_staging_id]||'')===id)"), 'commit must enforce a unique staging-to-final-record link');
+assert.ok(source.includes("KANWIL_STAGING_ALREADY_HAS_FINAL_RECORD") && source.includes("KANWIL_COMMITTED_RECORD_NOT_UNIQUE"), 'commit must fail closed for existing or ambiguous final-record links');
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
