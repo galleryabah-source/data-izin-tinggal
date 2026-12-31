@@ -229,7 +229,9 @@ function saveKanwilApplication(payload){
   const hash=kanwilHashV1_(p),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const sheets=kanwilSheets_(ss),values=sheets.staging.getDataRange().getValues(),h=kanwilHeader_(sheets.staging);
-    const existing=values.slice(1).find(r=>String(r[h.idempotency_key]||'')===submissionId);
+    const submissionMatches=values.slice(1).filter(row=>String(row[h.idempotency_key]||'')===submissionId);
+    if(submissionMatches.length>1)throw new Error('KANWIL_STAGING_IDEMPOTENCY_KEY_DUPLICATE');
+    const existing=submissionMatches[0]||null;
     if(existing){
       if(String(existing[h.payload_sha256]||'')!==hash)throw new Error('KANWIL_IDEMPOTENCY_CONFLICT');
       const persistedBatches=sheets.batches.getDataRange().getValues(),persistedBatchHeader=kanwilHeader_(sheets.batches);
