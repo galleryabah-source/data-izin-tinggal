@@ -427,3 +427,5 @@ This remains source-level protection. Runtime tests must still exercise concurre
 - Only an explicitly configured owner may approve the request. Approval re-runs inspection and fails closed if the snapshot changed, the request is missing/ambiguous, or approval already exists.
 - Approval is an audit-only authorization record. It does not execute repairs, relink evidence, delete archives, or write canonical records. A separately reviewed repair executor and Apps Script fault-injection verification remain outstanding.
 - Owner approval re-runs the live inspection while holding the same Apps Script lock used to append the approval audit row, closing the inspection-to-approval race for cooperating writers.
+
+- Follow-up audit found that cross-batch checks must resolve `staging_id` globally, not only within the inspected batch. Recovery inspection now detects event, audit, and final-record links that point to a staging row in another batch, plus ambiguous duplicate staging identities. These remain read-only P0 findings.
