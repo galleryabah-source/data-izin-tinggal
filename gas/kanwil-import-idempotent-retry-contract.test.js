@@ -53,4 +53,8 @@ assert.ok(source.includes('EVENT_SEQUENCE_GAP_OR_DUPLICATE') && source.includes(
 assert.ok(source.includes('COMMIT_EVENT_CARDINALITY') && source.includes('COMMIT_EVENT_RECORD_EVIDENCE_MISMATCH'), 'batch reconciliation must verify commit event cardinality and record evidence');
 assert.ok(source.includes('COMMIT_AUDIT_CORRELATION_MISMATCH') && source.includes('NONCOMMITTED_FINALIZATION_EVIDENCE'), 'batch reconciliation must correlate commit audit and reject premature finalization');
 assert.ok(source.includes('kanwilRowsAsObjectsV1_(sheets.events),kanwilRowsAsObjectsV1_(sheets.revisions),kanwilRowsAsObjectsV1_(sheets.audit)'), 'reconciliation endpoint must pass event, revision and audit evidence');
+assert.ok(source.includes("if(!id){add('STAGING_ID_MISSING'"), 'reconciliation must reject blank staging identities');
+assert.ok(source.includes("STAGING_ID_NOT_GLOBALLY_UNIQUE"), 'reconciliation must check staging identity uniqueness across batches');
+assert.ok(source.includes('kanwilBatchHistoryMismatchesV1_(batchId,stageRows,staging,records,events,revisions,audit)'), 'reconciliation must provide the complete staging set for global identity checks');
+assert.ok(source.includes('if(linked.length===1&&terminal){'), 'commit evidence validation must not dereference a missing final record');
 console.log('Kanwil import idempotent retry archive and manifest contract: PASS');
